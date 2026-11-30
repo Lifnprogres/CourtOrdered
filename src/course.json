@@ -1,0 +1,52 @@
+{
+  "id": "communication",
+  "title": "Effective Communication",
+  "hours": 1,
+  "lessons": [
+    {
+      "title": "Active listening",
+      "text": "Active listening means giving someone your attention without interrupting. Reflect back what you heard, ask open-ended questions, and check your understanding. For example, instead of assuming a colleague is upset, ask what concerns them. Practice summarizing a recent conversation in your own words.",
+      "question": "Which action demonstrates active listening?",
+      "options": [
+        "Interrupting with advice",
+        "Summarizing what you heard",
+        "Ignoring clarification"
+      ],
+      "correct": 1,
+      "narration": {
+        "female": "demo-1-female.wav",
+        "male": "demo-1-male.wav"
+      }
+    },
+    {
+      "title": "Clear messages",
+      "text": "Clear communication uses specific language and separates observations from judgments. State what happened, explain its impact, and make a concrete request. For example, ask for a report by Friday rather than saying someone is always late. Consider how tone and context affect the message.",
+      "question": "Which request is most specific?",
+      "options": [
+        "Do better",
+        "Send the report by Friday",
+        "Be more responsible"
+      ],
+      "correct": 1,
+      "narration": {
+        "female": "demo-2-female.wav",
+        "male": "demo-2-male.wav"
+      }
+    },
+    {
+      "title": "Resolving disagreements",
+      "text": "Disagreements are easier to resolve when people identify shared goals, acknowledge concerns, and discuss realistic options. Avoid personal attacks. Agree on a next step and a time to review progress. Reflect on a disagreement and identify one action that could improve the outcome.",
+      "question": "What helps resolve disagreements?",
+      "options": [
+        "Personal attacks",
+        "Avoiding all discussion",
+        "Identifying shared goals"
+      ],
+      "correct": 2,
+      "narration": {
+        "female": "demo-3-female.wav",
+        "male": "demo-3-male.wav"
+      }
+    }
+  ]
+}

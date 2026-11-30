@@ -1,0 +1,1536 @@
+[
+  {
+    "id": 1,
+    "name": "Anger Management",
+    "category": "Anger Management",
+    "icon": "\u25c9",
+    "color": "#925742",
+    "hours": 1,
+    "price": 1,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 2,
+    "name": "Anger Management",
+    "category": "Anger Management",
+    "icon": "\u25c9",
+    "color": "#925742",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 3,
+    "name": "Anger Management",
+    "category": "Anger Management",
+    "icon": "\u25c9",
+    "color": "#925742",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 4,
+    "name": "Anger Management",
+    "category": "Anger Management",
+    "icon": "\u25c9",
+    "color": "#925742",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 5,
+    "name": "Anger Management",
+    "category": "Anger Management",
+    "icon": "\u25c9",
+    "color": "#925742",
+    "hours": 12,
+    "price": 12,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 6,
+    "name": "Anger Management",
+    "category": "Anger Management",
+    "icon": "\u25c9",
+    "color": "#925742",
+    "hours": 16,
+    "price": 16,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 7,
+    "name": "Anger Management",
+    "category": "Anger Management",
+    "icon": "\u25c9",
+    "color": "#925742",
+    "hours": 20,
+    "price": 20,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 8,
+    "name": "Anger Management",
+    "category": "Anger Management",
+    "icon": "\u25c9",
+    "color": "#925742",
+    "hours": 24,
+    "price": 24,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 9,
+    "name": "Anger Management",
+    "category": "Anger Management",
+    "icon": "\u25c9",
+    "color": "#925742",
+    "hours": 32,
+    "price": 32,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 10,
+    "name": "Anger Management",
+    "category": "Anger Management",
+    "icon": "\u25c9",
+    "color": "#925742",
+    "hours": 40,
+    "price": 40,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 11,
+    "name": "Anger Management",
+    "category": "Anger Management",
+    "icon": "\u25c9",
+    "color": "#925742",
+    "hours": 52,
+    "price": 52,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 12,
+    "name": "Parenting Education",
+    "category": "Parenting Education",
+    "icon": "\u2667",
+    "color": "#416c59",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 13,
+    "name": "Parenting Education",
+    "category": "Parenting Education",
+    "icon": "\u2667",
+    "color": "#416c59",
+    "hours": 6,
+    "price": 6,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 14,
+    "name": "Parenting Education",
+    "category": "Parenting Education",
+    "icon": "\u2667",
+    "color": "#416c59",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 15,
+    "name": "Parenting Education",
+    "category": "Parenting Education",
+    "icon": "\u2667",
+    "color": "#416c59",
+    "hours": 12,
+    "price": 12,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 16,
+    "name": "Parenting Education",
+    "category": "Parenting Education",
+    "icon": "\u2667",
+    "color": "#416c59",
+    "hours": 16,
+    "price": 16,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 17,
+    "name": "Parenting Education",
+    "category": "Parenting Education",
+    "icon": "\u2667",
+    "color": "#416c59",
+    "hours": 24,
+    "price": 24,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 18,
+    "name": "Substance Abuse Education",
+    "category": "Substance Abuse Education",
+    "icon": "\u271a",
+    "color": "#375b83",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 19,
+    "name": "Substance Abuse Education",
+    "category": "Substance Abuse Education",
+    "icon": "\u271a",
+    "color": "#375b83",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 20,
+    "name": "Substance Abuse Education",
+    "category": "Substance Abuse Education",
+    "icon": "\u271a",
+    "color": "#375b83",
+    "hours": 12,
+    "price": 12,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 21,
+    "name": "Substance Abuse Education",
+    "category": "Substance Abuse Education",
+    "icon": "\u271a",
+    "color": "#375b83",
+    "hours": 16,
+    "price": 16,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 22,
+    "name": "Substance Abuse Education",
+    "category": "Substance Abuse Education",
+    "icon": "\u271a",
+    "color": "#375b83",
+    "hours": 24,
+    "price": 24,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 23,
+    "name": "Substance Abuse Education",
+    "category": "Substance Abuse Education",
+    "icon": "\u271a",
+    "color": "#375b83",
+    "hours": 30,
+    "price": 30,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 24,
+    "name": "Substance Abuse Education",
+    "category": "Substance Abuse Education",
+    "icon": "\u271a",
+    "color": "#375b83",
+    "hours": 60,
+    "price": 60,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 25,
+    "name": "Conflict Resolution",
+    "category": "Conflict Resolution",
+    "icon": "\u25c7",
+    "color": "#6e587f",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 26,
+    "name": "Conflict Resolution",
+    "category": "Conflict Resolution",
+    "icon": "\u25c7",
+    "color": "#6e587f",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 27,
+    "name": "Conflict Resolution",
+    "category": "Conflict Resolution",
+    "icon": "\u25c7",
+    "color": "#6e587f",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 28,
+    "name": "Conflict Resolution",
+    "category": "Conflict Resolution",
+    "icon": "\u25c7",
+    "color": "#6e587f",
+    "hours": 12,
+    "price": 12,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 29,
+    "name": "Conflict Resolution",
+    "category": "Conflict Resolution",
+    "icon": "\u25c7",
+    "color": "#6e587f",
+    "hours": 16,
+    "price": 16,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 30,
+    "name": "Theft & Shoplifting Awareness",
+    "category": "Theft & Shoplifting Awareness",
+    "icon": "\u25a3",
+    "color": "#856739",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 31,
+    "name": "Theft & Shoplifting Awareness",
+    "category": "Theft & Shoplifting Awareness",
+    "icon": "\u25a3",
+    "color": "#856739",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 32,
+    "name": "Theft & Shoplifting Awareness",
+    "category": "Theft & Shoplifting Awareness",
+    "icon": "\u25a3",
+    "color": "#856739",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 33,
+    "name": "Theft & Shoplifting Awareness",
+    "category": "Theft & Shoplifting Awareness",
+    "icon": "\u25a3",
+    "color": "#856739",
+    "hours": 12,
+    "price": 12,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 34,
+    "name": "Theft & Shoplifting Awareness",
+    "category": "Theft & Shoplifting Awareness",
+    "icon": "\u25a3",
+    "color": "#856739",
+    "hours": 16,
+    "price": 16,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 35,
+    "name": "Impulse Control",
+    "category": "Impulse Control",
+    "icon": "\u2248",
+    "color": "#326c73",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 36,
+    "name": "Impulse Control",
+    "category": "Impulse Control",
+    "icon": "\u2248",
+    "color": "#326c73",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 37,
+    "name": "Impulse Control",
+    "category": "Impulse Control",
+    "icon": "\u2248",
+    "color": "#326c73",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 38,
+    "name": "Impulse Control",
+    "category": "Impulse Control",
+    "icon": "\u2248",
+    "color": "#326c73",
+    "hours": 12,
+    "price": 12,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 39,
+    "name": "Impulse Control",
+    "category": "Impulse Control",
+    "icon": "\u2248",
+    "color": "#326c73",
+    "hours": 16,
+    "price": 16,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 40,
+    "name": "Impulse Control",
+    "category": "Impulse Control",
+    "icon": "\u2248",
+    "color": "#326c73",
+    "hours": 24,
+    "price": 24,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 41,
+    "name": "Life Skills",
+    "category": "Life Skills",
+    "icon": "\u2726",
+    "color": "#5c734d",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 42,
+    "name": "Life Skills",
+    "category": "Life Skills",
+    "icon": "\u2726",
+    "color": "#5c734d",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 43,
+    "name": "Life Skills",
+    "category": "Life Skills",
+    "icon": "\u2726",
+    "color": "#5c734d",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 44,
+    "name": "Life Skills",
+    "category": "Life Skills",
+    "icon": "\u2726",
+    "color": "#5c734d",
+    "hours": 12,
+    "price": 12,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 45,
+    "name": "Life Skills",
+    "category": "Life Skills",
+    "icon": "\u2726",
+    "color": "#5c734d",
+    "hours": 16,
+    "price": 16,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 46,
+    "name": "Life Skills",
+    "category": "Life Skills",
+    "icon": "\u2726",
+    "color": "#5c734d",
+    "hours": 24,
+    "price": 24,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 47,
+    "name": "Co-Parenting",
+    "category": "Co-Parenting",
+    "icon": "\u2667",
+    "color": "#805675",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 48,
+    "name": "Co-Parenting",
+    "category": "Co-Parenting",
+    "icon": "\u2667",
+    "color": "#805675",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 49,
+    "name": "Co-Parenting",
+    "category": "Co-Parenting",
+    "icon": "\u2667",
+    "color": "#805675",
+    "hours": 6,
+    "price": 6,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 50,
+    "name": "Co-Parenting",
+    "category": "Co-Parenting",
+    "icon": "\u2667",
+    "color": "#805675",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 51,
+    "name": "Co-Parenting",
+    "category": "Co-Parenting",
+    "icon": "\u2667",
+    "color": "#805675",
+    "hours": 10,
+    "price": 10,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 52,
+    "name": "Co-Parenting",
+    "category": "Co-Parenting",
+    "icon": "\u2667",
+    "color": "#805675",
+    "hours": 12,
+    "price": 12,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 53,
+    "name": "Co-Parenting",
+    "category": "Co-Parenting",
+    "icon": "\u2667",
+    "color": "#805675",
+    "hours": 16,
+    "price": 16,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 54,
+    "name": "Effective Communication",
+    "category": "Effective Communication",
+    "icon": "\u275d",
+    "color": "#405875",
+    "hours": 1,
+    "price": 1,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 55,
+    "name": "Effective Communication",
+    "category": "Effective Communication",
+    "icon": "\u275d",
+    "color": "#405875",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 56,
+    "name": "Effective Communication",
+    "category": "Effective Communication",
+    "icon": "\u275d",
+    "color": "#405875",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 57,
+    "name": "Effective Communication",
+    "category": "Effective Communication",
+    "icon": "\u275d",
+    "color": "#405875",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 58,
+    "name": "Cognitive Thinking & Decision Making",
+    "category": "Cognitive Thinking & Decision Making",
+    "icon": "\u25c9",
+    "color": "#526b80",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 59,
+    "name": "Cognitive Thinking & Decision Making",
+    "category": "Cognitive Thinking & Decision Making",
+    "icon": "\u25c9",
+    "color": "#526b80",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 60,
+    "name": "Cognitive Thinking & Decision Making",
+    "category": "Cognitive Thinking & Decision Making",
+    "icon": "\u25c9",
+    "color": "#526b80",
+    "hours": 12,
+    "price": 12,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 61,
+    "name": "Cognitive Thinking & Decision Making",
+    "category": "Cognitive Thinking & Decision Making",
+    "icon": "\u25c9",
+    "color": "#526b80",
+    "hours": 16,
+    "price": 16,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 62,
+    "name": "Cognitive Thinking & Decision Making",
+    "category": "Cognitive Thinking & Decision Making",
+    "icon": "\u25c9",
+    "color": "#526b80",
+    "hours": 24,
+    "price": 24,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 63,
+    "name": "Cognitive Thinking & Decision Making",
+    "category": "Cognitive Thinking & Decision Making",
+    "icon": "\u25c9",
+    "color": "#526b80",
+    "hours": 32,
+    "price": 32,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 64,
+    "name": "Cognitive Thinking & Decision Making",
+    "category": "Cognitive Thinking & Decision Making",
+    "icon": "\u25c9",
+    "color": "#526b80",
+    "hours": 52,
+    "price": 52,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 65,
+    "name": "Emotional Regulation",
+    "category": "Emotional Regulation",
+    "icon": "\u2661",
+    "color": "#87576c",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 66,
+    "name": "Emotional Regulation",
+    "category": "Emotional Regulation",
+    "icon": "\u2661",
+    "color": "#87576c",
+    "hours": 3,
+    "price": 3,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 67,
+    "name": "Emotional Regulation",
+    "category": "Emotional Regulation",
+    "icon": "\u2661",
+    "color": "#87576c",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 68,
+    "name": "Emotional Regulation",
+    "category": "Emotional Regulation",
+    "icon": "\u2661",
+    "color": "#87576c",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 69,
+    "name": "Emotional Regulation",
+    "category": "Emotional Regulation",
+    "icon": "\u2661",
+    "color": "#87576c",
+    "hours": 12,
+    "price": 12,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 70,
+    "name": "Stress Management",
+    "category": "Stress Management",
+    "icon": "\u2248",
+    "color": "#456b70",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 71,
+    "name": "Stress Management",
+    "category": "Stress Management",
+    "icon": "\u2248",
+    "color": "#456b70",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 72,
+    "name": "Stress Management",
+    "category": "Stress Management",
+    "icon": "\u2248",
+    "color": "#456b70",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 73,
+    "name": "Stress Management",
+    "category": "Stress Management",
+    "icon": "\u2248",
+    "color": "#456b70",
+    "hours": 12,
+    "price": 12,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 74,
+    "name": "Alcohol Awareness",
+    "category": "Alcohol Awareness",
+    "icon": "\u271a",
+    "color": "#536e84",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 75,
+    "name": "Alcohol Awareness",
+    "category": "Alcohol Awareness",
+    "icon": "\u271a",
+    "color": "#536e84",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 76,
+    "name": "Alcohol Awareness",
+    "category": "Alcohol Awareness",
+    "icon": "\u271a",
+    "color": "#536e84",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 77,
+    "name": "Alcohol Awareness",
+    "category": "Alcohol Awareness",
+    "icon": "\u271a",
+    "color": "#536e84",
+    "hours": 12,
+    "price": 12,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 78,
+    "name": "Alcohol Awareness",
+    "category": "Alcohol Awareness",
+    "icon": "\u271a",
+    "color": "#536e84",
+    "hours": 16,
+    "price": 16,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 79,
+    "name": "Alcohol Awareness",
+    "category": "Alcohol Awareness",
+    "icon": "\u271a",
+    "color": "#536e84",
+    "hours": 24,
+    "price": 24,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 80,
+    "name": "Marijuana & THC Awareness",
+    "category": "Marijuana & THC Awareness",
+    "icon": "\u271a",
+    "color": "#527054",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 81,
+    "name": "Marijuana & THC Awareness",
+    "category": "Marijuana & THC Awareness",
+    "icon": "\u271a",
+    "color": "#527054",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 82,
+    "name": "Marijuana & THC Awareness",
+    "category": "Marijuana & THC Awareness",
+    "icon": "\u271a",
+    "color": "#527054",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 83,
+    "name": "Marijuana & THC Awareness",
+    "category": "Marijuana & THC Awareness",
+    "icon": "\u271a",
+    "color": "#527054",
+    "hours": 12,
+    "price": 12,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 84,
+    "name": "Marijuana & THC Awareness",
+    "category": "Marijuana & THC Awareness",
+    "icon": "\u271a",
+    "color": "#527054",
+    "hours": 16,
+    "price": 16,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 85,
+    "name": "Marijuana & THC Awareness",
+    "category": "Marijuana & THC Awareness",
+    "icon": "\u271a",
+    "color": "#527054",
+    "hours": 24,
+    "price": 24,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 86,
+    "name": "Vaping & Tobacco Awareness",
+    "category": "Vaping & Tobacco Awareness",
+    "icon": "\u2726",
+    "color": "#6b6460",
+    "hours": 1,
+    "price": 1,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 87,
+    "name": "Vaping & Tobacco Awareness",
+    "category": "Vaping & Tobacco Awareness",
+    "icon": "\u2726",
+    "color": "#6b6460",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 88,
+    "name": "Vaping & Tobacco Awareness",
+    "category": "Vaping & Tobacco Awareness",
+    "icon": "\u2726",
+    "color": "#6b6460",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 89,
+    "name": "Minor in Possession Awareness",
+    "category": "Minor in Possession Awareness",
+    "icon": "\u25c7",
+    "color": "#666e8a",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 90,
+    "name": "Minor in Possession Awareness",
+    "category": "Minor in Possession Awareness",
+    "icon": "\u25c7",
+    "color": "#666e8a",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 91,
+    "name": "Minor in Possession Awareness",
+    "category": "Minor in Possession Awareness",
+    "icon": "\u25c7",
+    "color": "#666e8a",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 92,
+    "name": "Victim Impact Awareness",
+    "category": "Victim Impact Awareness",
+    "icon": "\u2661",
+    "color": "#81514f",
+    "hours": 1,
+    "price": 1,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 93,
+    "name": "Victim Impact Awareness",
+    "category": "Victim Impact Awareness",
+    "icon": "\u2661",
+    "color": "#81514f",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 94,
+    "name": "Victim Impact Awareness",
+    "category": "Victim Impact Awareness",
+    "icon": "\u2661",
+    "color": "#81514f",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 95,
+    "name": "Victim Impact Awareness",
+    "category": "Victim Impact Awareness",
+    "icon": "\u2661",
+    "color": "#81514f",
+    "hours": 6,
+    "price": 6,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 96,
+    "name": "Victim Impact Awareness",
+    "category": "Victim Impact Awareness",
+    "icon": "\u2661",
+    "color": "#81514f",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 97,
+    "name": "High-Conflict Co-Parenting",
+    "category": "High-Conflict Co-Parenting",
+    "icon": "\u2667",
+    "color": "#70516c",
+    "hours": 6,
+    "price": 6,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 98,
+    "name": "High-Conflict Co-Parenting",
+    "category": "High-Conflict Co-Parenting",
+    "icon": "\u2667",
+    "color": "#70516c",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 99,
+    "name": "High-Conflict Co-Parenting",
+    "category": "High-Conflict Co-Parenting",
+    "icon": "\u2667",
+    "color": "#70516c",
+    "hours": 12,
+    "price": 12,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 100,
+    "name": "High-Conflict Co-Parenting",
+    "category": "High-Conflict Co-Parenting",
+    "icon": "\u2667",
+    "color": "#70516c",
+    "hours": 16,
+    "price": 16,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 101,
+    "name": "Domestic Violence Awareness (Education Only)",
+    "category": "Domestic Violence Awareness (Education Only)",
+    "icon": "\u25c7",
+    "color": "#784f52",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 102,
+    "name": "Domestic Violence Awareness (Education Only)",
+    "category": "Domestic Violence Awareness (Education Only)",
+    "icon": "\u25c7",
+    "color": "#784f52",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 103,
+    "name": "Domestic Violence Awareness (Education Only)",
+    "category": "Domestic Violence Awareness (Education Only)",
+    "icon": "\u25c7",
+    "color": "#784f52",
+    "hours": 12,
+    "price": 12,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 104,
+    "name": "Domestic Violence Awareness (Education Only)",
+    "category": "Domestic Violence Awareness (Education Only)",
+    "icon": "\u25c7",
+    "color": "#784f52",
+    "hours": 16,
+    "price": 16,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 105,
+    "name": "Domestic Violence Awareness (Education Only)",
+    "category": "Domestic Violence Awareness (Education Only)",
+    "icon": "\u25c7",
+    "color": "#784f52",
+    "hours": 24,
+    "price": 24,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 106,
+    "name": "DUI/DWI Awareness (Education Only)",
+    "category": "DUI/DWI Awareness (Education Only)",
+    "icon": "\u25a3",
+    "color": "#676b80",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 107,
+    "name": "DUI/DWI Awareness (Education Only)",
+    "category": "DUI/DWI Awareness (Education Only)",
+    "icon": "\u25a3",
+    "color": "#676b80",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 108,
+    "name": "DUI/DWI Awareness (Education Only)",
+    "category": "DUI/DWI Awareness (Education Only)",
+    "icon": "\u25a3",
+    "color": "#676b80",
+    "hours": 12,
+    "price": 12,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 109,
+    "name": "DUI/DWI Awareness (Education Only)",
+    "category": "DUI/DWI Awareness (Education Only)",
+    "icon": "\u25a3",
+    "color": "#676b80",
+    "hours": 16,
+    "price": 16,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 110,
+    "name": "Road Safety & Responsible Driving",
+    "category": "Road Safety & Responsible Driving",
+    "icon": "\u25a3",
+    "color": "#425f78",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 111,
+    "name": "Road Safety & Responsible Driving",
+    "category": "Road Safety & Responsible Driving",
+    "icon": "\u25a3",
+    "color": "#425f78",
+    "hours": 6,
+    "price": 6,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 112,
+    "name": "Road Safety & Responsible Driving",
+    "category": "Road Safety & Responsible Driving",
+    "icon": "\u25a3",
+    "color": "#425f78",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 113,
+    "name": "Road Safety & Responsible Driving",
+    "category": "Road Safety & Responsible Driving",
+    "icon": "\u25a3",
+    "color": "#425f78",
+    "hours": 12,
+    "price": 12,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 114,
+    "name": "Bullying & Cyberbullying Prevention",
+    "category": "Bullying & Cyberbullying Prevention",
+    "icon": "\u2661",
+    "color": "#685b85",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 115,
+    "name": "Bullying & Cyberbullying Prevention",
+    "category": "Bullying & Cyberbullying Prevention",
+    "icon": "\u2661",
+    "color": "#685b85",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 116,
+    "name": "Bullying & Cyberbullying Prevention",
+    "category": "Bullying & Cyberbullying Prevention",
+    "icon": "\u2661",
+    "color": "#685b85",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 117,
+    "name": "Truancy & School Attendance",
+    "category": "Truancy & School Attendance",
+    "icon": "\u2726",
+    "color": "#526b4c",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 118,
+    "name": "Truancy & School Attendance",
+    "category": "Truancy & School Attendance",
+    "icon": "\u2726",
+    "color": "#526b4c",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 119,
+    "name": "Truancy & School Attendance",
+    "category": "Truancy & School Attendance",
+    "icon": "\u2726",
+    "color": "#526b4c",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 120,
+    "name": "Child Abuse Prevention & Awareness",
+    "category": "Child Abuse Prevention & Awareness",
+    "icon": "\u2667",
+    "color": "#416c59",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 121,
+    "name": "Child Abuse Prevention & Awareness",
+    "category": "Child Abuse Prevention & Awareness",
+    "icon": "\u2667",
+    "color": "#416c59",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 122,
+    "name": "Child Abuse Prevention & Awareness",
+    "category": "Child Abuse Prevention & Awareness",
+    "icon": "\u2667",
+    "color": "#416c59",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 123,
+    "name": "Financial Responsibility",
+    "category": "Financial Responsibility",
+    "icon": "\u25a3",
+    "color": "#80663b",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 124,
+    "name": "Financial Responsibility",
+    "category": "Financial Responsibility",
+    "icon": "\u25a3",
+    "color": "#80663b",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 125,
+    "name": "Financial Responsibility",
+    "category": "Financial Responsibility",
+    "icon": "\u25a3",
+    "color": "#80663b",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 126,
+    "name": "Financial Responsibility",
+    "category": "Financial Responsibility",
+    "icon": "\u25a3",
+    "color": "#80663b",
+    "hours": 12,
+    "price": 12,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 127,
+    "name": "Accountability & Responsible Choices",
+    "category": "Accountability & Responsible Choices",
+    "icon": "\u25c9",
+    "color": "#526b80",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 128,
+    "name": "Accountability & Responsible Choices",
+    "category": "Accountability & Responsible Choices",
+    "icon": "\u25c9",
+    "color": "#526b80",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 129,
+    "name": "Accountability & Responsible Choices",
+    "category": "Accountability & Responsible Choices",
+    "icon": "\u25c9",
+    "color": "#526b80",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 130,
+    "name": "Accountability & Responsible Choices",
+    "category": "Accountability & Responsible Choices",
+    "icon": "\u25c9",
+    "color": "#526b80",
+    "hours": 12,
+    "price": 12,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 131,
+    "name": "Accountability & Responsible Choices",
+    "category": "Accountability & Responsible Choices",
+    "icon": "\u25c9",
+    "color": "#526b80",
+    "hours": 16,
+    "price": 16,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 132,
+    "name": "Healthy Relationships & Boundaries",
+    "category": "Healthy Relationships & Boundaries",
+    "icon": "\u2661",
+    "color": "#805675",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 133,
+    "name": "Healthy Relationships & Boundaries",
+    "category": "Healthy Relationships & Boundaries",
+    "icon": "\u2661",
+    "color": "#805675",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 134,
+    "name": "Healthy Relationships & Boundaries",
+    "category": "Healthy Relationships & Boundaries",
+    "icon": "\u2661",
+    "color": "#805675",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 135,
+    "name": "Gambling Awareness",
+    "category": "Gambling Awareness",
+    "icon": "\u25c7",
+    "color": "#6e587f",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 136,
+    "name": "Gambling Awareness",
+    "category": "Gambling Awareness",
+    "icon": "\u25c7",
+    "color": "#6e587f",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 137,
+    "name": "Gambling Awareness",
+    "category": "Gambling Awareness",
+    "icon": "\u25c7",
+    "color": "#6e587f",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 138,
+    "name": "Vandalism & Property Responsibility",
+    "category": "Vandalism & Property Responsibility",
+    "icon": "\u25a3",
+    "color": "#856739",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 139,
+    "name": "Vandalism & Property Responsibility",
+    "category": "Vandalism & Property Responsibility",
+    "icon": "\u25a3",
+    "color": "#856739",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 140,
+    "name": "Vandalism & Property Responsibility",
+    "category": "Vandalism & Property Responsibility",
+    "icon": "\u25a3",
+    "color": "#856739",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 141,
+    "name": "Social Media & Digital Responsibility",
+    "category": "Social Media & Digital Responsibility",
+    "icon": "\u2726",
+    "color": "#375b83",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 142,
+    "name": "Social Media & Digital Responsibility",
+    "category": "Social Media & Digital Responsibility",
+    "icon": "\u2726",
+    "color": "#375b83",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 143,
+    "name": "Social Media & Digital Responsibility",
+    "category": "Social Media & Digital Responsibility",
+    "icon": "\u2726",
+    "color": "#375b83",
+    "hours": 8,
+    "price": 8,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 144,
+    "name": "E-Bike & E-Scooter Safety",
+    "category": "E-Bike & E-Scooter Safety",
+    "icon": "\u2248",
+    "color": "#326c73",
+    "hours": 2,
+    "price": 2,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 145,
+    "name": "E-Bike & E-Scooter Safety",
+    "category": "E-Bike & E-Scooter Safety",
+    "icon": "\u2248",
+    "color": "#326c73",
+    "hours": 4,
+    "price": 4,
+    "desc": "Proposed educational course with reading, narration and knowledge checkpoints."
+  },
+  {
+    "id": 146,
+    "name": "Certified Batterers\u2019 Intervention",
+    "category": "Certified Batterers\u2019 Intervention",
+    "icon": "\u2696",
+    "color": "#46576a",
+    "hours": 0,
+    "price": 0,
+    "regulated": true,
+    "format": "29 weeks \u00b7 24 weekly group sessions",
+    "desc": "Regulated program preview. Authorization is assumed solely for this simulation; actual delivery and fees depend on approval."
+  },
+  {
+    "id": 147,
+    "name": "Licensed Substance Abuse Treatment",
+    "category": "Licensed Substance Abuse Treatment",
+    "icon": "\u2696",
+    "color": "#46576a",
+    "hours": 0,
+    "price": 0,
+    "regulated": true,
+    "format": "Individual clinical treatment plan",
+    "desc": "Regulated program preview. Authorization is assumed solely for this simulation; actual delivery and fees depend on approval."
+  },
+  {
+    "id": 148,
+    "name": "Official DUI / DWI School",
+    "category": "Official DUI / DWI School",
+    "icon": "\u2696",
+    "color": "#46576a",
+    "hours": 0,
+    "price": 0,
+    "regulated": true,
+    "format": "State-authorized program",
+    "desc": "Regulated program preview. Authorization is assumed solely for this simulation; actual delivery and fees depend on approval."
+  },
+  {
+    "id": 149,
+    "name": "Approved Traffic & Driver Improvement School",
+    "category": "Approved Traffic & Driver Improvement School",
+    "icon": "\u2696",
+    "color": "#46576a",
+    "hours": 0,
+    "price": 0,
+    "regulated": true,
+    "format": "State-authorized course",
+    "desc": "Regulated program preview. Authorization is assumed solely for this simulation; actual delivery and fees depend on approval."
+  },
+  {
+    "id": 150,
+    "name": "Court-Ordered Psychological Assessments",
+    "category": "Court-Ordered Psychological Assessments",
+    "icon": "\u2696",
+    "color": "#46576a",
+    "hours": 0,
+    "price": 0,
+    "regulated": true,
+    "format": "Licensed professional assessment",
+    "desc": "Regulated program preview. Authorization is assumed solely for this simulation; actual delivery and fees depend on approval."
+  },
+  {
+    "id": 151,
+    "name": "Official Victim Impact Panels",
+    "category": "Official Victim Impact Panels",
+    "icon": "\u2696",
+    "color": "#46576a",
+    "hours": 0,
+    "price": 0,
+    "regulated": true,
+    "format": "Authorized panel session",
+    "desc": "Regulated program preview. Authorization is assumed solely for this simulation; actual delivery and fees depend on approval."
+  },
+  {
+    "id": 152,
+    "name": "State-Approved Divorce Parenting Education",
+    "category": "State-Approved Divorce Parenting Education",
+    "icon": "\u2696",
+    "color": "#46576a",
+    "hours": 0,
+    "price": 0,
+    "regulated": true,
+    "format": "Florida minimum 4 hours; approval required",
+    "desc": "Regulated program preview. Authorization is assumed solely for this simulation; actual delivery and fees depend on approval."
+  }
+]

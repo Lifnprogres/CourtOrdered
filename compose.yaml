@@ -1,0 +1,14 @@
+services:
+  web:
+    build: .
+    env_file: .env
+    environment:
+      DATA_FILE: /app/data/db.json
+      PORT: 3001
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - records:/app/data
+    restart: unless-stopped
+volumes:
+  records:
