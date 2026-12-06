@@ -1,11 +1,319 @@
+import React, { useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
 import planned from './catalog.json';
 import Narration from './Narration.jsx';
-import React,{useEffect,useState} from 'react';import{createRoot}from'react-dom/client';import './style.css';
-const api=async(p,b)=>{const r=await fetch('/api/'+p,b===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d};const fmt=n=>`${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`;
-const categories=[...new Map(planned.map(c=>[c.category,[c.category,c.icon,'blue']])).values()];
-const category=c=>c.category||categories.find(([n])=>c.title.toLowerCase().includes(n.toLowerCase()))?.[0]||'Life Skills';
-function Cover({course}){const [label,initials,color]=categories.find(x=>x[0]===category(course))||categories[0];return <div className={'cover '+color} style={course.color?{background:course.color}:undefined}><span>COURTORDERED.ME</span><div className="cover-mark">{course.icon||initials}</div><strong>{course.title}</strong><small>{course.demo?'FREE DEMO':course.hours+' HOURS'}</small></div>}
-function Store({catalog,checkout}){const [query,Q]=useState(''),[cat,C]=useState('All');const filtered=catalog.filter(c=>(cat==='All'||category(c)===cat)&&(c.title+' '+category(c)+' '+(c.description||'')).toLowerCase().includes(query.toLowerCase()));return <><div className="hero"><div className="eyebrow">YOUR EDUCATION, YOUR SCHEDULE</div><h1>Listen. Learn.<br/>Move forward.</h1><p>Online education from $1 per instructional hour. Read or listen at your own pace.</p><button onClick={()=>document.getElementById('browse').scrollIntoView({behavior:'smooth'})}>Explore courses</button></div><div className="guarantee">✓ Full course-price refund if your certificate is rejected. Confirm court acceptance before purchase.</div><h2 id="browse">Explore by category</h2><div className="category-grid">{categories.map(([n,a,c])=><button key={n} className={'category '+c+(cat===n?' selected':'')} onClick={()=>C(cat===n?'All':n)}><span>{a}</span>{n}</button>)}</div><div className="store-heading"><h2>{cat==='All'?'Browse all courses':cat}</h2><button className="subtle" onClick={()=>{C('All');Q('')}}>View all</button></div><input aria-label="Search courses" placeholder="Search courses, topics or keywords" value={query} onChange={e=>Q(e.target.value)}/><div className="shelf">{filtered.map(c=><article key={c.id} className="book"><Cover course={c}/><h3>{c.title}</h3><small>{c.demo?'Demo · no court credit':c.hours?c.hours+' instructional hours':'Program requirements pending'}</small><p>{c.description}</p><strong>{c.demo?'Free':c.priceCents===null?'Pricing pending':'$'+((c.priceCents??c.hours*100)/100).toFixed(2)}</strong><button disabled={!c.sellable} onClick={()=>checkout(c,c.demo?'demo':'zelle')}>{c.demo?'Try demo':c.sellable?'Enroll with Zelle':'Coming soon'}</button>{!c.demo&&c.cardEnabled&&<button disabled={!c.sellable} onClick={()=>checkout(c,'stripe')}>Pay by card</button>}</article>)}</div>{!filtered.length&&<p className="empty">No published courses match this selection. Additional courses are planned and will appear here when available.</p>}<p className="muted">Independent provider. Confirm acceptance of the specific course with your supervising authority.</p></>}
-function Library({orders,open,navigate,certificates=false}){const [q,Q]=useState(''),[filter,F]=useState('All');const rows=orders.filter(o=>(!certificates||o.cert)&&o.title.toLowerCase().includes(q.toLowerCase())&&(filter==='All'||(filter==='Completed'?!!o.cert:filter==='Pending'?!o.paid:o.paid&&!o.cert)));return <><div className="store-heading"><h1>{certificates?'My certificates':'My library'}</h1><button className="subtle" onClick={()=>navigate('catalog')}>Discover more</button></div><p className="muted">{certificates?'Reprint your original completion certificates at no additional cost.':'Your purchased courses and progress, all in one place.'}</p><input aria-label="Search library" placeholder="Search your library" value={q} onChange={e=>Q(e.target.value)}/>{!certificates&&<div className="filters">{['All','In progress','Completed','Pending'].map(f=><button className={filter===f?'chosen':'subtle'} key={f} onClick={()=>F(f)}>{f}</button>)}</div>}{rows.map(o=><article className="library-row" key={o.id}><Cover course={o}/><div><h2>{o.title}</h2><p>{o.cert?'Completed':o.paid?'In progress':'Awaiting payment'} · {o.hours} hours</p>{o.paid&&<><progress max={100} value={o.progress||0}/><small>{o.progress||0}% completed</small></>}<div><button onClick={()=>open(o.id)}>{o.cert?'View / print certificate':o.paid?'Resume course':'View payment instructions'}</button></div></div></article>)}{!rows.length&&<p className="empty">{certificates?'No completed certificates yet.':'No matching courses in your library.'}</p>}</>}
-function App(){const [me,U]=useState(null),[catalog,K]=useState([]),[orders,O]=useState([]),[s,S]=useState(null),[page,P]=useState('catalog'),[msg,M]=useState(''),[reg,R]=useState(true),[name,N]=useState(''),[email,E]=useState(''),[password,W]=useState(''),[choice,C]=useState(-1),[speaking,V]=useState(false),[admin,A]=useState(null),[draft,D]=useState(''),[verify,Q]=useState(''),[cert,B]=useState(null);const [readingMode,RM]=useState('read'),[paused,PS]=useState(false);const [pending,F]=useState(null),[authority,H]=useState(''),[date,J]=useState(''),[confirmed,T]=useState(false),[legalName,LN]=useState(''),[city,CI]=useState(''),[state,ST]=useState(''),[report,RP]=useState(null);const run=async(fn)=>{try{M('');await fn()}catch(e){M(e.message)}};const refresh=async()=>{K(await api('catalog'));const u=await api('me');U(u);if(u)O(await api('orders'))};const open=async id=>{S(await api('order/'+id));P('lesson');C(-1)};useEffect(()=>{run(async()=>{await refresh();const p=new URLSearchParams(location.search);if(p.get('order'))await open(p.get('order'));if(p.get('verify')){Q(p.get('verify'));B(await api('verify/'+p.get('verify')));P('verify')}})},[]);useEffect(()=>{if(page!=='lesson'||!s?.id||s.cert)return;const t=setInterval(()=>{if(document.visibilityState==='visible')api('order/'+s.id+(s.paid?'/tick':''),s.paid?{}:undefined).then(S).catch(e=>M(e.message))},5000);return()=>clearInterval(t)},[page,s?.id,s?.paid,s?.cert]);const stop=()=>{window.speechSynthesis?.cancel();V(false);PS(false)};useEffect(()=>()=>window.speechSynthesis?.cancel(),[page,s?.index]);const navigate=p=>{stop();P(p);M('')};const checkout=(c,method)=>{if(c.demo)return buy(c,method);if(!me){P('account');return}F({c,method});H('');J('');T(false);LN(me.name||'');CI('');ST('');P('acceptance')};const buy=(c,method)=>run(async()=>{if(!me){P('account');return}const d=await api('buy',{id:c.id,method,acceptance:{legalName,city,state,authority,date,confirmed}});if(d.url)location.href=d.url;else {await refresh();await open(d.id)}});const loadAdmin=()=>run(async()=>{A(await api('admin'));RP(await api('admin/report'));P('admin')});const lesson=s?.course.lessons[s.index];const speak=()=>{if(!window.speechSynthesis)return M('Narration not supported on this device');stop();const u=new SpeechSynthesisUtterance(lesson.text);u.onend=()=>V(false);u.onerror=()=>V(false);V(true);speechSynthesis.speak(u)};const certificate=c=><div className="certificate"><small>COURTORDERED.ME · {c.demo?'DEMONSTRATION':'CERTIFICATE OF COMPLETION'}</small><h2>Certificate of Completion</h2><p>This certifies that</p><h1>{c.name}</h1><p>completed {c.title}</p><p>{c.demo?'Sample only — no instructional credit':c.hours?c.hours+' instructional hours':'Program requirements pending'}</p><p>{c.date}</p><small>Certificate ID: {c.id}</small><p className="muted">Completion record only; court acceptance is not guaranteed.</p></div>;
-return <><header><b>⚖ CourtOrdered.me</b><nav><button onClick={()=>navigate('catalog')}>Discover</button><button onClick={()=>run(async()=>{await refresh();navigate(me?'orders':'account')})}>Library</button><button onClick={()=>run(async()=>{await refresh();navigate(me?'certificates':'account')})}>Certificates</button><button onClick={()=>navigate('verify')}>Verify</button>{me?.admin&&<button onClick={loadAdmin}>Admin</button>}{me?<button onClick={()=>run(async()=>{await api('logout',{});U(null);O([]);S(null);navigate('catalog')})}>Sign out</button>:<button onClick={()=>navigate('account')}>Sign in</button>}</nav></header><main className="layout"><section>{msg&&<p role="alert" className="error">{msg}</p>}{page==='catalog'&&<Store catalog={catalog} checkout={checkout}/>}{page==='acceptance'&&pending&&<><h1>Client information &amp; court acceptance</h1><p>Course: {pending.c.title} · {pending.c.hours} hours · ${((pending.c.priceCents??pending.c.hours*100)/100).toFixed(2)}</p><p>Before payment, confirm that your court or supervising authority accepts this specific online, self-paced course and certificate from CourtOrdered.me. We are an independent provider, not a court. Acceptance is not universal.</p><form onSubmit={e=>{e.preventDefault();buy(pending.c,pending.method)}}><label>Full legal name<input required value={legalName} onChange={e=>LN(e.target.value)}/></label><p>Where is the court or supervising authority requiring this course located?</p><label>City<input required value={city} onChange={e=>CI(e.target.value)}/></label><label>State<input required value={state} onChange={e=>ST(e.target.value)}/></label><label>Court or supervising authority<input required maxLength={200} value={authority} onChange={e=>H(e.target.value)}/></label><label>Date acceptance confirmed<input required type="date" max={new Date().toISOString().slice(0,10)} value={date} onChange={e=>J(e.target.value)}/></label><label className="option"><input type="checkbox" required checked={confirmed} onChange={e=>T(e.target.checked)}/>I have verified that my court or supervising authority will accept this specific course and certificate. I understand acceptance is not guaranteed by CourtOrdered.me. If my certificate is rejected, I may request a full course-price refund. This acknowledgment does not waive my refund or legal rights.</label><button disabled={!confirmed||!authority.trim()||!date||!legalName.trim()||!city.trim()||!state.trim()}>Continue to payment</button></form><button onClick={()=>navigate('catalog')}>Back to courses</button></>}{page==='account'&&<><h1>{reg?'Create account':'Sign in'}</h1><form onSubmit={e=>{e.preventDefault();run(async()=>{U(await api(reg?'register':'login',{name,email,password}));await refresh();navigate('catalog')})}}>{reg&&<label>Legal name<input required value={name} onChange={e=>N(e.target.value)}/></label>}<label>Email<input type="email" required value={email} onChange={e=>E(e.target.value)}/></label><label>Password<input type="password" required minLength={12} value={password} onChange={e=>W(e.target.value)}/></label><button>{reg?'Create account':'Sign in'}</button></form><p><button onClick={()=>R(!reg)}>{reg?'Already registered? Sign in':'Create an account'}</button></p></>}{(page==='orders'||page==='certificates')&&<Library key={page} orders={orders} certificates={page==='certificates'} open={id=>run(()=>open(id))} navigate={navigate}/>}{page==='lesson'&&s&&<><div className="eyebrow">{s.course.title}</div>{!s.paid?<><h1>Awaiting payment</h1>{s.method==='zelle'?<><p>Send ${(s.amount/100).toFixed(2)} to {s.zelle} through your bank. Include order reference below if supported.</p><p>{s.id}</p><p>Course unlocks after staff verify the actual bank payment.</p></>:<p>Waiting for Stripe confirmation. Return to My courses to check progress.</p>}</>:s.cert?<>{certificate(s.cert)}<button onClick={()=>window.print()}>Print / Save PDF</button> <a href={'/?verify='+s.cert.id}>Verification link</a>{!s.cert.demo&&<p>{s.refund?'Refund: '+s.refund.status:<button onClick={()=>run(async()=>{const reason=prompt('Describe the court rejection. Do not include sensitive case details. Staff will contact you for documentation.');if(reason)S(await api('order/'+s.id+'/refund',{reason}))})}>Request full refund</button>}</p>}</>:<><div className="player-head"><Cover course={s.course}/><div><span className="eyebrow">NOW LEARNING</span><h1>{lesson.title}</h1><p>{s.course.title}</p></div></div><p>Lesson {s.index+1} of {s.course.lessons.length}</p><div className="timer"><strong>{fmt(Math.max(0,s.required-s.elapsed))}</strong> minimum time remaining</div><progress max={s.required} value={s.elapsed}/><div className="filters"><button className={readingMode==='read'?'chosen':'subtle'} onClick={()=>{stop();RM('read')}}>Read</button><button className={readingMode==='listen'?'chosen':'subtle'} onClick={()=>RM('listen')}>Listen</button></div>{readingMode==='listen'?<Narration key={s.id+":"+s.index} lesson={lesson} orderId={s.id}/>:<p className="reading">{lesson.text}</p>}<h2>Knowledge checkpoint</h2><p>{lesson.question}</p>{lesson.options.map((x,i)=><label key={i} className="option"><input type="radio" checked={choice===i} onChange={()=>C(i)}/>{x}</label>)}<button disabled={choice<0||s.elapsed<s.required} onClick={()=>run(async()=>{stop();S(await api('order/'+s.id+'/answer',{choice}));C(-1);await refresh()})}>Submit and continue</button></>}</>}{page==='verify'&&<><h1>Verify certificate</h1><form onSubmit={e=>{e.preventDefault();B(null);run(async()=>B(await api('verify/'+encodeURIComponent(verify))))}}><input required placeholder="Certificate ID" value={verify} onChange={e=>Q(e.target.value)}/><button>Verify</button></form>{cert&&certificate(cert)}</>}{page==='admin'&&admin&&<><h1>Administration</h1>{report&&<article><h2>Business report</h2><p>Students: {report.students} · Pending: {report.pending} · Completed: {report.completed}</p><p>Gross: ${(report.gross/100).toFixed(2)} · Refunds: ${(report.refunds/100).toFixed(2)} · Net: ${(report.net/100).toFixed(2)}</p>{Object.entries(report.states).map(([k,v])=><p key={k}>{k}: {v}</p>)}</article>}<h2>Course editor</h2><p>Use JSON to edit course content. Lesson minutes must add up to the course duration. Keep unpublished until reviewed.</p><button onClick={()=>D(JSON.stringify({id:'new-course',title:'New course',category:'Anger Management',description:'',hours:1,published:false,lessons:[{title:'Lesson 1',text:'Replace with full instructional material',minutes:60,question:'Question?',options:['Option A','Option B'],correct:0}]},null,2))}>New course</button>{admin.courses.map(c=><button key={c.id} onClick={()=>D(JSON.stringify({...c,published:false},null,2))}>{c.title}</button>)}<textarea rows="18" value={draft} onChange={e=>D(e.target.value)}/><button onClick={()=>run(async()=>{await api('admin/course',JSON.parse(draft));await loadAdmin();await refresh()})}>Save course</button><h2>Payments and completions</h2>{admin.orders.map(o=><article key={o.id}><b>{o.name} — {o.title}</b><p>{o.method} · ${(o.amount/100).toFixed(2)} · {o.paid?'Paid':'Pending'} · {o.cert?'Completed':''}</p><small>{o.id}</small>{o.acceptance&&<p>Acceptance confirmed: {o.acceptance.authority} · {o.acceptance.date} · {o.acceptance.policy}</p>}{o.refund&&<p>Refund: {o.refund.status} — {o.refund.reason}</p>}{o.refund?.status==='requested'&&<button onClick={()=>run(async()=>{const reference=prompt('Send the full refund through the original payment method first, then enter the actual transaction reference');if(reference){await api('admin/refund',{id:o.id,reference});await loadAdmin()}})}>Record completed full refund</button>}{o.method==='zelle'&&!o.paid&&<button onClick={()=>run(async()=>{const reference=prompt('Enter bank transaction reference after confirming receipt');if(reference){await api('admin/confirm',{id:o.id,reference});await loadAdmin()}})}>Confirm bank payment</button>}</article>)}</>}</section></main><footer>Independent education provider · Court acceptance varies · Contact your supervising authority before enrolling.</footer></>};createRoot(document.getElementById('root')).render(<App/>);
+import Storefront from './Storefront.jsx';
+import { storeText } from './store-language.js';
+import { ClientPortal } from './design/client/ClientPortal.jsx';
+import { AdminPortal } from './design/admin/AdminPortal.jsx';
+import { BrandLogoIcon, SearchIcon, BookIcon, HeadphonesIcon, OfficialSealSvg } from './design/shared/Icons.jsx';
+import { adminCourseFromApi, adminCourseToApi, clientOrder, certificateFromApi, money } from './design/adapters.js';
+import './design/portals.css';
+import './design/store.css';
+import './design/integration.css';
+
+const categories = [...new Set(planned.map(course => course.category))];
+const categoryFor = course => course.category || categories.find(name => course.title.toLowerCase().includes(name.toLowerCase())) || 'Life Skills';
+const clock = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+async function api(path, body) {
+  const options = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+  const response = await fetch('/api/' + path, options);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+
+const fetchReport = range => api('admin/report?range=' + range);
+
+function Header({ locale, setLocale, query, onSearch, me, browse, openPortal, openAdmin, onVerify, onSignIn, onSignOut }) {
+  const t = label => storeText(locale, label);
+  const search = <div className="search-wrap"><SearchIcon /><input className="search-input" type="search" aria-label={t('Search courses')} placeholder={t('Search courses')} value={query} onChange={onSearch} /></div>;
+  return <header className="site-header no-print">
+    <div className="container header-inner">
+      <button className="brand design-reset" onClick={browse}><span className="brand-mark"><BrandLogoIcon /></span><span>CourtOrdered<span className="dot">.me</span></span></button>
+      {search}
+      <div className="header-actions">
+        <div className="lang-toggle" aria-label={t('Language')} role="group">
+          {['en', 'es'].map(lang => <button key={lang} className={'lang-btn' + (locale === lang ? ' active' : '')} aria-pressed={locale === lang} onClick={() => setLocale(lang)}>{lang === 'en' ? 'English' : 'Español'}</button>)}
+        </div>
+        {me ? <><button className="link-action" onClick={() => openPortal('classes')}>{t('Library')}</button><button className="link-action" onClick={() => openPortal('certificates')}>{t('Certificates')}</button>{me.admin && <button className="link-action" onClick={openAdmin}>Admin</button>}<button className="btn-signin" onClick={onSignOut}>{t('Sign out')}</button></> :
+          <button className="btn-signin" onClick={onSignIn}>{t('Sign in')}</button>}
+      </div>
+    </div>
+    <div className="mobile-search-row">{search}</div>
+    <div className="container verify-link"><button className="link-action" onClick={onVerify}>{t('Verify')}</button></div>
+  </header>;
+}
+
+function Certificate({ cert }) {
+  return <div className="certificate-printable">
+    <div className="certificate-inner-frame"><OfficialSealSvg /><h2>{cert.demo ? 'Sample Certificate' : 'Certificate of Completion'}</h2>
+      <p>{cert.demo ? 'Demonstration only · no instructional credit' : 'Issued by CourtOrdered.me Online Education'}</p>
+      <h1>{cert.name}</h1><p>{cert.title}</p>
+      {!cert.demo && <p>{cert.hours} instructional hours</p>}<p>{cert.date}</p><p>Certificate ID · {cert.id}</p>
+    </div>
+  </div>;
+}
+
+function Lesson({ order, onSubmit, busy }) {
+  const [mode, setMode] = useState('read');
+  const [choice, setChoice] = useState(-1);
+  const lesson = order.course.lessons[order.index];
+  const progress = Math.min(99, Math.floor(100 * (order.index + order.elapsed / (order.required || 1)) / order.course.lessons.length));
+  return <div className="container"><div className="lesson-shell">
+    <div className="lesson-top-bar">
+      <div className="lesson-progress-row"><span className="lesson-course-label">{order.course.title} · Lesson {order.index + 1} of {order.course.lessons.length}</span><span className="lesson-pct">{progress}% Course Complete</span></div>
+      <progress className="course-progress" max={100} value={progress} aria-label="Course completion" />
+      <div className="lesson-title-row"><h1 className="lesson-heading">{lesson.title}</h1><div className="timer-pill"><span className="timer-dot" /><div className="timer-text-wrap"><div className="timer-label">Required Lesson Timer</div><div className="timer-clock">{clock(order.elapsed)} / {clock(order.required)}</div></div></div></div>
+    </div>
+    <div className="mode-tabs-wrap"><div className="mode-tabs" role="group" aria-label="Learning mode">
+      <button className={'mode-tab' + (mode === 'read' ? ' active' : '')} aria-pressed={mode === 'read'} onClick={() => setMode('read')}><BookIcon /> Read</button>
+      <button className={'mode-tab' + (mode === 'listen' ? ' active' : '')} aria-pressed={mode === 'listen'} onClick={() => setMode('listen')}><HeadphonesIcon /> Listen</button>
+    </div><span className="shared-timer-note">Both modes count toward the same timed lesson.</span></div>
+    <div className="lesson-card">{mode === 'read' ? <div className="read-body lesson-reading">{lesson.text}</div> : <div><div className="audio-narrator">Audio Narration · Chapter {order.index + 1}</div><div className="audio-title">{lesson.title}</div><Narration lesson={lesson} orderId={order.id} /></div>}</div>
+    <form className="checkpoint-card" onSubmit={event => {event.preventDefault(); onSubmit(choice);}}>
+      <span className="checkpoint-badge">Knowledge Checkpoint</span><h2 className="checkpoint-q">{lesson.question}</h2>
+      <div className="quiz-options">{lesson.options.map((option, i) => <label className={'quiz-opt' + (choice === i ? ' selected' : '')} key={i}><input type="radio" name="checkpoint" checked={choice === i} onChange={() => setChoice(i)} /> {option}</label>)}</div>
+      <button type="submit" className="btn-primary" disabled={busy || choice < 0 || order.elapsed < order.required}>Save & Continue</button>
+    </form>
+  </div></div>;
+}
+
+function App() {
+  const [locale, setLocale] = useState(() => localStorage.getItem('courtordered-store-language') === 'es' ? 'es' : 'en');
+  const [page, setPage] = useState('catalog');
+  const [portalTab, setPortalTab] = useState('classes');
+  const [query, setQuery] = useState('');
+  const [me, setMe] = useState(null);
+  const [catalog, setCatalog] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [order, setOrder] = useState(null);
+  const [threads, setThreads] = useState([]);
+  const [staffThreads, setStaffThreads] = useState([]);
+  const [staff, setStaff] = useState(null);
+  const [message, setMessage] = useState('');
+  const [intent, setIntent] = useState(null);
+  const [register, setRegister] = useState(false);
+  const [pending, setPending] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [verifyId, setVerifyId] = useState('');
+  const [verified, setVerified] = useState(null);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    localStorage.setItem('courtordered-store-language', locale);
+  }, [locale]);
+
+  async function run(action) {
+    setMessage('');
+    try { return await action(); }
+    catch (error) { setMessage(error.message); return null; }
+  }
+
+  function navigate(next) {
+    setPage(next);
+    setMessage('');
+    window.scrollTo(0, 0);
+  }
+
+  function browse() {
+    history.replaceState(null, '', location.pathname + location.search);
+    window.dispatchEvent(new Event('hashchange'));
+    setQuery('');
+    navigate('catalog');
+  }
+
+  async function openOrder(id) {
+    const next = await api('order/' + encodeURIComponent(id));
+    setOrder(next);
+    navigate('lesson');
+  }
+
+  useEffect(() => {
+    run(async () => {
+      const [courses, user] = await Promise.all([api('catalog'), api('me')]);
+      setCatalog(courses);
+      setMe(user);
+      const params = new URLSearchParams(location.search);
+      if (params.has('verify')) {
+        const id = params.get('verify');
+        setVerifyId(id); navigate('verify');
+        setVerified(await api('verify/' + encodeURIComponent(id)));
+      } else if (params.has('order')) {
+        if (user) await openOrder(params.get('order'));
+        else { setIntent({ order: params.get('order') }); navigate('account'); }
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (page !== 'lesson' || !order?.paid || order.cert || busy) return undefined;
+    let active = true;
+    let ticking = false;
+    const id = order.id;
+    const interval = setInterval(async () => {
+      if (document.visibilityState !== 'visible' || ticking) return;
+      ticking = true;
+      try {
+        const next = await api('order/' + id + '/tick', {});
+        if (active) setOrder(current => current?.id === id && current.index === next.index ? next : current);
+      } catch (error) {
+        if (active) setMessage(error.message);
+      } finally { ticking = false; }
+    }, 5000);
+    return () => { active = false; clearInterval(interval); };
+  }, [page, order?.id, order?.paid, order?.index, order?.cert, busy]);
+
+  function openSignIn(next = null) {
+    setIntent(next);
+    setRegister(false);
+    navigate('account');
+  }
+
+  async function loadPortal(tab) {
+    const [items, conversations] = await Promise.all([api('orders'), api('support')]);
+    setOrders(items); setThreads(conversations); setPortalTab(tab); navigate('portal');
+  }
+
+  async function refreshAdmin() {
+    const [data, conversations] = await Promise.all([api('admin'), api('admin/support')]);
+    setStaff(data); setStaffThreads(conversations);
+  }
+
+  async function buy(course, method, acceptance) {
+    const result = await api('buy', { id: course.id, method, acceptance });
+    if (result.url) location.assign(result.url);
+    else await openOrder(result.id);
+  }
+
+  async function checkout(course, method, user = me) {
+    if (!user) { openSignIn({ course, method }); return; }
+    if (course.demo) { await buy(course, method); return; }
+    setPending({ course, method });
+    navigate('acceptance');
+  }
+
+  async function signIn(event) {
+    event.preventDefault();
+    const credentials = Object.fromEntries(new FormData(event.currentTarget));
+    await run(async () => {
+      const user = await api(register ? 'register' : 'login', credentials);
+      setMe(user);
+      setIntent(null);
+      if (intent?.course) await checkout(intent.course, intent.method, user);
+      else if (intent?.tab) await loadPortal(intent.tab);
+      else if (intent?.order) await openOrder(intent.order);
+      else browse();
+    });
+  }
+
+  async function submitAcceptance(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const acceptance = Object.fromEntries(form);
+    acceptance.confirmed = form.has('confirmed');
+    setBusy(true);
+    await run(() => buy(pending.course, pending.method, acceptance));
+    setBusy(false);
+  }
+
+  async function answer(choice) {
+    if (busy || choice < 0 || order.elapsed < order.required) return;
+    setBusy(true);
+    await run(async () => setOrder(await api('order/' + order.id + '/answer', { choice })));
+    setBusy(false);
+  }
+
+  async function updateThread(path, data, isStaff = false) {
+    return run(async () => {
+      const next = await api(path, data);
+      (isStaff ? setStaffThreads : setThreads)(current => [next, ...current.filter(thread => thread.id !== next.id)]);
+      return next;
+    });
+  }
+
+  async function saveCourse(value) {
+    return run(async () => {
+      await api('admin/course', adminCourseToApi(value));
+      await Promise.all([refreshAdmin(), api('catalog').then(setCatalog)]);
+      return true;
+    });
+  }
+
+  const demo = catalog.find(course => course.demo && course.sellable);
+  const t = label => storeText(locale, label);
+  return <>
+    {page !== 'admin' && <Header locale={locale} setLocale={setLocale} query={query} me={me} browse={browse}
+      onSearch={event => {
+        if (location.hash.startsWith('#topic=')) {
+          history.replaceState(null, '', location.pathname + location.search);
+          window.dispatchEvent(new Event('hashchange'));
+        }
+        setQuery(event.target.value); navigate('catalog');
+      }}
+      openPortal={tab => me ? run(() => loadPortal(tab)) : openSignIn({ tab })}
+      openAdmin={() => run(async () => { await refreshAdmin(); navigate('admin'); })}
+      onVerify={() => navigate('verify')} onSignIn={() => openSignIn()}
+      onSignOut={() => run(async () => { await api('logout', {}); setMe(null); setOrders([]); setOrder(null); setThreads([]); setStaffThreads([]); setStaff(null); setPending(null); browse(); })} />}
+    {message && <p className="design-error no-print" role="alert">{message}</p>}
+    {page === 'catalog' && <main><Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} /></main>}
+    {page === 'portal' && me && <ClientPortal key={portalTab} lang={locale} initialTab={portalTab}
+      enrollments={orders.map(clientOrder)} certificates={orders.filter(item => item.cert).map(item => certificateFromApi(item.cert))}
+      threads={threads} onBrowse={browse} onRefresh={() => run(() => loadPortal(portalTab))}
+      onResumeCourse={item => run(() => openOrder(item.id))} onPayPending={id => run(() => openOrder(id))}
+      onManageCertificate={id => run(() => openOrder(id))}
+      onCreateThread={data => updateThread('support', data)}
+      onSendClientReply={(id, body) => updateThread('support/' + id + '/reply', { body })} />}
+    {page === 'admin' && me?.admin && staff && <AdminPortal lang={locale} onChangeLang={setLocale} courses={staff.courses.filter(course => !course.demo).map(adminCourseFromApi)} categories={categories}
+      orders={staff.orders} fetchReport={fetchReport}
+      onSaveCourse={saveCourse} threads={staffThreads} onExitAdmin={browse}
+      onAdminReply={(id, body) => updateThread('admin/support/' + id + '/reply', { body }, true)}
+      onResolveThread={id => updateThread('admin/support/' + id + '/resolve', {}, true)}
+      onRefreshInbox={() => run(async () => setStaffThreads(await api('admin/support')))}
+      onConfirmPayment={id => {
+        const reference = prompt('After confirming receipt, enter the bank transaction reference.');
+        if (reference) run(async () => { await api('admin/confirm', { id, reference }); await refreshAdmin(); });
+      }}
+      onRecordRefund={id => {
+        const reference = prompt('After sending the refund through the original payment method, enter its transaction reference.');
+        if (reference) run(async () => { await api('admin/refund', { id, reference }); await refreshAdmin(); });
+      }} />}
+    {page === 'account' && <main className="container design-form"><h1>{register ? 'Create account' : 'Sign in'}</h1>
+      <form className="card" onSubmit={signIn}>
+        {register && <label>Legal name<input className="form-control" name="name" autoComplete="name" required /></label>}
+        <label>Email<input className="form-control" name="email" type="email" autoComplete="email" required /></label>
+        <label>Password<input className="form-control" name="password" type="password" minLength={12} autoComplete={register ? 'new-password' : 'current-password'} required /></label>
+        <button className="btn-primary">{register ? 'Create account' : 'Sign in'}</button>
+      </form><button className="link-action" onClick={() => setRegister(!register)}>{register ? 'Already registered? Sign in' : 'Create an account'}</button>
+    </main>}
+    {page === 'acceptance' && pending && <main className="container design-form"><h1>Client information & court acceptance</h1><p>{pending.course.title} · {pending.course.hours} hours · {money(pending.course.priceCents ?? pending.course.hours * 100)}</p>
+      <p>Confirm with your court or supervising authority that it will accept this specific online course and certificate before you pay.</p>
+      <form className="card" onSubmit={submitAcceptance}>
+        <label>Full legal name<input className="form-control" name="legalName" defaultValue={me?.name} maxLength={120} required /></label>
+        <label>Court city<input className="form-control" name="city" maxLength={120} required /></label>
+        <label>Court state<input className="form-control" name="state" maxLength={40} required /></label>
+        <label>Court or supervising authority<input className="form-control" name="authority" maxLength={200} required /></label>
+        <label>Date acceptance confirmed<input className="form-control" name="date" type="date" max={new Date().toISOString().slice(0, 10)} required /></label>
+        <label className="design-checkbox"><input type="checkbox" name="confirmed" required /><span>I verified that my court or supervising authority accepts this specific course and certificate. Acceptance is not guaranteed. If my certificate is rejected, I can request a full course-price refund. This does not waive my refund or legal rights.</span></label>
+        <button className="btn-primary" disabled={busy}>Continue to payment</button>
+      </form>
+    </main>}
+    {page === 'lesson' && order && (!order.paid ? <main className="container design-form"><h1>Awaiting payment</h1><p>{order.course.title} · {money(order.amount)}</p>
+      {order.method === 'zelle' ? <><p>Send payment via your bank to <strong>{order.zelle}</strong>. Include this order reference if your bank supports it.</p><p>{order.id}</p><p>Course access unlocks once staff verify receipt.</p></> : <p>Waiting for Stripe confirmation.</p>}
+      <button className="btn-secondary" onClick={() => run(() => openOrder(order.id))}>Check payment status</button>
+    </main> : order.cert ? <main className="container design-form"><Certificate cert={order.cert} /><div className="design-actions no-print"><button className="btn-primary" onClick={() => window.print()}>Print / Save PDF</button><a className="link-action" href={'/?verify=' + order.cert.id}>Verification link</a>
+      {!order.cert.demo && (order.refund ? <span>Refund · {order.refund.status}</span> : <button className="btn-secondary" onClick={() => {
+        const reason = prompt('Describe the court rejection without including sensitive case details.');
+        if (reason) run(async () => setOrder(await api('order/' + order.id + '/refund', { reason })));
+      }}>Request full refund</button>)}</div>
+    </main> : <Lesson key={order.id + ':' + order.index} order={order} busy={busy} onSubmit={answer} />)}
+    {page === 'verify' && <main className="container design-form"><h1>Verify certificate</h1><form className="card no-print" onSubmit={event => {
+      event.preventDefault(); setVerified(null);
+      run(async () => setVerified(await api('verify/' + encodeURIComponent(verifyId.trim()))));
+    }}><label>Certificate ID<input className="form-control" required value={verifyId} onChange={event => setVerifyId(event.target.value)} /></label><button className="btn-primary">Verify</button></form>{verified && <Certificate cert={verified} />}</main>}
+    {page !== 'admin' && <footer className="site-footer no-print"><div className="container footer-inner">{t('Independent education provider · Court acceptance varies · Contact your supervising authority before enrolling.')}</div></footer>}
+  </>;
+}
+
+createRoot(document.getElementById('root')).render(<App />);

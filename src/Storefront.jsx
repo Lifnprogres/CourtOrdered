@@ -1,0 +1,185 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { BookIcon, HeadphonesIcon } from './design/shared/Icons.jsx';
+import icons from './design/category-icons.json';
+import { storeText } from './store-language.js';
+
+const covers = {
+  'Anger Management': ['#12263a', '#0d7377', 'Featured', 'Destacado'],
+  'Parenting Education': ['#1e3a5f', '#3b82f6', 'Family Education', 'Educación familiar'],
+  'Substance Abuse Education': ['#273043', '#4f46e5', 'Self-Paced', 'A tu ritmo'],
+  'Co-Parenting': ['#134e4a', '#10b981', 'Parenting', 'Crianza'],
+};
+
+const price = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+function durationLabel(topic, locale) {
+  const ready = topic.courses.filter(course => course.sellable);
+  const hours = (ready.length ? ready : topic.courses).map(course => course.hours).filter(Boolean);
+  if (topic.courses.every(course => course.demo)) return storeText(locale, 'Demo');
+  if (!hours.length) return storeText(locale, 'Hours pending');
+  const low = Math.min(...hours);
+  const high = Math.max(...hours);
+  const span = low === high ? low : `${low} – ${high}`;
+  if (locale === 'es') return `${span} h · ${ready.length ? 'Disponible' : 'Próximamente'}`;
+  return `${span} ${high === 1 ? 'hour' : 'hours'} · ${ready.length ? 'Available' : 'Coming soon'}`;
+}
+
+function TopicTile({ topic, open, locale }) {
+  const art = Object.hasOwn(icons, topic.name) ? icons[topic.name] : null;
+  return <button className="category-tile" onClick={() => open(topic.name)}>
+    <span className="category-tile-left">
+      <span className="cat-icon-box" aria-hidden="true" style={art ? { background: art.background, color: art.color } : { background: '#e6f4f4', color: '#0d7377' }}>
+        {art ? <span dangerouslySetInnerHTML={{ __html: art.svg }} /> : <BookIcon />}
+      </span>
+      <span><span className="cat-name">{topic.label}</span><span className="cat-count">{durationLabel(topic, locale)}</span></span>
+    </span>
+    <svg className="cat-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+  </button>;
+}
+
+function DurationPicker({ topic, checkout, locale }) {
+  const t = label => storeText(locale, label);
+  const [selectedId, setSelectedId] = useState(() => topic.courses.find(course => course.sellable)?.id ?? topic.courses[0].id);
+  const ladder = useRef(null);
+  const selected = topic.courses.find(course => course.id === selectedId) ?? topic.courses[0];
+
+  function scroll(direction) {
+    const rail = ladder.current;
+    rail.scrollBy({ left: direction * rail.clientWidth * 0.75 });
+  }
+
+  return <div>
+    <section className="cat-hero"><div className="cat-hero-inner"><div>
+      <h1 className="cat-hero-title" id="topic-title" tabIndex={-1}>{topic.label}</h1>
+      <p className="cat-hero-desc">{t("Confirm that your court accepts the specific course before you enroll.")}</p>
+    </div></div></section>
+    <div className="duration-header">
+      <h2 id="duration-label">{t("Choose your course length")}</h2>
+      <div className="carousel-arrows">
+        <button className="arrow-btn" aria-label={t("Scroll course lengths left")} onClick={() => scroll(-1)}>←</button>
+        <button className="arrow-btn" aria-label={t("Scroll course lengths right")} onClick={() => scroll(1)}>→</button>
+      </div>
+    </div>
+    <div className="duration-track" role="group" aria-labelledby="duration-label" ref={ladder}>
+      {topic.courses.map(course => <button key={course.id} className={'duration-card' + (selected.id === course.id ? ' selected' : '') + (course.sellable ? '' : ' unavailable')} aria-pressed={selected.id === course.id} onClick={() => setSelectedId(course.id)}>
+        <strong className="dur-hours">{course.demo ? t("Demo") : course.hours ? `${course.hours} ${locale === 'es' ? (course.hours === 1 ? 'hora' : 'horas') : (course.hours === 1 ? 'hour' : 'hours')}` : t("Hours pending")}</strong>
+        <small className="dur-meta">{course.sellable ? t("Available") : t("Coming soon")}</small>
+      </button>)}
+    </div>
+    <div className="enroll-panel"><div className="enroll-info" aria-live="polite">
+      {locale === 'es' && <p>Las lecciones y la inscripción están en inglés.</p>}
+      <h3 lang={selected.planned ? locale : 'en'}>{selected.planned ? topic.label : selected.title}</h3>
+      {selected.description && !selected.planned && <p lang="en">{selected.description}</p>}
+      {selected.planned && selected.description && selected.priceCents === null && <p>{selected.description}</p>}
+      {selected.demo && <p>{t("Free demo · no court credit")}</p>}
+      {selected.sellable && !selected.demo && <p className="enroll-total-price">{price.format((selected.priceCents ?? selected.hours * 100) / 100)}</p>}
+      {!selected.sellable && <p>{t("Enrollment is currently unavailable for this option.")}</p>}
+    </div>
+    {selected.sellable && <div className="enroll-actions">
+      <button className="btn-primary" onClick={() => checkout(selected, selected.demo ? 'demo' : 'zelle')}>{selected.demo ? t("Try demo") : t("Enroll with Zelle")}</button>
+      {!selected.demo && selected.cardEnabled && <button className="btn-primary" onClick={() => checkout(selected, 'stripe')}>{t("Pay by card")}</button>}
+    </div>}</div>
+  </div>;
+}
+
+function readTopic() {
+  return new URLSearchParams(location.hash.slice(1)).get('topic');
+}
+
+export default function Storefront({ catalog, checkout, categoryFor, query, clearSearch, locale, previewLesson }) {
+  const t = label => storeText(locale, label);
+  const [showAll, setShowAll] = useState(false);
+  const [activeTopic, setActiveTopic] = useState(readTopic);
+  const term = query.trim().toLowerCase();
+  useEffect(() => {
+    const update = () => setActiveTopic(readTopic());
+    window.addEventListener('hashchange', update);
+    return () => window.removeEventListener('hashchange', update);
+  }, []);
+
+  useEffect(() => {
+    if (activeTopic && !term) {
+      window.scrollTo(0, 0);
+      document.getElementById('topic-title')?.focus({ preventScroll: true });
+    }
+  }, [activeTopic, term, catalog.length]);
+  const groups = new Map();
+  for (const course of catalog) {
+    const name = course.demo ? course.title : categoryFor(course);
+    if (!groups.has(name)) {
+      groups.set(name, { name, label: t(name), courses: [] });
+    }
+    groups.get(name).courses.push(course);
+  }
+
+  const topics = Array.from(groups.values());
+  for (const topic of topics) {
+    const publishedDurations = new Set(topic.courses.filter(course => !course.planned).map(course => course.hours));
+    topic.courses = topic.courses.filter(course => !course.planned || !publishedDurations.has(course.hours));
+    topic.courses.sort((first, second) => (first.hours || Infinity) - (second.hours || Infinity));
+  }
+
+  const recommendations = Object.keys(covers).map(name => groups.get(name)).filter(Boolean);
+  const matches = topics.filter(topic => [topic.name, topic.label].some(name => name.toLowerCase().includes(term)) ||
+    topic.courses.some(course => `${course.title} ${course.description ?? ''}`.toLowerCase().includes(term)));
+  const current = term ? null : groups.get(activeTopic);
+  const openTopic = name => {
+    clearSearch();
+    location.hash = new URLSearchParams({ topic: name }).toString();
+  };
+  if (current) return <div className="container catalog-topic">
+    <div className="breadcrumb"><a href="#course-topics">{t("← All course topics")}</a></div>
+    <DurationPicker key={current.name} topic={current} checkout={checkout} locale={locale} />
+  </div>;
+
+  const ordered = [...matches].sort((left, right) => {
+    const priority = topic => Object.keys(icons).indexOf(topic.name);
+    return (priority(left) < 0 ? Infinity : priority(left)) - (priority(right) < 0 ? Infinity : priority(right));
+  });
+
+  return <>
+    {!term && <section className="hero-band"><div className="container hero-grid">
+      <div>
+        <span className="hero-eyebrow">{locale === 'es' ? 'Educación en línea' : 'Online education'}</span>
+        <h1 className="hero-title">{locale === 'es' ? 'Completa tu curso requerido a tu ritmo.' : 'Complete your required course at your own pace.'}</h1>
+        <p className="hero-copy">{locale === 'es' ? 'Lee o escucha desde tu teléfono, tableta o computadora.' : 'Read or listen from any phone, tablet, or computer. Track your instructional hours and access your certificate after completion.'}</p>
+        <div className="hero-ctas"><a className="btn-primary" href="#course-topics">{t("Browse courses")}</a>{previewLesson && <button className="btn-secondary" onClick={previewLesson}>{locale === 'es' ? 'Ver una lección de muestra' : 'Preview a Lesson'}</button>}</div>
+      </div>
+      <div className="hero-art-card">
+        <span className="hero-cert-badge">{t("Get your certificate")}</span>
+        <div className="hero-art-title">{t("Anger Management")}</div>
+        <div className="hero-art-meta">{t("Pick up where you left off.")}</div>
+        <div className="hero-mode-pills"><span className="hero-mode-pill"><BookIcon /> {locale === 'es' ? 'Leer' : 'Read Mode'}</span><span className="hero-mode-pill"><HeadphonesIcon /> {locale === 'es' ? 'Escuchar' : 'Audio Mode'}</span></div>
+      </div>
+    </div></section>}
+    {!term && recommendations.length > 0 && <section className="section-block"><div className="container">
+      <div className="section-header"><div><h2 className="section-title">{locale === 'es' ? t("Recommended classes") : 'Recommended Classes'}</h2><p className="section-subtitle">{locale === 'es' ? 'Explora los temas destacados' : 'Browse featured course topics'}</p></div></div>
+      <div className="shelf-scroll">{recommendations.map(topic => {
+        const [from, to, badge, badgeEs] = covers[topic.name];
+        return <button key={topic.name} className="course-card design-cover-button" onClick={() => openTopic(topic.name)}>
+          <span className="course-cover" style={{ background: `linear-gradient(145deg, ${from}, ${to})` }}>
+            <span className="cover-badge">{locale === 'es' ? badgeEs : badge}</span>
+            <span><span className="cover-art-title">{topic.label}</span><span className="cover-art-hours">{durationLabel(topic, locale)}</span></span>
+          </span>
+          <span className="course-card-title">{topic.label}</span>
+          <span className="course-card-meta">{t("Read or listen")}</span>
+        </button>;
+      })}</div>
+    </div></section>}
+    {!term && <section className="benefits-strip"><div className="container benefits-grid">
+      {[[t("Read or listen"),t("Choose how you work through each lesson.")],[t("Learn on your schedule"),t("Pick up where you left off.")],[t("Get your certificate"),t("Access and reprint it after completion.")]].map(([title, copy]) => <div className="benefit-block" key={title}><h3 className="benefit-title">{title}</h3><p className="benefit-desc">{copy}</p></div>)}
+    </div></section>}
+    <section id="course-topics" className="section-block"><div className="container">
+      <div className="section-header">
+        <div><h2 className="section-title">{term ? t("Search results") : locale === 'es' ? t("Choose your course") : 'Course Categories'}</h2><p className="section-subtitle">{t("Choose your course length")}</p></div>
+        {!term && ordered.length > 6 && <button className="link-action" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? (locale === 'es' ? 'Mostrar menos' : 'Show fewer categories') : (locale === 'es' ? 'Ver todas las categorías' : 'View all categories')}</button>}
+      </div>
+      <div className="category-grid">{(term || showAll ? ordered : ordered.slice(0, 6)).map(topic => <TopicTile key={topic.name} topic={topic} open={openTopic} locale={locale} />)}</div>
+      {!ordered.length && <p>{term ? t("No topics match your search.") : t("No course topics are listed yet.")}</p>}
+    </div></section>
+    {!term && <section className="benefits-strip"><div className="container benefits-grid">
+      <div><h3 className="benefit-title">{t("Check with your court first")}</h3><p className="benefit-desc">{t("Confirm that your court accepts the specific course before you enroll.")}</p></div>
+      <div><h3 className="benefit-title">{t("Full course-price refund")}</h3><p className="benefit-desc">{t("If your certificate is rejected, you can request a refund.")}</p></div>
+    </div></section>}
+  </>;
+}

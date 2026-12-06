@@ -1,0 +1,64 @@
+import { randomUUID } from 'node:crypto';
+
+export function mountSupport(app, db, save) {
+  const threads = db.supportThreads ??= {};
+  const timestamp = () => new Date().toISOString();
+  const view = (thread, staff = false) => ({
+    id: thread.id,
+    subject: thread.subject,
+    status: thread.status,
+    updatedAt: thread.updatedAt,
+    messages: thread.messages,
+    ...(staff && {
+      clientName: db.users[thread.owner]?.name,
+      clientEmail: db.users[thread.owner]?.email,
+    }),
+  });
+  const list = (req, staff) => Object.values(threads)
+    .filter(thread => staff || thread.owner === req.user.id)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .map(thread => view(thread, staff));
+  const message = (req, body, staff) => ({
+    id: randomUUID(), time: timestamp(), body,
+    sender: staff ? 'support' : 'client',
+    author: staff ? 'Support' : req.user.name,
+  });
+
+  function addReply(req, res, staff) {
+    const thread = Object.hasOwn(threads, req.params.id) && threads[req.params.id];
+    if (!thread || (!staff && thread.owner !== req.user.id)) return res.status(404).json({ error: 'Conversation not found' });
+    const body = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
+    if (!body || body.length > 4000) return res.status(400).json({ error: 'Enter a message of up to 4,000 characters' });
+    const reply = message(req, body, staff);
+    thread.messages.push(reply);
+    thread.status = staff ? 'open' : 'unread';
+    thread.updatedAt = reply.time;
+    save();
+    res.json(view(thread, staff));
+  }
+
+  app.get('/api/support', (req, res) => res.json(list(req, false)));
+  app.post('/api/support', (req, res) => {
+    const subject = typeof req.body?.subject === 'string' ? req.body.subject.trim() : '';
+    const body = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
+    if (!subject || subject.length > 160 || !body || body.length > 4000) {
+      return res.status(400).json({ error: 'Enter a subject of up to 160 characters and a message of up to 4,000 characters' });
+    }
+    const first = message(req, body, false);
+    const thread = { id: randomUUID(), owner: req.user.id, subject, status: 'unread', updatedAt: first.time, messages: [first] };
+    threads[thread.id] = thread;
+    save();
+    res.status(201).json(view(thread));
+  });
+  app.post('/api/support/:id/reply', (req, res) => addReply(req, res, false));
+  app.get('/api/admin/support', (req, res) => res.json(list(req, true)));
+  app.post('/api/admin/support/:id/reply', (req, res) => addReply(req, res, true));
+  app.post('/api/admin/support/:id/resolve', (req, res) => {
+    const thread = Object.hasOwn(threads, req.params.id) && threads[req.params.id];
+    if (!thread) return res.status(404).json({ error: 'Conversation not found' });
+    thread.status = 'resolved';
+    thread.updatedAt = timestamp();
+    save();
+    res.json(view(thread, true));
+  });
+}

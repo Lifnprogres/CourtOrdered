@@ -1,0 +1,28 @@
+.design-reset, .design-cover-button { border: 0; background: transparent; text-align: left; color: inherit; padding: 0; }
+.design-cover-button { display: block; }
+.design-cover-button .cover-art-title, .design-cover-button .cover-art-hours, .design-cover-button .course-card-title, .design-cover-button .course-card-meta, .cat-name, .cat-count { display: block; }
+.cat-icon-box { flex: 0 0 auto; }
+.cat-icon-box > span { display: flex; }
+.hero-mode-pill { display: inline-flex; align-items: center; gap: 6px; }
+.hero-mode-pill svg { width: 15px; height: 15px; }
+.verify-link { display: flex; justify-content: flex-end; }
+.catalog-topic { padding-bottom: 44px; }
+.catalog-topic .duration-header { margin-top: 28px; }
+#course-topics { scroll-margin-top: 120px; }
+.design-form { max-width: 780px; padding-block: 32px 50px; }
+.design-form > * + *, .design-form label { display: block; margin-top: 14px; }
+.design-form .form-control { margin-top: 5px; }
+.design-form form button { margin-top: 16px; }
+.design-form .design-checkbox { display: flex; gap: 10px; align-items: flex-start; }
+.design-error { margin: 12px auto; width: min(100% - 32px, 1152px); border: 1px solid #fecaca; color: #991b1b; background: #fff1f2; padding: 12px; border-radius: 10px; }
+.design-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-block: 12px; }
+.lesson-reading { white-space: pre-wrap; }
+.lesson-shell { margin-block: 32px 50px; }
+.course-progress { width: 100%; accent-color: #0d7377; }
+.audio-player input, .audio-player select { color: #12263a; }
+.quiz-opt input { accent-color: #0d7377; }
+button:disabled { cursor: not-allowed; opacity: .55; }
+button:focus-visible, a:focus-visible { outline: 2px solid #0d7377; outline-offset: 3px; }
+@media (max-width: 900px) { .header-inner { flex-wrap: wrap; } .header-actions { flex-wrap: wrap; } }
+@media (max-width: 650px) { .category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .category-tile { padding: 12px; gap: 5px; } .category-tile-left { gap: 8px; min-width: 0; } .cat-icon-box { width: 34px; height: 34px; } .cat-icon-box svg { width: 19px; height: 19px; } .cat-name { overflow-wrap: anywhere; } .cat-count { font-size: 11px; } .cat-arrow { flex-shrink: 0; width: 13px; } }
+@media print { .design-actions.no-print { display: none !important; } }
