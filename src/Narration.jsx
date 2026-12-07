@@ -1,26 +1,201 @@
+import React, { useEffect, useRef, useState } from 'react';
 import { storeText } from './store-language.js';
-import React,{useEffect,useRef,useState} from 'react';
-const key='co-narrator-v1';
-function load(){try{return JSON.parse(localStorage.getItem(key))||{}}catch{return {}}}
-export default function Narration({lesson,orderId,trialIndex=null,locale='en'}){
- const t=label=>storeText(locale,label);
- const language=lesson.language||'en';
- const [prefs,setPrefs]=useState(load),[voices,setVoices]=useState([]),[status,setStatus]=useState(''),[playing,setPlaying]=useState(false),[paused,setPaused]=useState(false);
- const audio=useRef(null), utterance=useRef(null), offset=useRef(0), generation=useRef(0);
- const [failedTracks,setFailedTracks]=useState({});
- const transcript=(typeof lesson.narrationScript==='string'&&lesson.narrationScript.trim())||lesson.text;
- const gender=prefs.gender||'female', rate=Number(prefs.rate)||1, file=lesson.narration?.[gender], stored=!!file&&!failedTracks[gender];
- const matchingVoices=voices.filter(v=>v.lang.toLowerCase().split(/[-_]/)[0]===language);
- const voiceKey=language==='es'?'es-'+gender:gender;
- const voice=(language==='es'?matchingVoices:voices).find(v=>v.voiceURI===prefs[voiceKey])||(language==='es'?matchingVoices[0]:undefined);
- const update=p=>setPrefs(old=>{const next={...old,...p};try{localStorage.setItem(key,JSON.stringify(next))}catch{}return next});
- useEffect(()=>{const synth=window.speechSynthesis;if(!synth)return;const sync=()=>setVoices(synth.getVoices());sync();synth.addEventListener('voiceschanged',sync);return()=>synth.removeEventListener('voiceschanged',sync)},[]);
- const stop=()=>{generation.current++;window.speechSynthesis?.cancel();utterance.current=null;if(audio.current)audio.current.pause();setPlaying(false);setPaused(false)};
- useEffect(()=>()=>{generation.current++;window.speechSynthesis?.cancel()},[]);
- useEffect(()=>{if(audio.current)audio.current.playbackRate=rate},[rate,stored]);
- const speak=(preview=false)=>{if(!window.speechSynthesis){setStatus(t("Device narration is unavailable. Please read the transcript."));return}stop();setStatus('');const start=preview?0:offset.current;const u=new SpeechSynthesisUtterance(preview?(language==='es'?'Te damos la bienvenida a CourtOrdered.me. Esta es una muestra de la voz elegida.':'Welcome to CourtOrdered.me. This is a sample of your selected narrator.'):transcript.slice(start));if(language==='es')u.lang='es-US';if(voice){u.voice=voice;u.lang=voice.lang;}u.rate=rate;utterance.current=u;const id=generation.current;u.onboundary=e=>{if(!preview&&id===generation.current)offset.current=start+e.charIndex};u.onend=()=>{if(id!==generation.current)return;setPlaying(false);setPaused(false);if(!preview)offset.current=0};u.onerror=()=>{if(id!==generation.current)return;setPlaying(false);setStatus(t("Narration could not play. Try another voice or read the transcript."))};setPlaying(true);window.speechSynthesis.speak(u)};
- const switchVoice=p=>{stop();update(p);setStatus(t("Narrator changed. Device narration resumes near the last reported word; recorded audio restarts when switching tracks."))};
- return <div className="audio-player"><h3>{t("Choose your narrator")}</h3><div className="filters">{['female','male'].map(g=><button key={g} className={gender===g?'chosen':'subtle'} onClick={()=>switchVoice({gender:g})}>{g==='female'?t("Woman"):t("Man")}{lesson.narration?.[g]&&!failedTracks[g]?' · recorded':''}</button>)}</div>
- {stored?<><p>{t('Recorded narration')} · {gender==='female'?t("Woman"):t("Man")}</p><audio key={file} ref={audio} controls preload="metadata" onError={()=>{setFailedTracks(tracks=>({...tracks,[gender]:true}));setStatus(t("Recording unavailable. You can use device narration or read the transcript."))}} onPlay={()=>{window.speechSynthesis?.cancel()}} onLoadedMetadata={e=>{e.currentTarget.playbackRate=rate}} src={trialIndex!==null?'/api/trial/audio/'+trialIndex+'/'+gender:'/api/order/'+encodeURIComponent(orderId)+'/audio/'+gender}/></>:<><p>{t("Device narration · choose a voice that sounds right to you. Voice names and availability depend on your device; browsers do not reliably identify voice gender.")}</p><label>{t("Voice")}<select value={prefs[voiceKey]||''} onChange={e=>switchVoice({[voiceKey]:e.target.value})}><option value="">{t("Device default (gender not guaranteed)")}</option>{(language==='es'?matchingVoices:voices).map(v=><option key={v.voiceURI} value={v.voiceURI}>{v.name} ({v.lang})</option>)}</select></label><button className="subtle" onClick={()=>speak(true)}>{t("Preview voice")}</button><button onClick={()=>{if(!playing)speak();else if(paused){window.speechSynthesis.resume();setPaused(false)}else{window.speechSynthesis.pause();setPaused(true)}}}>{!playing?t("▶ Play lesson"):paused?t("▶ Resume"):t("Ⅱ Pause")}</button><button className="subtle" onClick={()=>{stop();offset.current=0}}>{t("Stop / restart")}</button></>}
- <label>{t("Playback speed")}<select value={rate} onChange={e=>{stop();update({rate:Number(e.target.value)})}}>{[0.75,1,1.25,1.5,2].map(r=><option key={r} value={r}>{r}×</option>)}</select></label><p className="muted">{t("Voice settings are saved on this device. Playback speed does not shorten the required instructional timer.")}</p>{status&&<p role="status">{status}</p>}<details><summary>{t("Read transcript")}</summary><p className="reading">{transcript}</p></details></div>
+
+const preferenceKey = 'co-narrator-v1';
+const profiles = [
+  { id: 'clear', label: 'Clear', rate: 1, pitch: 1 },
+  { id: 'warm', label: 'Warm', rate: 0.94, pitch: 1.05 },
+  { id: 'measured', label: 'Measured', rate: 0.87, pitch: 0.92 },
+  { id: 'bright', label: 'Bright', rate: 1.06, pitch: 1.14 }
+];
+
+const defaultLang = { en: 'en-US', es: 'es-US' };
+const previewText = {
+  en: 'Welcome to CourtOrdered.me. This is a preview of your selected narrator.',
+  es: 'Te damos la bienvenida a CourtOrdered.me. Esta es una muestra de la voz elegida.'
+};
+
+function readPreferences() {
+  try {
+    return JSON.parse(localStorage.getItem(preferenceKey)) || {};
+  } catch {
+    return {};
+  }
+}
+
+function nextChunk(text, start) {
+  const remainder = text.slice(start);
+  if (remainder.length <= 180) return remainder;
+  const window = remainder.slice(0, 181);
+  const clause = [...window.matchAll(/[.!?;:]\s|\n/g)].at(-1);
+  if (clause && clause.index >= 30) return window.slice(0, clause.index + clause[0].length);
+  const space = window.lastIndexOf(' ');
+  return window.slice(0, space > 0 ? space + 1 : 180);
+}
+
+export default function Narration({ lesson, orderId, trialIndex = null, locale = 'en' }) {
+  const t = label => storeText(locale, label);
+  const language = lesson.language === 'es' ? 'es' : 'en';
+  const transcript = lesson.narrationScript?.trim() || lesson.text || '';
+  const [prefs, setPrefs] = useState(readPreferences);
+  const [voices, setVoices] = useState([]);
+  const [status, setStatus] = useState('');
+  const [playing, setPlaying] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [failedTracks, setFailedTracks] = useState({});
+  const audio = useRef(null);
+  const utterance = useRef(null);
+  const generation = useRef(0);
+  const offset = useRef(0);
+  const rate = Number(prefs.rate) || 1;
+  const profile = profiles.find(item => item.id === prefs.profile) || profiles[0];
+  const matchingVoices = voices.filter(voice => voice.lang.toLowerCase().split(/[-_]/)[0] === language);
+  const preference = language + '-' + profile.id;
+  const voice = matchingVoices.find(item => item.voiceURI === prefs[preference]) ||
+    matchingVoices[profiles.indexOf(profile) % (matchingVoices.length || 1)];
+  const recording = prefs.recording || '';
+  const file = recording && lesson.narration?.[recording];
+  const stored = Boolean(file && !failedTracks[recording]);
+
+  useEffect(() => {
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    const sync = () => setVoices(synth.getVoices());
+    sync();
+    synth.addEventListener('voiceschanged', sync);
+    return () => {
+      synth.removeEventListener('voiceschanged', sync);
+      generation.current++;
+      synth.cancel();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (audio.current) audio.current.playbackRate = rate;
+  }, [rate, stored]);
+
+  function update(change) {
+    setPrefs(previous => {
+      const next = { ...previous, ...change };
+      try { localStorage.setItem(preferenceKey, JSON.stringify(next)); } catch {}
+      return next;
+    });
+  }
+
+  function stop() {
+    generation.current++;
+    window.speechSynthesis?.cancel();
+    utterance.current = null;
+    audio.current?.pause();
+    setPlaying(false);
+    setPaused(false);
+  }
+
+  function select(change) {
+    stop();
+    update(change);
+    setStatus('');
+  }
+
+  function speak(preview = false) {
+    const synth = window.speechSynthesis;
+    if (!synth || typeof SpeechSynthesisUtterance === 'undefined') {
+      setStatus(t('Device narration is unavailable. Please read the transcript.'));
+      return;
+    }
+    stop();
+    setStatus('');
+    const text = preview ? previewText[language] : transcript;
+    const id = generation.current;
+    function playChunk(start) {
+      if (generation.current !== id) return;
+      const chunk = nextChunk(text, start);
+      if (!chunk) {
+        setPlaying(false);
+        setPaused(false);
+        if (!preview) offset.current = 0;
+        return;
+      }
+      const speech = new SpeechSynthesisUtterance(chunk);
+      speech.lang = voice?.lang || defaultLang[language];
+      if (voice) speech.voice = voice;
+      speech.rate = Math.min(2.25, rate * profile.rate);
+      speech.pitch = profile.pitch;
+      utterance.current = speech;
+      speech.onboundary = event => {
+        if (!preview && generation.current === id) offset.current = start + event.charIndex;
+      };
+      speech.onend = () => {
+        if (generation.current !== id) return;
+        if (!preview) offset.current = start + chunk.length;
+        playChunk(start + chunk.length);
+      };
+      speech.onerror = () => {
+        if (generation.current !== id) return;
+        setPlaying(false);
+        setPaused(false);
+        setStatus(t('Narration could not play. Try another voice or read the transcript.'));
+      };
+      synth.speak(speech);
+    }
+    setPlaying(true);
+    playChunk(preview ? 0 : offset.current);
+  }
+
+  function togglePlayback() {
+    if (!playing) {
+      speak();
+    } else if (paused) {
+      window.speechSynthesis.resume();
+      setPaused(false);
+    } else {
+      window.speechSynthesis.pause();
+      setPaused(true);
+    }
+  }
+
+  return <div className="audio-player">
+    <h3>{t('Choose your narrator')}</h3>
+    <div className="filters" role="group" aria-label={t('Narration voices')}>
+      {profiles.map(item => <button key={item.id} type="button"
+        aria-pressed={!stored && item.id === profile.id}
+        className={!stored && item.id === profile.id ? 'chosen' : 'subtle'}
+        onClick={() => select({ profile: item.id, recording: '' })}>{t(item.label)}</button>)}
+    </div>
+    {Object.keys(lesson.narration || {}).some(key => lesson.narration[key] && !failedTracks[key]) &&
+      <div className="filters" role="group" aria-label={t('Recorded narration')}>
+        {['female', 'male'].filter(key => lesson.narration?.[key] && !failedTracks[key]).map(key =>
+          <button type="button" key={key} aria-pressed={stored && recording === key}
+            className={stored && recording === key ? 'chosen' : 'subtle'}
+            onClick={() => select({ recording: key })}>{t('Recorded narration')} · {t(key === 'female' ? 'Woman' : 'Man')}</button>)}
+      </div>}
+    {stored ? <audio key={file} ref={audio} controls preload="metadata"
+      onError={() => {
+        setFailedTracks(tracks => ({ ...tracks, [recording]: true }));
+        setStatus(t('Recording unavailable. You can use device narration or read the transcript.'));
+      }}
+      onLoadedMetadata={event => { event.currentTarget.playbackRate = rate; }}
+      src={trialIndex !== null ? '/api/trial/audio/' + trialIndex + '/' + recording
+        : '/api/order/' + encodeURIComponent(orderId) + '/audio/' + recording} />
+      : <>
+        <p>{t('These narration profiles use voices available on your device.')}</p>
+        {matchingVoices.length > 0 && <label>{t('Voice')}
+          <select value={prefs[preference] || ''} onChange={event => select({ [preference]: event.target.value })}>
+            <option value="">{t('Automatic voice')}</option>
+            {matchingVoices.map(item => <option key={item.voiceURI} value={item.voiceURI}>{item.name} ({item.lang})</option>)}
+          </select>
+        </label>}
+        <button type="button" className="subtle" onClick={() => speak(true)}>{t('Preview voice')}</button>
+        <button type="button" onClick={togglePlayback}>{!playing ? t('▶ Play lesson') : paused ? t('▶ Resume') : t('Ⅱ Pause')}</button>
+        <button type="button" className="subtle" onClick={() => { stop(); offset.current = 0; }}>{t('Stop / restart')}</button>
+      </>}
+    <label>{t('Playback speed')}
+      <select value={rate} onChange={event => select({ rate: Number(event.target.value) })}>
+        {[0.75, 1, 1.25, 1.5, 2].map(value => <option key={value} value={value}>{value}×</option>)}
+      </select>
+    </label>
+    <p className="muted">{t('Voice settings are saved on this device. Playback speed does not shorten the required instructional timer.')}</p>
+    {status && <p role="status">{status}</p>}
+    <details><summary>{t('Read transcript')}</summary><p className="reading">{transcript}</p></details>
+  </div>;
 }

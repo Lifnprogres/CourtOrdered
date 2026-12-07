@@ -1,7 +1,7 @@
 import Narration from '../../Narration.jsx';
 import { localizeCourseTitle, localizeLesson } from '../../lesson-language.mjs';
 import { storeText } from '../../store-language.js';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BrandLogoIcon } from '../shared/Icons';
 import { EmptyState, ErrorState, LoadingState } from '../shared/StateViews';
 import { money } from '../adapters.js';
@@ -13,6 +13,7 @@ export function AdminPortal({
   courses,
   onSaveCourse,
   onApproveCourse,
+  onImportDrafts,
   categories,
   orders,
   fetchReport,
@@ -46,6 +47,33 @@ export function AdminPortal({
   // Course Manager state
   const [editingCourse, setEditingCourse] = useState(null);
   const [previewCourse, setPreviewCourse] = useState(null);
+  const importInput = useRef(null);
+  const [importing, setImporting] = useState(false);
+  const [importSummary, setImportSummary] = useState('');
+  const [importError, setImportError] = useState('');
+
+  async function handleDraftUpload(event) {
+    const files = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (!files.length) return;
+    setImportSummary('');
+    setImportError('');
+    if (files.reduce((size, file) => size + file.size, 0) > 1_800_000) {
+      setImportError(label('Split drafts into batches smaller than 1.8 MB.'));
+      return;
+    }
+    setImporting(true);
+    try {
+      const contents = await Promise.all(files.map(async file => JSON.parse(await file.text())));
+      const result = await onImportDrafts(contents.flat());
+      if (result) setImportSummary(label('{added} drafts imported · {unchanged} already present')
+        .replace('{added}', result.added.length).replace('{unchanged}', result.unchanged.length));
+    } catch {
+      setImportError(label('Choose valid JSON draft files.'));
+    } finally {
+      setImporting(false);
+    }
+  }
   const [previewLocale, setPreviewLocale] = useState(lang);
   const [previewIndex, setPreviewIndex] = useState(0);
   const previewSource = previewCourse?.lessons[previewIndex];
@@ -290,8 +318,14 @@ export function AdminPortal({
                   <h1 className="page-title">{t.courseManager}</h1>
                   <p className="page-subtitle">{label("Create, edit, preview, and publish CourtOrdered.me courses.")}</p>
                 </div>
-                <button className="btn-primary sm" onClick={handleOpenCreateCourse}>{label("+ Create Course")}</button>
+                <div className="design-actions">
+                  <input ref={importInput} type="file" accept=".json,application/json" multiple hidden onChange={handleDraftUpload} />
+                  <button type="button" className="btn-secondary sm" disabled={importing} onClick={() => importInput.current.click()}>{label(importing ? 'Importing drafts…' : 'Import drafts')}</button>
+                  <button className="btn-primary sm" onClick={handleOpenCreateCourse}>{label("+ Create Course")}</button>
+                </div>
               </div>
+              {importSummary && <p role="status">{importSummary}</p>}
+              {importError && <p className="design-error" role="alert">{importError}</p>}
 
               <div className="table-wrap">
                 <table className="data-table">

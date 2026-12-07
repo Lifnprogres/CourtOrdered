@@ -255,6 +255,19 @@ const spanish = {
   "Educational course not eligible for approval": "Este curso educativo no reúne los requisitos para su aprobación",
   "Only unpublished drafts can be approved here": "Aquí solo puedes aprobar borradores sin publicar",
   "Review draft needs complete bilingual lessons, valid checkpoints, and matching course time": "El borrador necesita lecciones bilingües completas, preguntas de control válidas y una duración correcta",
+  "Clear": "Clara",
+  "Warm": "Cálida",
+  "Measured": "Pausada",
+  "Bright": "Enérgica",
+  "Narration voices": "Voces de narración",
+  "These narration profiles use voices available on your device.": "Estos perfiles usan las voces disponibles en tu dispositivo.",
+  "Automatic voice": "Voz automática",
+  "Import drafts": "Importar borradores",
+  "Importing drafts…": "Importando borradores…",
+  "Split drafts into batches smaller than 1.8 MB.": "Divide los borradores en lotes de menos de 1,8 MB.",
+  "Choose valid JSON draft files.": "Selecciona archivos de borradores JSON válidos.",
+  "{added} drafts imported · {unchanged} already present": "{added} borradores importados · {unchanged} ya existentes",
+  "Upload between 1 and 30 course drafts": "Sube entre 1 y 30 borradores de cursos",
 };
 
 export function storeText(locale, label) {

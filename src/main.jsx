@@ -389,6 +389,11 @@ function App() {
     {page === 'admin' && me?.admin && staff && <AdminPortal lang={locale} onChangeLang={setLocale} courses={staff.courses.filter(course => !course.demo).map(adminCourseFromApi)} categories={categories}
       orders={staff.orders} fetchReport={fetchReport}
       onSaveCourse={saveCourse}
+      onImportDrafts={courses => run(async () => {
+        const result = await api('admin/course/import', { courses });
+        await refreshAdmin();
+        return result;
+      })}
       onApproveCourse={id => run(async () => {
         await api('admin/course/approve', { id });
         await Promise.all([refreshAdmin(), api('catalog').then(setCatalog)]);
