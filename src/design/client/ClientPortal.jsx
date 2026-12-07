@@ -9,6 +9,7 @@ export function ClientPortal({
   initialTab,
   onBrowse,
   onRefresh,
+  googleLink,
   onManageCertificate,
   enrollments,
   certificates,
@@ -79,6 +80,7 @@ export function ClientPortal({
               {t.messages}
               <span className="badge badge-slate">{threads.length}</span>
             </button>
+          {googleLink && <a className="btn-secondary sm" href={googleLink}>{label("Link Google account")}</a>}
           <button className="portal-tab" onClick={onRefresh}>{label("Refresh")}</button>
           <button className="portal-tab" onClick={onBrowse}>{label("Browse courses")}</button>
           </div>
@@ -357,11 +359,13 @@ export function ClientPortal({
             <h2 style={{ fontSize: 20, fontWeight: 800, marginBottom: 14 }}>{t.contactSupport}</h2>
             <form onSubmit={handleSubmitNewThread}>
               <div className="form-field">
-                <label className="form-label">{label("Subject")}</label>
+                <label className="form-label" htmlFor="support-subject">{label("Subject")}</label>
                 <input
                   className="form-control"
+                  id="support-subject"
+                  name="subject"
                   required
-                  placeholder="e.g., Need updated enrollment letter"
+                  placeholder={label("e.g., Need updated enrollment letter")}
                   value={newSubject}
                   onChange={(e) => setNewSubject(e.target.value)}
                 />
@@ -372,7 +376,7 @@ export function ClientPortal({
                   className="form-control"
                   rows={4}
                   required
-                  placeholder="Describe how our support team can help..."
+                  placeholder={label("Describe how our support team can help...")}
                   value={newBody}
                   onChange={(e) => setNewBody(e.target.value)}
                 />

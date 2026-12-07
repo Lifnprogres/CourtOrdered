@@ -347,8 +347,8 @@ function App() {
     {message && <p className="design-error no-print" role="alert">{t(message)}</p>}
     {page === 'catalog' && <main><Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} /></main>}
     {page === 'trial' && <GuestTrial locale={locale} onExit={browse} onRegister={() => { if (me) {browse(); return;} setIntent(null); setRegister(true); navigate('account'); }} />}
-    {page === 'portal' && me && googleEnabled && <div className="container no-print"><a className="link-action" href="/api/auth/google?link=1">{t('Link Google account')}</a></div>}
     {page === 'portal' && me && <ClientPortal key={portalTab} lang={locale} initialTab={portalTab}
+      googleLink={googleEnabled ? '/api/auth/google?link=1' : undefined}
       enrollments={orders.map(clientOrder)} certificates={orders.filter(item => item.cert).map(item => certificateFromApi(item.cert))}
       threads={threads} onBrowse={browse} onRefresh={() => run(() => loadPortal(portalTab))}
       onResumeCourse={item => run(() => openOrder(item.id))} onPayPending={id => run(() => openOrder(id))}

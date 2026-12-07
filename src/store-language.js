@@ -233,6 +233,8 @@ const spanish = {
   "Sign in to CourtOrdered before linking Google.": "Inicia sesión en CourtOrdered antes de vincular Google.",
   "Google sign-in was cancelled.": "Se canceló el inicio de sesión con Google.",
   "Google sign-in is unavailable or could not be completed.": "El inicio de sesión con Google no está disponible o no se pudo completar.",
+  "e.g., Need updated enrollment letter": "P. ej., Necesito una carta de inscripción actualizada",
+  "Describe how our support team can help...": "Describe cómo podemos ayudarte…",
 };
 
 export function storeText(locale, label) {
