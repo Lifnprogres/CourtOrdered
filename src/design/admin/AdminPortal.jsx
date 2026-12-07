@@ -12,6 +12,7 @@ export function AdminPortal({
   onChangeLang,
   courses,
   onSaveCourse,
+  onApproveCourse,
   categories,
   orders,
   fetchReport,
@@ -328,9 +329,11 @@ export function AdminPortal({
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                             <button className="btn-secondary sm" onClick={() => setEditingCourse(crs)}>{label("Edit")}</button>
                             <button className="btn-secondary sm" onClick={() => { setPreviewCourse(crs); setPreviewIndex(0); setPreviewLocale(lang); }}>{label("Preview")}</button>
-                            <button className="btn-secondary sm" onClick={() => onSaveCourse({ ...crs, published: !crs.published })}>
-                              {crs.published ? 'Unpublish' : 'Publish'}
-                            </button>
+                            {!crs.published && crs.titleEs && crs.lessons.some(lesson => lesson.es)
+                              ? <button className="btn-secondary sm" onClick={() => onApproveCourse(crs.id)}>{label('Approve and publish')}</button>
+                              : <button className="btn-secondary sm" onClick={() => onSaveCourse({ ...crs, published: !crs.published })}>
+                                {crs.published ? 'Unpublish' : 'Publish'}
+                              </button>}
                           </div>
                         </td>
                       </tr>

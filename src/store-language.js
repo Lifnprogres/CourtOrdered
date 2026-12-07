@@ -251,6 +251,10 @@ const spanish = {
   "No course payments yet.": "Todavía no hay pagos de cursos.",
   "Course preview": "Vista previa del curso",
   "Correct answer": "Respuesta correcta",
+  "Approve and publish": "Aprobar y publicar",
+  "Educational course not eligible for approval": "Este curso educativo no reúne los requisitos para su aprobación",
+  "Only unpublished drafts can be approved here": "Aquí solo puedes aprobar borradores sin publicar",
+  "Review draft needs complete bilingual lessons, valid checkpoints, and matching course time": "El borrador necesita lecciones bilingües completas, preguntas de control válidas y una duración correcta",
 };
 
 export function storeText(locale, label) {
