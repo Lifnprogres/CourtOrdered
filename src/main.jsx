@@ -101,7 +101,7 @@ function Lesson({ order, onSubmit, busy, trial = false, locale }) {
   const progress = Math.min(99, Math.floor(100 * (order.index + order.elapsed / (order.required || 1)) / order.course.lessons.length));
   return <div className="container"><div className="lesson-shell">
     <div className="lesson-top-bar">
-      <div className="lesson-progress-row"><span className="lesson-course-label">{localizeCourseTitle(order.course.title, locale)} · {t('Lesson')} {order.index + 1} {t('of')} {order.course.lessons.length}</span><span className="lesson-pct">{progress}% {t('Course Complete')}</span></div>
+      <div className="lesson-progress-row"><span className="lesson-course-label">{localizeCourseTitle(order.course.title, locale, order.course.titleEs)} · {t('Lesson')} {order.index + 1} {t('of')} {order.course.lessons.length}</span><span className="lesson-pct">{progress}% {t('Course Complete')}</span></div>
       <progress className="course-progress" max={100} value={progress} aria-label={t('Course completion')} />
       <div className="lesson-title-row"><h1 className="lesson-heading">{lesson.title}</h1><div className="timer-pill"><span className="timer-dot" /><div className="timer-text-wrap"><div className="timer-label">{t("Required Lesson Timer")}</div><div className="timer-clock">{clock(order.elapsed)} / {clock(order.required)}</div></div></div></div>
     </div>

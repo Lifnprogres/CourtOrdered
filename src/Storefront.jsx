@@ -1,3 +1,4 @@
+import { localizeCourseTitle } from './lesson-language.mjs';
 import { coursePriceCents, ZELLE_DISCOUNT_PERCENT } from './pricing.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import { BookIcon, HeadphonesIcon } from './design/shared/Icons.jsx';
@@ -68,8 +69,8 @@ function DurationPicker({ topic, checkout, locale }) {
       </button>)}
     </div>
     <div className="enroll-panel"><div className="enroll-info" aria-live="polite">
-      {locale === 'es' && <p>Algunas lecciones solo están disponibles en inglés.</p>}
-      <h3 lang={selected.planned ? locale : 'en'}>{selected.planned ? topic.label : selected.title}</h3>
+      {locale === 'es' && !selected.titleEs && <p>Algunas lecciones solo están disponibles en inglés.</p>}
+      <h3 lang={selected.planned || selected.titleEs ? locale : 'en'}>{selected.planned ? topic.label : localizeCourseTitle(selected.title, locale, selected.titleEs)}</h3>
       {selected.description && !selected.planned && <p lang="en">{selected.description}</p>}
       {selected.planned && selected.description && selected.priceCents === null && <p>{selected.description}</p>}
       {selected.demo && <p>{t("Free demo · no court credit")}</p>}

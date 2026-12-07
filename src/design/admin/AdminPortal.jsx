@@ -1,3 +1,5 @@
+import Narration from '../../Narration.jsx';
+import { localizeCourseTitle, localizeLesson } from '../../lesson-language.mjs';
 import { storeText } from '../../store-language.js';
 import React, { useEffect, useState } from 'react';
 import { BrandLogoIcon } from '../shared/Icons';
@@ -43,6 +45,14 @@ export function AdminPortal({
   // Course Manager state
   const [editingCourse, setEditingCourse] = useState(null);
   const [previewCourse, setPreviewCourse] = useState(null);
+  const [previewLocale, setPreviewLocale] = useState(lang);
+  const [previewIndex, setPreviewIndex] = useState(0);
+  const previewSource = previewCourse?.lessons[previewIndex];
+  const previewLesson = previewSource && localizeLesson({
+    ...previewSource, text: previewSource.readingText, narration: undefined,
+    question: previewSource.checkpoint.question, options: previewSource.checkpoint.options,
+  }, previewLocale);
+  const previewLabel = text => storeText(previewLocale, text);
 
   // Lesson Editor state
   const [selectedCourseId, setSelectedCourseId] = useState(courses[0]?.id || '');
@@ -317,7 +327,7 @@ export function AdminPortal({
                         <td>
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                             <button className="btn-secondary sm" onClick={() => setEditingCourse(crs)}>{label("Edit")}</button>
-                            <button className="btn-secondary sm" onClick={() => setPreviewCourse(crs)}>{label("Preview")}</button>
+                            <button className="btn-secondary sm" onClick={() => { setPreviewCourse(crs); setPreviewIndex(0); setPreviewLocale(lang); }}>{label("Preview")}</button>
                             <button className="btn-secondary sm" onClick={() => onSaveCourse({ ...crs, published: !crs.published })}>
                               {crs.published ? 'Unpublish' : 'Publish'}
                             </button>
@@ -683,9 +693,9 @@ export function AdminPortal({
       {/* Course Preview Modal */}
       {previewCourse && (
         <div className="modal-backdrop">
-          <div className="modal-card">
-            <span className="badge badge-teal" style={{ marginBottom: 10 }}>{label("Storefront Preview")}</span>
-            <h2 style={{ fontSize: 22, fontWeight: 800, marginBottom: 6 }}>{previewCourse.title}</h2>
+          <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="course-preview-title" style={{ maxHeight: '85vh', overflowY: 'auto' }}>
+            <span className="badge badge-teal" style={{ marginBottom: 10 }}>{label("Course preview")}</span>
+            <h2 id="course-preview-title" style={{ fontSize: 22, fontWeight: 800, marginBottom: 6 }}>{localizeCourseTitle(previewCourse.title, previewLocale, previewCourse.titleEs)}</h2>
             <p style={{ fontSize: 14, color: 'var(--slate-500)', marginBottom: 18 }}>
               {previewCourse.category} &bull; {previewCourse.hours} Instructional Hours &bull; {previewCourse.language}
             </p>
@@ -693,8 +703,27 @@ export function AdminPortal({
               <span className={`badge ${previewCourse.availability === 'Available' ? 'badge-green' : 'badge-slate'}`}>
                 {previewCourse.availability}
               </span>
-              <strong style={{ fontSize: 24 }}>${previewCourse.price}.00</strong>
+              <strong style={{ fontSize: 24 }}>{money(Math.round(previewCourse.price * 100))}</strong>
             </div>
+            {previewLesson && <section>
+              <div className="lang-toggle" aria-label={label('Language')} role="group">
+                <button type="button" className={`lang-btn ${previewLocale === 'en' ? 'active' : ''}`} aria-pressed={previewLocale === 'en'} onClick={() => setPreviewLocale('en')}>English</button>
+                <button type="button" className={`lang-btn ${previewLocale === 'es' ? 'active' : ''}`} aria-pressed={previewLocale === 'es'} onClick={() => setPreviewLocale('es')}>Español</button>
+              </div>
+              <label htmlFor="review-lesson">{previewLabel('Lesson')}</label>
+              <select className="form-control" id="review-lesson" value={previewIndex} onChange={event => setPreviewIndex(Number(event.target.value))}>
+                {previewCourse.lessons.map((lesson, index) => <option key={lesson.id} value={index}>
+                  {index + 1}. {localizeLesson(lesson, previewLocale).title} · {lesson.requiredMinutes} min
+                </option>)}
+              </select>
+              <p className="read-body lesson-reading">{previewLesson.text}</p>
+              <Narration key={previewIndex + ':' + previewLocale} locale={previewLocale} lesson={previewLesson} />
+              <h3>{previewLabel('Knowledge Checkpoint')}</h3>
+              <p>{previewLesson.question}</p>
+              <ol>{previewLesson.options.map((option, index) => <li key={index}>
+                {option}{index === previewSource.checkpoint.correctIndex && <strong> · {previewLabel('Correct answer')}</strong>}
+              </li>)}</ol>
+            </section>}
             <button className="btn-navy" onClick={() => setPreviewCourse(null)}>{label("Close Preview")}</button>
           </div>
         </div>

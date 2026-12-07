@@ -158,12 +158,14 @@ const spanishTitles = {
 };
 
 export function localizeLesson(lesson, locale) {
-  if (locale !== 'es' || !Object.hasOwn(spanishLessons, lesson.title)) return lesson;
-  const translated = spanishLessons[lesson.title];
-  if (lesson.options.length !== translated.options.length) return lesson;
-  return { ...lesson, ...translated, narrationScript: translated.text, narration: undefined, language: 'es' };
+  if (locale !== 'es') return lesson;
+  const translated = lesson.es ?? (Object.hasOwn(spanishLessons, lesson.title) ? spanishLessons[lesson.title] : null);
+  if (!translated || lesson.options.length !== translated.options?.length) return lesson;
+  const { title, text, question, options, narrationScript } = translated;
+  return { ...lesson, title, text, question, options, narrationScript: narrationScript || text, narration: undefined, language: 'es' };
 }
 
-export function localizeCourseTitle(title, locale) {
-  return locale === 'es' && Object.hasOwn(spanishTitles, title) ? spanishTitles[title] : title;
+export function localizeCourseTitle(title, locale, titleEs) {
+  if (locale !== 'es') return title;
+  return titleEs || (Object.hasOwn(spanishTitles, title) ? spanishTitles[title] : title);
 }

@@ -249,6 +249,8 @@ const spanish = {
   "Pending payment": "Pago pendiente",
   "Open checkout": "Abrir pago",
   "No course payments yet.": "Todavía no hay pagos de cursos.",
+  "Course preview": "Vista previa del curso",
+  "Correct answer": "Respuesta correcta",
 };
 
 export function storeText(locale, label) {
