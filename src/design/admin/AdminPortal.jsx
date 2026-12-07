@@ -14,6 +14,7 @@ export function AdminPortal({
   orders,
   fetchReport,
   onConfirmPayment,
+  onMarkZelleRequestSent,
   onRecordRefund,
   onRefreshInbox,
   threads,
@@ -251,7 +252,11 @@ export function AdminPortal({
                       <td><strong>{order.name}</strong></td>
                       <td>{order.title}</td><td>{order.hours}h</td>
                       <td><span className={order.paid ? 'badge badge-green' : 'badge badge-amber'}>{order.paid ? 'Paid' : 'Pending'} · {money(order.amount)}</span>
-                        {order.method === 'zelle' && <p>Order reference <code>{order.reference ?? order.id}</code></p>}
+                        {order.method === 'zelle' && <p>{label('Order reference')} <code>{order.reference ?? order.id}</code></p>}
+                        {order.method === 'zelle' && !order.paid && <>
+                          <p>{order.paymentEmail}</p>
+                          {order.zelleRequestSentAt ? <p>{label('Zelle request sent')}</p> : <button className="btn-secondary sm" onClick={() => onMarkZelleRequestSent(order.id)}>{label('Mark Zelle request sent')}</button>}
+                        </>}
                         {order.method === 'zelle' && !order.paid && <button className="btn-secondary sm" onClick={() => onConfirmPayment(order.id)}>{label("Confirm Zelle")}</button>}
                         {order.refund?.status === 'requested' && <button className="btn-secondary sm" onClick={() => onRecordRefund(order.id)}>{label("Record refund")}</button>}
                         {order.refund?.status === 'refunded' && <p>{label("Refunded")}</p>}

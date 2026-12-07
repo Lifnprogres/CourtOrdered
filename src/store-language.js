@@ -200,6 +200,11 @@ const spanish = {
   "Save Course": "Guardar curso",
   "Storefront Preview": "Vista previa de la tienda",
   "Close Preview": "Cerrar vista previa",
+  "Company Pro LLC sent a Zelle payment request. Check your email and follow the Zelle instructions to pay.": "Company Pro LLC envió una solicitud de pago por Zelle. Revisa tu correo y sigue las instrucciones de Zelle para pagar.",
+  "Company Pro LLC will send a Zelle payment request to your email. Wait for the request before paying.": "Company Pro LLC enviará una solicitud de pago por Zelle a tu correo. Espera la solicitud antes de pagar.",
+  "Once we verify your payment, this page will open your library automatically.": "Cuando verifiquemos tu pago, se abrirá tu biblioteca automáticamente.",
+  "Zelle request sent": "Solicitud de Zelle enviada",
+  "Mark Zelle request sent": "Marcar la solicitud de Zelle como enviada",
 };
 
 export function storeText(locale, label) {

@@ -203,6 +203,37 @@ function App() {
     return () => { active = false; clearInterval(interval); };
   }, [page, order?.id, order?.paid, order?.index, order?.cert, order?.completed, busy]);
 
+  const waitingForZelle = page === 'lesson' && order?.method === 'zelle' && !order.paid;
+  const waitingOrderId = waitingForZelle ? order.id : null;
+
+  useEffect(() => {
+    if (!waitingOrderId) return undefined;
+    let stopped = false;
+    let timer;
+    async function checkPayment() {
+      try {
+        const next = await api('order/' + encodeURIComponent(waitingOrderId));
+        if (stopped) return;
+        if (next.paid) {
+          const [items, conversations] = await Promise.all([api('orders'), api('support')]);
+          if (stopped) return;
+          setOrders(items);
+          setThreads(conversations);
+          setPortalTab('classes');
+          setOrder(next);
+          setPage('portal');
+          return;
+        }
+        setOrder(next);
+      } catch {
+        // Retry transient connection failures while this screen is open.
+      }
+      if (!stopped) timer = setTimeout(checkPayment, 8000);
+    }
+    timer = setTimeout(checkPayment, 8000);
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [waitingOrderId]);
+
   function openSignIn(next = null) {
     setIntent(next);
     setRegister(false);
@@ -310,6 +341,7 @@ function App() {
       onAdminReply={(id, body) => updateThread('admin/support/' + id + '/reply', { body }, true)}
       onResolveThread={id => updateThread('admin/support/' + id + '/resolve', {}, true)}
       onRefreshInbox={() => run(async () => setStaffThreads(await api('admin/support')))}
+      onMarkZelleRequestSent={id => run(async () => { await api('admin/zelle-request-sent', { id }); await refreshAdmin(); })}
       onConfirmPayment={id => {
         const reference = prompt('After confirming receipt, enter the bank transaction reference.');
         if (reference) run(async () => { await api('admin/confirm', { id, reference }); await refreshAdmin(); });
@@ -339,8 +371,19 @@ function App() {
       </form>
     </main>}
     {page === 'lesson' && order && (!order.paid ? <main className="container design-form"><h1>{t("Awaiting payment")}</h1><p>{order.course.title} · {money(order.amount)}</p>
-      {order.method === 'zelle' ? order.zelle ? <><p>{t('Send payment via your bank to')} <strong>{order.zelle}</strong>. {t('Include this order reference if your bank supports it.')}</p><p><strong>{order.reference ?? order.id}</strong></p><p>{t("Course access unlocks once staff verify receipt.")}</p></> : <p>{t("Zelle instructions are currently unavailable.")}</p> : <p>{t("Waiting for Stripe confirmation.")}</p>}
-      <button className="btn-secondary" onClick={() => run(() => openOrder(order.id))}>{t("Check payment status")}</button>
+      {order.method === 'zelle' ? order.zelle ? <>
+        <p>{t(order.zelleRequestSentAt
+          ? 'Company Pro LLC sent a Zelle payment request. Check your email and follow the Zelle instructions to pay.'
+          : 'Company Pro LLC will send a Zelle payment request to your email. Wait for the request before paying.')}</p>
+        <p><strong>{order.paymentEmail}</strong></p>
+        <p>{t('Order reference')} <strong>{order.reference ?? order.id}</strong></p>
+        <p>{t('Once we verify your payment, this page will open your library automatically.')}</p>
+      </> : <p>{t("Zelle instructions are currently unavailable.")}</p> : <p>{t("Waiting for Stripe confirmation.")}</p>}
+      <button className="btn-secondary" onClick={() => run(async () => {
+        const next = await api('order/' + encodeURIComponent(order.id));
+        if (next.paid && next.method === 'zelle') await loadPortal('classes');
+        setOrder(next);
+      })}>{t("Check payment status")}</button>
     </main> : order.cert ? <main className="container design-form"><Certificate locale={locale} cert={order.cert} /><div className="design-actions no-print"><button className="btn-primary" onClick={() => window.print()}>{t("Print / Save PDF")}</button><a className="link-action" href={'/?verify=' + order.cert.id}>{t("Verification link")}</a>
       {!order.cert.demo && (order.refund ? <span>{t('Refund')} · {t(order.refund.status)}</span> : <button className="btn-secondary" onClick={() => {
         const reason = prompt('Describe the court rejection without including sensitive case details.');
