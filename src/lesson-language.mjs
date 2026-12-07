@@ -108,9 +108,50 @@ const spanishLessons = {
       "Evitar toda conversación",
       "Identificar objetivos comunes"
     ]
+  },
+  "Recognizing the Effects of Harm": {
+    "title": "Reconocer las consecuencias del daño",
+    "text": "0–4 min · Lee el caso. Se dañó una bicicleta que se usaba para ir al trabajo. El costo de reparación es visible. Otras posibles consecuencias son faltar al trabajo, dedicar tiempo a buscar transporte y preocuparse por que vuelva a ocurrir. Cada persona vive la situación de manera distinta. Puedes reflexionar sobre el impacto sin contactar a la persona afectada.\n\n4–8 min · Traza tres columnas: hechos, posibles consecuencias e incógnitas. Anota un hecho, dos posibles consecuencias y dos cosas que no puedes saber. Indica qué consecuencias podrían aparecer de inmediato y cuáles más tarde.\n\n8–10 min · Descansa dos minutos.\n\n10–15 min · Repite el ejercicio con un espacio de trabajo ficticio que cierra por reparaciones. Incluye un posible inconveniente para alguien que depende del lugar. Revisa tus notas y cambia las afirmaciones sin fundamento por posibilidades. Responde la pregunta.",
+    "question": "¿Qué afirmación distingue un hecho de una posible consecuencia?",
+    "options": [
+      "La bicicleta se dañó. Su dueño quizá tuvo que buscar otra forma de ir al trabajo.",
+      "El dueño sin duda faltó a tres turnos y se enojó.",
+      "Solo importa cuánto costó la reparación."
+    ]
+  },
+  "Looking Beyond the Immediate Loss": {
+    "title": "Identificar consecuencias más allá de la pérdida inmediata",
+    "text": "0–4 min · Un centro comunitario reemplaza equipos dañados y cancela un taller juvenil. El personal dedica tiempo a reorganizar el calendario y las familias cambian sus planes. Las pérdidas directas y las interrupciones pueden afectar a varias personas de distintas maneras.\n\n4–8 min · Haz un mapa con tres grupos: personas que usan el centro, personal y familias u otras personas que dependen de la actividad. Para cada grupo, escribe un posible inconveniente, cuánto podría durar y una pregunta que debes resolver antes de afirmar que ocurrió.\n\n8–10 min · Descansa dos minutos.\n\n10–15 min · Imagina que el centro reabre una semana más tarde. Anota qué resuelve la reapertura y qué podría seguir pendiente. Elige una acción, como ofrecer una fecha nueva, y explica qué necesidad atiende. Responde la pregunta.",
+    "question": "¿Cuál es un ejemplo de una posible consecuencia indirecta?",
+    "options": [
+      "Un padre o una madre quizá deba ajustar su trabajo o transporte tras cancelarse el taller.",
+      "El costo exacto de reemplazar los equipos.",
+      "El número de serie impreso en el equipo dañado."
+    ]
+  },
+  "Taking Responsibility and Respecting Boundaries": {
+    "title": "Asumir la responsabilidad y respetar los límites",
+    "text": "0–4 min · Una persona dañó un bien compartido y desea atender lo ocurrido. Puede describir su acción y sus consecuencias conocidas, preguntar a la organización correspondiente cómo abordar el daño y cumplir las restricciones de contacto. La persona afectada decide si quiere participar. Toda orden de no contacto u otra restricción debe respetarse.\n\n4–8 min · Reformula «Simplemente pasó» y «Exageraron lo ocurrido». Nombra una acción y su posible impacto sin adivinar lo que sintió alguien.\n\n8–10 min · Descansa dos minutos.\n\n10–15 min · Escribe dos listas: acciones que tú controlas y decisiones que corresponden a la persona afectada. Añade un ejemplo a cada lista. En una situación ficticia con restricción de contacto, identifica a quién puedes consultar por vías autorizadas. Responde la pregunta.",
+    "question": "¿Qué respuesta es apropiada cuando hay una restricción de contacto?",
+    "options": [
+      "Cumplir la restricción y consultar a la autoridad supervisora sobre las vías autorizadas para abordar el daño.",
+      "Pedir a un amigo que entregue una disculpa de tu parte.",
+      "Seguir enviando mensajes hasta recibir respuesta."
+    ]
+  },
+  "Building a Plan to Prevent Repeat Harm": {
+    "title": "Preparar un plan para evitar que se repita el daño",
+    "text": "0–4 min · Una persona observó que sus decisiones apresuradas causaron daños en un espacio compartido. Su plan es reconocer la prisa, aminorar el ritmo, comprobar a quién pertenecen los objetos y consultar a un supervisor cuando tenga dudas. Son acciones que puede tomar antes de que ocurra un problema.\n\n4–8 min · Elige una situación ficticia relacionada con bienes, tiempo o confianza. Escribe una señal temprana y una pausa que puedas tomar. Identifica dos alternativas y el posible impacto de cada una en otras personas.\n\n8–10 min · Descansa dos minutos.\n\n10–15 min · Escribe un plan concreto: «Si noto ___, haré ___ y comprobaré ___ antes de continuar». Elige una fecha para revisar el resultado y decidir qué cambiarías. Aplica el plan al caso ficticio y responde la pregunta final.",
+    "question": "¿Qué plan de prevención incluye una decisión y una acción concretas?",
+    "options": [
+      "Si tengo prisa y no sé si tengo permiso, me detendré y preguntaré antes de tocar los bienes de otra persona.",
+      "Solo intentaré cometer menos errores.",
+      "Los demás deberían dejar de presionarme."
+    ]
   }
 };
 const spanishTitles = {
+  'Victim Impact Awareness: Understanding Harm and Accountability': 'Conciencia del impacto en las víctimas: daño y responsabilidad',
   'Anger Management: Practical Skills': 'Manejo de la ira: habilidades prácticas',
   'Effective Communication: Listening and Speaking Clearly': 'Comunicación eficaz: escuchar y hablar con claridad',
   'Effective Communication': 'Comunicación eficaz',
