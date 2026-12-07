@@ -319,7 +319,7 @@ function App() {
       <form className="card" onSubmit={signIn}>
         {register && <label>Legal name<input className="form-control" name="name" autoComplete="name" required /></label>}
         <label>Email<input className="form-control" name="email" type="email" autoComplete="email" required /></label>
-        <label>Password<input className="form-control" name="password" type="password" minLength={12} autoComplete={register ? 'new-password' : 'current-password'} required /></label>
+        <label>Password<input className="form-control" name="password" type="password" minLength={register ? 8 : undefined} autoComplete={register ? 'new-password' : 'current-password'} required /></label>
         <button className="btn-primary">{register ? 'Create account' : 'Sign in'}</button>
       </form><button className="link-action" onClick={() => setRegister(!register)}>{register ? 'Already registered? Sign in' : 'Create an account'}</button>
     </main>}
