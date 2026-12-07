@@ -235,6 +235,20 @@ const spanish = {
   "Google sign-in is unavailable or could not be completed.": "El inicio de sesión con Google no está disponible o no se pudo completar.",
   "e.g., Need updated enrollment letter": "P. ej., Necesito una carta de inscripción actualizada",
   "Describe how our support team can help...": "Describe cómo podemos ayudarte…",
+  "Hi, {name}!": "¡Hola, {name}!",
+  "there": "qué tal",
+  "Billing information": "Información de facturación",
+  "Google account linked": "Cuenta de Google vinculada",
+  "Google linking unavailable": "Vinculación con Google no disponible",
+  "Link Apple account": "Vincular cuenta de Apple",
+  "Review your course payments and open any pending checkout.": "Consulta los pagos de tus cursos y abre cualquier pago pendiente.",
+  "Payment method": "Método de pago",
+  "Amount": "Importe",
+  "Paid": "Pagado",
+  "Refund requested": "Reembolso solicitado",
+  "Pending payment": "Pago pendiente",
+  "Open checkout": "Abrir pago",
+  "No course payments yet.": "Todavía no hay pagos de cursos.",
 };
 
 export function storeText(locale, label) {

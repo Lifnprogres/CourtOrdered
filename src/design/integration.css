@@ -45,3 +45,51 @@ button:focus-visible, a:focus-visible { outline: 2px solid #0d7377; outline-offs
 .google-sign-in:hover { background: #f8faff; }
 .google-sign-in:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }
 .google-sign-in img { flex: none; }
+
+.header-account { position: relative; }
+.header-account-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  color: #15454a;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.header-account-toggle::-webkit-details-marker { display: none; }
+.account-chevron {
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.header-account[open] .account-chevron { transform: rotate(225deg); }
+.header-account-panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  min-width: 220px;
+  max-width: calc(100vw - 24px);
+  padding: 6px;
+  border: 1px solid #dae4e5;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 10px 32px #102a361f;
+}
+.header-account-panel > * {
+  display: block;
+  text-align: start;
+  padding: 8px 10px;
+  color: #15454a;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-decoration: none;
+  font: inherit;
+}
+.header-account-panel > :is(a, button:not(:disabled)):hover { background: #edf7f7; }
+.header-account-panel > :is(span, button:disabled) { color: #52686d; }

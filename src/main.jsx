@@ -1,6 +1,6 @@
 import { localizeLesson, localizeCourseTitle } from './lesson-language.mjs';
 import { coursePriceCents } from './pricing.mjs';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import planned from './catalog.json';
 import trialCourse from './course.json';
@@ -29,7 +29,39 @@ async function api(path, body) {
 
 const fetchReport = range => api('admin/report?range=' + range);
 
-function Header({ locale, setLocale, query, onSearch, me, browse, openPortal, openAdmin, onVerify, onSignIn, onSignOut }) {
+function AccountMenu({ me, googleEnabled, locale, openPortal, onSignOut }) {
+  const t = label => storeText(locale, label);
+  const menu = useRef(null);
+  const name = me.name?.trim().split(/\s+/)[0] || t('there');
+  useEffect(() => {
+    const closeOutside = event => {
+      if (menu.current?.open && !menu.current.contains(event.target)) menu.current.open = false;
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, []);
+  const close = () => { menu.current.open = false; };
+  return <details className="header-account" ref={menu} onKeyDown={event => {
+    if (event.key === 'Escape' && menu.current.open) {
+      close();
+      menu.current.querySelector('summary').focus();
+    }
+  }}>
+    <summary className="header-account-toggle">
+      {t('Hi, {name}!').replace('{name}', () => name)} <span aria-hidden="true" className="account-chevron" />
+    </summary>
+    <div className="header-account-panel">
+      <button type="button" onClick={() => { close(); openPortal('billing'); }}>{t('Billing information')}</button>
+      {me.googleLinked ? <span>{t('Google account linked')}</span> : googleEnabled
+        ? <a href="/api/auth/google?link=1">{t('Link Google account')}</a>
+        : <span>{t('Google linking unavailable')}</span>}
+      <button type="button" disabled>{t('Link Apple account')} · {t('Coming soon')}</button>
+      <button type="button" onClick={() => { close(); onSignOut(); }}>{t('Sign out')}</button>
+    </div>
+  </details>;
+}
+
+function Header({ locale, setLocale, query, onSearch, me, googleEnabled, browse, openPortal, openAdmin, onVerify, onSignIn, onSignOut }) {
   const t = label => storeText(locale, label);
   const search = <div className="search-wrap"><SearchIcon /><input className="search-input" type="search" aria-label={t('Search courses')} placeholder={t('Search courses')} value={query} onChange={onSearch} /></div>;
   return <header className="site-header no-print">
@@ -40,7 +72,7 @@ function Header({ locale, setLocale, query, onSearch, me, browse, openPortal, op
         <div className="lang-toggle" aria-label={t('Language')} role="group">
           {['en', 'es'].map(lang => <button key={lang} className={'lang-btn' + (locale === lang ? ' active' : '')} aria-pressed={locale === lang} onClick={() => setLocale(lang)}>{lang === 'en' ? 'English' : 'Español'}</button>)}
         </div>
-        {me ? <><button className="link-action" onClick={() => openPortal('classes')}>{t('Library')}</button><button className="link-action" onClick={() => openPortal('certificates')}>{t('Certificates')}</button>{me.admin && <button className="link-action" onClick={openAdmin}>{t("Admin")}</button>}<button className="btn-signin" onClick={onSignOut}>{t('Sign out')}</button></> :
+        {me ? <><button className="link-action" onClick={() => openPortal('classes')}>{t('Library')}</button><button className="link-action" onClick={() => openPortal('certificates')}>{t('Certificates')}</button>{me.admin && <button className="link-action" onClick={openAdmin}>{t("Admin")}</button>}<AccountMenu me={me} googleEnabled={googleEnabled} locale={locale} openPortal={openPortal} onSignOut={onSignOut} /></> :
           <button className="btn-signin" onClick={onSignIn}>{t('Sign in')}</button>}
       </div>
     </div>
@@ -332,7 +364,7 @@ function App() {
   const demo = { ...trialCourse, demo: true, sellable: true };
   const t = label => storeText(locale, label);
   return <>
-    {page !== 'admin' && <Header locale={locale} setLocale={setLocale} query={query} me={me} browse={browse}
+    {page !== 'admin' && <Header locale={locale} setLocale={setLocale} query={query} me={me} googleEnabled={googleEnabled} browse={browse}
       onSearch={event => {
         if (location.hash.startsWith('#topic=')) {
           history.replaceState(null, '', location.pathname + location.search);
@@ -347,8 +379,7 @@ function App() {
     {message && <p className="design-error no-print" role="alert">{t(message)}</p>}
     {page === 'catalog' && <main><Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} /></main>}
     {page === 'trial' && <GuestTrial locale={locale} onExit={browse} onRegister={() => { if (me) {browse(); return;} setIntent(null); setRegister(true); navigate('account'); }} />}
-    {page === 'portal' && me && <ClientPortal key={portalTab} lang={locale} initialTab={portalTab}
-      googleLink={googleEnabled ? '/api/auth/google?link=1' : undefined}
+    {page === 'portal' && me && <ClientPortal lang={locale} activeTab={portalTab} setActiveTab={setPortalTab}
       enrollments={orders.map(clientOrder)} certificates={orders.filter(item => item.cert).map(item => certificateFromApi(item.cert))}
       threads={threads} onBrowse={browse} onRefresh={() => run(() => loadPortal(portalTab))}
       onResumeCourse={item => run(() => openOrder(item.id))} onPayPending={id => run(() => openOrder(id))}

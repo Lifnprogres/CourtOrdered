@@ -7,6 +7,7 @@ export function clientOrder(order) {
     status: (order.cert || order.completed) ? 'completed' : order.paid ? 'in_progress' : 'pending_payment',
     completedLessons: order.completedLessons, totalLessons: order.totalLessons, progressPercent: order.progress,
     currentLessonTitle: order.currentLessonTitle, amountDue: money(order.amount),
+    demo: order.demo, method: order.method, refundStatus: order.refund?.status,
     completedDate: order.cert?.date, certificateId: order.cert?.id,
   };
 }

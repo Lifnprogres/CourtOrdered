@@ -6,10 +6,10 @@ import { TRANSLATIONS } from '../translations.js';
 
 export function ClientPortal({
   lang,
-  initialTab,
+  activeTab,
+  setActiveTab,
   onBrowse,
   onRefresh,
-  googleLink,
   onManageCertificate,
   enrollments,
   certificates,
@@ -21,7 +21,6 @@ export function ClientPortal({
 }) {
   const t = TRANSLATIONS[lang];
   const label = text => storeText(lang, text);
-  const [activeTab, setActiveTab] = useState(initialTab); // 'classes' | 'certificates' | 'messages'
   const [statusFilter, setStatusFilter] = useState('all');
   const [certificateId, setCertificateId] = useState(null);
   const selectedCert = certificates.find(cert => cert.id === certificateId) ?? certificates[0];
@@ -80,7 +79,7 @@ export function ClientPortal({
               {t.messages}
               <span className="badge badge-slate">{threads.length}</span>
             </button>
-          {googleLink && <a className="btn-secondary sm" href={googleLink}>{label("Link Google account")}</a>}
+          <button className={`portal-tab ${activeTab === 'billing' ? 'active' : ''}`} onClick={() => setActiveTab('billing')}>{label("Billing information")}</button>
           <button className="portal-tab" onClick={onRefresh}>{label("Refresh")}</button>
           <button className="portal-tab" onClick={onBrowse}>{label("Browse courses")}</button>
           </div>
@@ -88,6 +87,21 @@ export function ClientPortal({
       </nav>
 
       <div className="container portal-main">
+        {activeTab === 'billing' && <section>
+          <h1 className="page-title">{label('Billing information')}</h1>
+          <p className="page-subtitle">{label('Review your course payments and open any pending checkout.')}</p>
+          {enrollments.some(item => !item.demo) ? <div className="table-wrap"><table className="data-table">
+            <thead><tr><th>{label('Course')}</th><th>{label('Payment method')}</th><th>{label('Amount')}</th><th>{label('Payment Status')}</th><th>{label('Actions')}</th></tr></thead>
+            <tbody>{enrollments.filter(item => !item.demo).map(item => <tr key={item.id}>
+              <td>{item.courseTitle}</td>
+              <td>{item.method === 'zelle' ? 'Zelle' : item.method === 'stripe' ? 'Stripe' : label('Unavailable')}</td>
+              <td>{item.amountDue}</td>
+              <td>{label(item.refundStatus === 'refunded' ? 'Refunded' : item.refundStatus === 'requested' ? 'Refund requested' : item.status === 'pending_payment' ? 'Pending payment' : 'Paid')}</td>
+              <td>{item.status === 'pending_payment' && <button className="btn-secondary sm" onClick={() => onPayPending(item.id)}>{label('Open checkout')}</button>}</td>
+            </tr>)}</tbody>
+          </table></div> : <p>{label('No course payments yet.')}</p>}
+        </section>}
+
         {/* TAB 1: MY CLASSES */}
         {activeTab === 'classes' && (
           <section>
