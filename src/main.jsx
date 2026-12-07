@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import planned from './catalog.json';
+import trialCourse from './course.json';
 import Narration from './Narration.jsx';
 import Storefront from './Storefront.jsx';
 import { storeText } from './store-language.js';
@@ -56,7 +57,7 @@ function Certificate({ cert }) {
   </div>;
 }
 
-function Lesson({ order, onSubmit, busy }) {
+function Lesson({ order, onSubmit, busy, trial = false }) {
   const [mode, setMode] = useState('read');
   const [choice, setChoice] = useState(-1);
   const lesson = order.course.lessons[order.index];
@@ -71,13 +72,45 @@ function Lesson({ order, onSubmit, busy }) {
       <button className={'mode-tab' + (mode === 'read' ? ' active' : '')} aria-pressed={mode === 'read'} onClick={() => setMode('read')}><BookIcon /> Read</button>
       <button className={'mode-tab' + (mode === 'listen' ? ' active' : '')} aria-pressed={mode === 'listen'} onClick={() => setMode('listen')}><HeadphonesIcon /> Listen</button>
     </div><span className="shared-timer-note">Both modes count toward the same timed lesson.</span></div>
-    <div className="lesson-card">{mode === 'read' ? <div className="read-body lesson-reading">{lesson.text}</div> : <div><div className="audio-narrator">Audio Narration · Chapter {order.index + 1}</div><div className="audio-title">{lesson.title}</div><Narration lesson={lesson} orderId={order.id} /></div>}</div>
+    <div className="lesson-card">{mode === 'read' ? <div className="read-body lesson-reading">{lesson.text}</div> : <div><div className="audio-narrator">Audio Narration · Chapter {order.index + 1}</div><div className="audio-title">{lesson.title}</div><Narration lesson={lesson} orderId={order.id} trialIndex={trial ? order.index : null} /></div>}</div>
     <form className="checkpoint-card" onSubmit={event => {event.preventDefault(); onSubmit(choice);}}>
       <span className="checkpoint-badge">Knowledge Checkpoint</span><h2 className="checkpoint-q">{lesson.question}</h2>
       <div className="quiz-options">{lesson.options.map((option, i) => <label className={'quiz-opt' + (choice === i ? ' selected' : '')} key={i}><input type="radio" name="checkpoint" checked={choice === i} onChange={() => setChoice(i)} /> {option}</label>)}</div>
       <button type="submit" className="btn-primary" disabled={busy || choice < 0 || order.elapsed < order.required}>Save & Continue</button>
     </form>
   </div></div>;
+}
+
+function GuestTrial({ onExit, onRegister }) {
+  const [index, setIndex] = useState(0);
+  const [elapsed, setElapsed] = useState(0);
+  const [feedback, setFeedback] = useState('');
+  const complete = index >= trialCourse.lessons.length;
+  useEffect(() => {
+    if (complete) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') setElapsed(value => Math.min(15, value + 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [index, complete]);
+  function submit(choice) {
+    if (elapsed < 15 || complete) return;
+    if (choice !== trialCourse.lessons[index].correct) { setFeedback('Review the lesson and try again.'); return; }
+    setFeedback(''); setElapsed(0); setIndex(value => value + 1);
+    window.scrollTo(0, 0);
+  }
+  return <main>
+    <div className="container design-form">
+      <button className="link-action" onClick={onExit}>← Browse courses</button>
+      <p><strong>Free trial · No account needed</strong> · Demonstration only, no court credit or official certificate.</p>
+      {feedback && <p className="design-error" role="alert">{feedback}</p>}
+    </div>
+    {complete ? <div className="container design-form"><div className="card">
+      <h1>Trial course completed!</h1>
+      <p>You completed all {trialCourse.lessons.length} sample lessons and knowledge checkpoints. This trial does not award instructional hours or a certificate.</p>
+      <div className="design-actions"><button className="btn-primary" onClick={onRegister}>Create an account</button><button className="btn-secondary" onClick={() => {setIndex(0); setElapsed(0);}}>Try again</button><button className="link-action" onClick={onExit}>Browse courses</button></div>
+    </div></div> : <Lesson key={index} order={{id:'guest-trial', course:trialCourse, index, elapsed, required:15}} onSubmit={submit} busy={false} trial />}
+  </main>;
 }
 
 function App() {
@@ -118,7 +151,8 @@ function App() {
   }
 
   function browse() {
-    history.replaceState(null, '', location.pathname + location.search);
+    const params = new URLSearchParams(location.search); params.delete('trial');
+    history.replaceState(null, '', location.pathname + (params.size ? '?' + params.toString() : ''));
     window.dispatchEvent(new Event('hashchange'));
     setQuery('');
     navigate('catalog');
@@ -136,7 +170,8 @@ function App() {
       setCatalog(courses);
       setMe(user);
       const params = new URLSearchParams(location.search);
-      if (params.has('verify')) {
+      if (params.get('trial') === '1') { navigate('trial'); }
+      else if (params.has('verify')) {
         const id = params.get('verify');
         setVerifyId(id); navigate('verify');
         setVerified(await api('verify/' + encodeURIComponent(id)));
@@ -188,8 +223,8 @@ function App() {
   }
 
   async function checkout(course, method, user = me) {
+    if (course.demo) { navigate('trial'); return; }
     if (!user) { openSignIn({ course, method }); return; }
-    if (course.demo) { await buy(course, method); return; }
     setPending({ course, method });
     navigate('acceptance');
   }
@@ -241,7 +276,7 @@ function App() {
     });
   }
 
-  const demo = catalog.find(course => course.demo && course.sellable);
+  const demo = { ...trialCourse, demo: true, sellable: true };
   const t = label => storeText(locale, label);
   return <>
     {page !== 'admin' && <Header locale={locale} setLocale={setLocale} query={query} me={me} browse={browse}
@@ -258,6 +293,7 @@ function App() {
       onSignOut={() => run(async () => { await api('logout', {}); setMe(null); setOrders([]); setOrder(null); setThreads([]); setStaffThreads([]); setStaff(null); setPending(null); browse(); })} />}
     {message && <p className="design-error no-print" role="alert">{message}</p>}
     {page === 'catalog' && <main><Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} /></main>}
+    {page === 'trial' && <GuestTrial onExit={browse} onRegister={() => { if (me) {browse(); return;} setIntent(null); setRegister(true); navigate('account'); }} />}
     {page === 'portal' && me && <ClientPortal key={portalTab} lang={locale} initialTab={portalTab}
       enrollments={orders.map(clientOrder)} certificates={orders.filter(item => item.cert).map(item => certificateFromApi(item.cert))}
       threads={threads} onBrowse={browse} onRefresh={() => run(() => loadPortal(portalTab))}

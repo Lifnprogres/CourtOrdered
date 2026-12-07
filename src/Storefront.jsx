@@ -143,7 +143,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
         <span className="hero-eyebrow">{locale === 'es' ? 'Educación en línea' : 'Online education'}</span>
         <h1 className="hero-title">{locale === 'es' ? 'Completa tu curso requerido a tu ritmo.' : 'Complete your required course at your own pace.'}</h1>
         <p className="hero-copy">{locale === 'es' ? 'Lee o escucha desde tu teléfono, tableta o computadora.' : 'Read or listen from any phone, tablet, or computer. Track your instructional hours and access your certificate after completion.'}</p>
-        <div className="hero-ctas"><a className="btn-primary" href="#course-topics">{t("Browse courses")}</a>{previewLesson && <button className="btn-secondary" onClick={previewLesson}>{locale === 'es' ? 'Ver una lección de muestra' : 'Preview a Lesson'}</button>}</div>
+        <div className="hero-ctas"><a className="btn-primary" href="#course-topics">{t("Browse courses")}</a>{previewLesson && <button className="btn-secondary" onClick={previewLesson}>{locale === 'es' ? 'Curso de prueba gratuito · sin cuenta' : 'Free Trial Course · No Account Needed'}</button>}</div>
       </div>
       <div className="hero-art-card">
         <span className="hero-cert-badge">{t("Get your certificate")}</span>
