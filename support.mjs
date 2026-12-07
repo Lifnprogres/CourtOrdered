@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
-export function mountSupport(app, db, save) {
-  const threads = db.supportThreads ??= {};
+export function mountSupport(app, db, save, notify) {
+  const threads = () => db.supportThreads ??= {};
   const timestamp = () => new Date().toISOString();
   const view = (thread, staff = false) => ({
     id: thread.id,
@@ -14,7 +14,7 @@ export function mountSupport(app, db, save) {
       clientEmail: db.users[thread.owner]?.email,
     }),
   });
-  const list = (req, staff) => Object.values(threads)
+  const list = (req, staff) => Object.values(threads())
     .filter(thread => staff || thread.owner === req.user.id)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .map(thread => view(thread, staff));
@@ -25,7 +25,7 @@ export function mountSupport(app, db, save) {
   });
 
   function addReply(req, res, staff) {
-    const thread = Object.hasOwn(threads, req.params.id) && threads[req.params.id];
+    const thread = Object.hasOwn(threads(), req.params.id) && threads()[req.params.id];
     if (!thread || (!staff && thread.owner !== req.user.id)) return res.status(404).json({ error: 'Conversation not found' });
     const body = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
     if (!body || body.length > 4000) return res.status(400).json({ error: 'Enter a message of up to 4,000 characters' });
@@ -33,6 +33,7 @@ export function mountSupport(app, db, save) {
     thread.messages.push(reply);
     thread.status = staff ? 'open' : 'unread';
     thread.updatedAt = reply.time;
+    if (staff) notify('support', db.users[thread.owner]?.email);
     save();
     res.json(view(thread, staff));
   }
@@ -46,7 +47,7 @@ export function mountSupport(app, db, save) {
     }
     const first = message(req, body, false);
     const thread = { id: randomUUID(), owner: req.user.id, subject, status: 'unread', updatedAt: first.time, messages: [first] };
-    threads[thread.id] = thread;
+    threads()[thread.id] = thread;
     save();
     res.status(201).json(view(thread));
   });
@@ -54,7 +55,7 @@ export function mountSupport(app, db, save) {
   app.get('/api/admin/support', (req, res) => res.json(list(req, true)));
   app.post('/api/admin/support/:id/reply', (req, res) => addReply(req, res, true));
   app.post('/api/admin/support/:id/resolve', (req, res) => {
-    const thread = Object.hasOwn(threads, req.params.id) && threads[req.params.id];
+    const thread = Object.hasOwn(threads(), req.params.id) && threads()[req.params.id];
     if (!thread) return res.status(404).json({ error: 'Conversation not found' });
     thread.status = 'resolved';
     thread.updatedAt = timestamp();
