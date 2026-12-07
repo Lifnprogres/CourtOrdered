@@ -1,3 +1,4 @@
+import { coursePriceCents } from './pricing.mjs';
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import planned from './catalog.json';
@@ -358,7 +359,7 @@ function App() {
         <button className="btn-primary">{register ? t("Create account") : t("Sign in")}</button>
       </form><button className="link-action" onClick={() => setRegister(!register)}>{register ? t("Already registered? Sign in") : t("Create an account")}</button>
     </main>}
-    {page === 'acceptance' && pending && <main className="container design-form"><h1>{t("Client information & court acceptance")}</h1><p>{pending.course.title} · {pending.course.hours} {t(pending.course.hours === 1 ? 'hour' : 'hours')} · {money(pending.course.priceCents ?? pending.course.hours * 100)}</p>
+    {page === 'acceptance' && pending && <main className="container design-form"><h1>{t("Client information & court acceptance")}</h1><p>{pending.course.title} · {pending.course.hours} {t(pending.course.hours === 1 ? 'hour' : 'hours')} · {money(coursePriceCents(pending.course, pending.method))}</p>
       <p>{t("Confirm with your court or supervising authority that it will accept this specific online course and certificate before you pay.")}</p>
       <form className="card" onSubmit={submitAcceptance}>
         <label>{t("Full legal name")}<input className="form-control" name="legalName" defaultValue={me?.name} maxLength={120} required /></label>

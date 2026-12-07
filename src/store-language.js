@@ -205,6 +205,8 @@ const spanish = {
   "Once we verify your payment, this page will open your library automatically.": "Cuando verifiquemos tu pago, se abrirá tu biblioteca automáticamente.",
   "Zelle request sent": "Solicitud de Zelle enviada",
   "Mark Zelle request sent": "Marcar la solicitud de Zelle como enviada",
+  "Save {percent}% with Zelle": "Ahorra un {percent}% con Zelle",
+  "Pay by card or wallet": "Pagar con tarjeta o billetera digital",
 };
 
 export function storeText(locale, label) {

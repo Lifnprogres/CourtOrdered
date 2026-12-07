@@ -1,3 +1,4 @@
+import { coursePriceCents, ZELLE_DISCOUNT_PERCENT } from './pricing.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import { BookIcon, HeadphonesIcon } from './design/shared/Icons.jsx';
 import icons from './design/category-icons.json';
@@ -72,12 +73,13 @@ function DurationPicker({ topic, checkout, locale }) {
       {selected.description && !selected.planned && <p lang="en">{selected.description}</p>}
       {selected.planned && selected.description && selected.priceCents === null && <p>{selected.description}</p>}
       {selected.demo && <p>{t("Free demo · no court credit")}</p>}
-      {selected.sellable && !selected.demo && <p className="enroll-total-price">{price.format((selected.priceCents ?? selected.hours * 100) / 100)}</p>}
+      {selected.sellable && !selected.demo && <p className="enroll-total-price">{price.format(coursePriceCents(selected) / 100)}</p>}
+      {selected.sellable && !selected.demo && selected.zelleEnabled && <p>{t('Save {percent}% with Zelle').replace('{percent}', ZELLE_DISCOUNT_PERCENT)} · {price.format(coursePriceCents(selected, 'zelle') / 100)}</p>}
       {!selected.sellable && <p>{t("Enrollment is currently unavailable for this option.")}</p>}
     </div>
     {selected.sellable && <div className="enroll-actions">
       {(selected.demo || selected.zelleEnabled) && <button className="btn-primary" onClick={() => checkout(selected, selected.demo ? 'demo' : 'zelle')}>{selected.demo ? t("Try demo") : t("Enroll with Zelle")}</button>}
-      {!selected.demo && selected.cardEnabled && <button className="btn-primary" onClick={() => checkout(selected, 'stripe')}>{t("Pay by card")}</button>}
+      {!selected.demo && selected.cardEnabled && <button className="btn-primary" onClick={() => checkout(selected, 'stripe')}>{t("Pay by card or wallet")}</button>}
     </div>}</div>
   </div>;
 }
