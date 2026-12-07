@@ -26,3 +26,22 @@ button:focus-visible, a:focus-visible { outline: 2px solid #0d7377; outline-offs
 @media (max-width: 900px) { .header-inner { flex-wrap: wrap; } .header-actions { flex-wrap: wrap; } }
 @media (max-width: 650px) { .category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .category-tile { padding: 12px; gap: 5px; } .category-tile-left { gap: 8px; min-width: 0; } .cat-icon-box { width: 34px; height: 34px; } .cat-icon-box svg { width: 19px; height: 19px; } .cat-name { overflow-wrap: anywhere; } .cat-count { font-size: 11px; } .cat-arrow { flex-shrink: 0; width: 13px; } }
 @media print { .design-actions.no-print { display: none !important; } }
+
+.design-form > .google-sign-in {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid #747775;
+  border-radius: 24px;
+  background: #fff;
+  color: #1f1f1f;
+  font: 500 14px/1.4 Roboto, Arial, sans-serif;
+  text-align: center;
+  text-decoration: none;
+}
+.google-sign-in:hover { background: #f8faff; }
+.google-sign-in:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }
+.google-sign-in img { flex: none; }

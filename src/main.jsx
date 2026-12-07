@@ -371,7 +371,10 @@ function App() {
         if (reference) run(async () => { await api('admin/refund', { id, reference }); await refreshAdmin(); });
       }} />}
     {page === 'account' && <main className="container design-form"><h1>{register ? t("Create account") : t("Sign in")}</h1>
-      {googleEnabled && <a className="btn-secondary" href="/api/auth/google">{t('Continue with Google')}</a>}
+      {googleEnabled && <a className="google-sign-in" href="/api/auth/google">
+        <img src="/google-g.svg" width="18" height="18" alt="" />
+        <span>{t('Continue with Google')}</span>
+      </a>}
       <form className="card" onSubmit={signIn}>
         {register && <label>{t("Legal name")}<input className="form-control" name="name" autoComplete="name" required /></label>}
         <label>{t("Email")}<input className="form-control" name="email" type="email" autoComplete="email" required /></label>
