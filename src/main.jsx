@@ -336,7 +336,7 @@ function App() {
       </form>
     </main>}
     {page === 'lesson' && order && (!order.paid ? <main className="container design-form"><h1>Awaiting payment</h1><p>{order.course.title} · {money(order.amount)}</p>
-      {order.method === 'zelle' ? order.zelle ? <><p>Send payment via your bank to <strong>{order.zelle}</strong>. Include this order reference if your bank supports it.</p><p>{order.id}</p><p>Course access unlocks once staff verify receipt.</p></> : <p>Zelle instructions are currently unavailable.</p> : <p>Waiting for Stripe confirmation.</p>}
+      {order.method === 'zelle' ? order.zelle ? <><p>Send payment via your bank to <strong>{order.zelle}</strong>. Include this order reference if your bank supports it.</p><p><strong>{order.reference ?? order.id}</strong></p><p>Course access unlocks once staff verify receipt.</p></> : <p>Zelle instructions are currently unavailable.</p> : <p>Waiting for Stripe confirmation.</p>}
       <button className="btn-secondary" onClick={() => run(() => openOrder(order.id))}>Check payment status</button>
     </main> : order.cert ? <main className="container design-form"><Certificate cert={order.cert} /><div className="design-actions no-print"><button className="btn-primary" onClick={() => window.print()}>Print / Save PDF</button><a className="link-action" href={'/?verify=' + order.cert.id}>Verification link</a>
       {!order.cert.demo && (order.refund ? <span>Refund · {order.refund.status}</span> : <button className="btn-secondary" onClick={() => {

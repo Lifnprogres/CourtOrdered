@@ -249,6 +249,7 @@ export function AdminPortal({
                       <td><strong>{order.name}</strong></td>
                       <td>{order.title}</td><td>{order.hours}h</td>
                       <td><span className={order.paid ? 'badge badge-green' : 'badge badge-amber'}>{order.paid ? 'Paid' : 'Pending'} · {money(order.amount)}</span>
+                        {order.method === 'zelle' && <p>Order reference <code>{order.reference ?? order.id}</code></p>}
                         {order.method === 'zelle' && !order.paid && <button className="btn-secondary sm" onClick={() => onConfirmPayment(order.id)}>Confirm Zelle</button>}
                         {order.refund?.status === 'requested' && <button className="btn-secondary sm" onClick={() => onRecordRefund(order.id)}>Record refund</button>}
                         {order.refund?.status === 'refunded' && <p>Refunded</p>}
