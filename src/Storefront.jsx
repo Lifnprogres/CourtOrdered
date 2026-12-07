@@ -67,7 +67,7 @@ function DurationPicker({ topic, checkout, locale }) {
       </button>)}
     </div>
     <div className="enroll-panel"><div className="enroll-info" aria-live="polite">
-      {locale === 'es' && <p>Las lecciones y la inscripción están en inglés.</p>}
+      {locale === 'es' && <p>Algunas lecciones solo están disponibles en inglés.</p>}
       <h3 lang={selected.planned ? locale : 'en'}>{selected.planned ? topic.label : selected.title}</h3>
       {selected.description && !selected.planned && <p lang="en">{selected.description}</p>}
       {selected.planned && selected.description && selected.priceCents === null && <p>{selected.description}</p>}

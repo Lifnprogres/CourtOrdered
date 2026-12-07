@@ -1,3 +1,4 @@
+import { storeText } from '../../store-language.js';
 import React, { useEffect, useState } from 'react';
 import { BrandLogoIcon } from '../shared/Icons';
 import { EmptyState, ErrorState, LoadingState } from '../shared/StateViews';
@@ -21,6 +22,7 @@ export function AdminPortal({
   onExitAdmin,
 }) {
   const t = TRANSLATIONS[lang];
+  const label = text => storeText(lang, text);
   const [section, setSection] = useState('dashboard'); // 'dashboard' | 'courses' | 'lessons' | 'inbox'
   const [report, setReport] = useState(null);
   const [reportError, setReportError] = useState(false);
@@ -189,15 +191,15 @@ export function AdminPortal({
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 16, marginBottom: 24 }}>
                 <div>
                   <h1 className="page-title">{t.dashboard}</h1>
-                  <p className="page-subtitle">Financial, enrollment, and completion overview</p>
+                  <p className="page-subtitle">{label("Financial, enrollment, and completion overview")}</p>
                 </div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <label style={{ fontSize: 13, fontWeight: 700 }}>Date Range:</label>
+                  <label style={{ fontSize: 13, fontWeight: 700 }}>{label("Date Range:")}</label>
                   <select className="form-control" style={{ width: 'auto' }} value={dateRange} onChange={(e) => setDateRange(e.target.value)}>
-                    <option value="7d">Last 7 Days</option>
-                    <option value="30d">Last 30 Days</option>
-                    <option value="90d">Last 90 Days</option>
-                    <option value="ytd">Year to Date</option>
+                    <option value="7d">{label("Last 7 Days")}</option>
+                    <option value="30d">{label("Last 30 Days")}</option>
+                    <option value="90d">{label("Last 90 Days")}</option>
+                    <option value="ytd">{label("Year to Date")}</option>
                   </select>
                 </div>
               </div>
@@ -213,35 +215,35 @@ export function AdminPortal({
                 <div className="kpi-card">
                   <div className="kpi-label">{t.refunds}</div>
                   <div className="kpi-value">{money(report.refunds)}</div>
-                  <div className="kpi-delta" style={{ color: 'var(--slate-500)' }}>Recorded refunds</div>
+                  <div className="kpi-delta" style={{ color: 'var(--slate-500)' }}>{label("Recorded refunds")}</div>
                 </div>
                 <div className="kpi-card">
                   <div className="kpi-label">{t.pendingPayments}</div>
                   <div className="kpi-value">{report.pending}</div>
-                  <div className="kpi-delta" style={{ color: 'var(--amber)' }}>Awaiting checkout</div>
+                  <div className="kpi-delta" style={{ color: 'var(--amber)' }}>{label("Awaiting checkout")}</div>
                 </div>
                 <div className="kpi-card">
                   <div className="kpi-label">{t.enrollments}</div>
                   <div className="kpi-value">{report.enrollments}</div>
-                  <div className="kpi-delta" style={{ color: 'var(--teal)' }}>Active purchases</div>
+                  <div className="kpi-delta" style={{ color: 'var(--teal)' }}>{label("Active purchases")}</div>
                 </div>
                 <div className="kpi-card">
                   <div className="kpi-label">{t.completions}</div>
                   <div className="kpi-value">{report.completed}</div>
-                  <div className="kpi-delta" style={{ color: 'var(--green)' }}>Certificates issued</div>
+                  <div className="kpi-delta" style={{ color: 'var(--green)' }}>{label("Certificates issued")}</div>
                 </div>
               </div>}
 
-              <h2 className="section-title">Recent orders</h2>
+              <h2 className="section-title">{label("Recent orders")}</h2>
               <div className="table-wrap">
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Recent Client</th>
-                      <th>Course</th>
-                      <th>Hours</th>
-                      <th>Payment Status</th>
-                      <th>Course Progress</th>
+                      <th>{label("Recent Client")}</th>
+                      <th>{label("Course")}</th>
+                      <th>{label("Hours")}</th>
+                      <th>{label("Payment Status")}</th>
+                      <th>{label("Course Progress")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -250,14 +252,14 @@ export function AdminPortal({
                       <td>{order.title}</td><td>{order.hours}h</td>
                       <td><span className={order.paid ? 'badge badge-green' : 'badge badge-amber'}>{order.paid ? 'Paid' : 'Pending'} · {money(order.amount)}</span>
                         {order.method === 'zelle' && <p>Order reference <code>{order.reference ?? order.id}</code></p>}
-                        {order.method === 'zelle' && !order.paid && <button className="btn-secondary sm" onClick={() => onConfirmPayment(order.id)}>Confirm Zelle</button>}
-                        {order.refund?.status === 'requested' && <button className="btn-secondary sm" onClick={() => onRecordRefund(order.id)}>Record refund</button>}
-                        {order.refund?.status === 'refunded' && <p>Refunded</p>}
+                        {order.method === 'zelle' && !order.paid && <button className="btn-secondary sm" onClick={() => onConfirmPayment(order.id)}>{label("Confirm Zelle")}</button>}
+                        {order.refund?.status === 'requested' && <button className="btn-secondary sm" onClick={() => onRecordRefund(order.id)}>{label("Record refund")}</button>}
+                        {order.refund?.status === 'refunded' && <p>{label("Refunded")}</p>}
                         {order.refund?.reason && <p>{order.refund.reason}</p>}
-                        {order.acceptance && <details><summary>Court acceptance</summary><p>{order.acceptance.authority} · {order.acceptance.date}</p><p>{order.acceptance.city}, {order.acceptance.state}</p></details>}
+                        {order.acceptance && <details><summary>{label("Court acceptance")}</summary><p>{order.acceptance.authority} · {order.acceptance.date}</p><p>{order.acceptance.city}, {order.acceptance.state}</p></details>}
                       </td><td>{order.progress}%</td>
                     </tr>)}
-                    {!orders.some(order => !order.demo) && <tr><td colSpan={5}>No orders yet.</td></tr>}
+                    {!orders.some(order => !order.demo) && <tr><td colSpan={5}>{label("No orders yet.")}</td></tr>}
                   </tbody>
                 </table>
               </div>
@@ -270,23 +272,23 @@ export function AdminPortal({
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 14, marginBottom: 22 }}>
                 <div>
                   <h1 className="page-title">{t.courseManager}</h1>
-                  <p className="page-subtitle">Create, edit, preview, and publish CourtOrdered.me courses.</p>
+                  <p className="page-subtitle">{label("Create, edit, preview, and publish CourtOrdered.me courses.")}</p>
                 </div>
-                <button className="btn-primary sm" onClick={handleOpenCreateCourse}>+ Create Course</button>
+                <button className="btn-primary sm" onClick={handleOpenCreateCourse}>{label("+ Create Course")}</button>
               </div>
 
               <div className="table-wrap">
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Course Title</th>
-                      <th>Category</th>
-                      <th>Hours</th>
-                      <th>Price</th>
-                      <th>Availability</th>
-                      <th>Language</th>
-                      <th>Status</th>
-                      <th>Actions</th>
+                      <th>{label("Course Title")}</th>
+                      <th>{label("Category")}</th>
+                      <th>{label("Hours")}</th>
+                      <th>{label("Price")}</th>
+                      <th>{label("Availability")}</th>
+                      <th>{label("Language")}</th>
+                      <th>{label("Status")}</th>
+                      <th>{label("Actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -309,8 +311,8 @@ export function AdminPortal({
                         </td>
                         <td>
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                            <button className="btn-secondary sm" onClick={() => setEditingCourse(crs)}>Edit</button>
-                            <button className="btn-secondary sm" onClick={() => setPreviewCourse(crs)}>Preview</button>
+                            <button className="btn-secondary sm" onClick={() => setEditingCourse(crs)}>{label("Edit")}</button>
+                            <button className="btn-secondary sm" onClick={() => setPreviewCourse(crs)}>{label("Preview")}</button>
                             <button className="btn-secondary sm" onClick={() => onSaveCourse({ ...crs, published: !crs.published })}>
                               {crs.published ? 'Unpublish' : 'Publish'}
                             </button>
@@ -346,8 +348,8 @@ export function AdminPortal({
                       <option key={c.id} value={c.id}>{c.title}</option>
                     ))}
                   </select>
-                  <button className="btn-primary sm" onClick={addNewLesson} disabled={!selectedCourse}>+ Add Lesson</button>
-                  {lessonDraft && <button className="btn-secondary sm" onClick={saveLessons}>Save lesson changes</button>}
+                  <button className="btn-primary sm" onClick={addNewLesson} disabled={!selectedCourse}>{label("+ Add Lesson")}</button>
+                  {lessonDraft && <button className="btn-secondary sm" onClick={saveLessons}>{label("Save lesson changes")}</button>}
                 </div>
               </div>
 
@@ -403,7 +405,7 @@ export function AdminPortal({
                     <div className="card">
                       <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 16 }}>
                         <div className="form-field">
-                          <label className="form-label">Lesson Title</label>
+                          <label className="form-label">{label("Lesson Title")}</label>
                           <input
                             className="form-control"
                             value={activeLesson.title}
@@ -411,7 +413,7 @@ export function AdminPortal({
                           />
                         </div>
                         <div className="form-field">
-                          <label className="form-label">Required Time (Minutes)</label>
+                          <label className="form-label">{label("Required Time (Minutes)")}</label>
                           <input
                             type="number"
                             min={1}
@@ -423,7 +425,7 @@ export function AdminPortal({
                       </div>
 
                       <div className="form-field">
-                        <label className="form-label">Reading Content (Read Tab)</label>
+                        <label className="form-label">{label("Reading Content (Read Tab)")}</label>
                         <textarea
                           className="form-control"
                           rows={4}
@@ -433,7 +435,7 @@ export function AdminPortal({
                       </div>
 
                       <div className="form-field">
-                        <label className="form-label">Narration Script &amp; Audio Notes (Listen Tab)</label>
+                        <label className="form-label">{label("Narration Script &amp; Audio Notes (Listen Tab)")}</label>
                         <textarea
                           className="form-control"
                           rows={3}
@@ -447,7 +449,7 @@ export function AdminPortal({
                           Knowledge Checkpoint Question
                         </div>
                         <div className="form-field">
-                          <label className="form-label">Question Prompt</label>
+                          <label className="form-label">{label("Question Prompt")}</label>
                           <input
                             className="form-control"
                             value={activeLesson.checkpoint.question}
@@ -495,7 +497,7 @@ export function AdminPortal({
           {section === 'inbox' && (
             <section>
               <h1 className="page-title">{t.supportInbox}</h1>
-              <p className="page-subtitle">Respond to client questions and mark resolved threads.</p><button className="btn-secondary sm" onClick={onRefreshInbox}>Refresh inbox</button>
+              <p className="page-subtitle">{label("Respond to client questions and mark resolved threads.")}</p><button className="btn-secondary sm" onClick={onRefreshInbox}>{label("Refresh inbox")}</button>
 
               <div className="filter-pills">
                 {[
@@ -578,7 +580,7 @@ export function AdminPortal({
                           value={adminReplyText}
                           onChange={(e) => setAdminReplyText(e.target.value)}
                         />
-                        <button type="submit" className="btn-primary sm">Send Reply</button>
+                        <button type="submit" className="btn-primary sm">{label("Send Reply")}</button>
                       </form>
                     </div>
                   )}
@@ -598,7 +600,7 @@ export function AdminPortal({
             </h2>
             <form onSubmit={handleSubmitCourse}>
               <div className="form-field">
-                <label className="form-label">Course Title</label>
+                <label className="form-label">{label("Course Title")}</label>
                 <input
                   className="form-control"
                   required
@@ -608,7 +610,7 @@ export function AdminPortal({
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
                 <div className="form-field">
-                  <label className="form-label">Category</label>
+                  <label className="form-label">{label("Category")}</label>
                   <select
                     className="form-control"
                     value={editingCourse.category}
@@ -618,7 +620,7 @@ export function AdminPortal({
                   </select>
                 </div>
                 <div className="form-field">
-                  <label className="form-label">Course Language</label>
+                  <label className="form-label">{label("Course Language")}</label>
                   <select
                     className="form-control"
                     value={editingCourse.language}
@@ -630,7 +632,7 @@ export function AdminPortal({
                   </select>
                 </div>
                 <div className="form-field">
-                  <label className="form-label">Instructional Hours</label>
+                  <label className="form-label">{label("Instructional Hours")}</label>
                   <input
                     type="number"
                     min={1}
@@ -641,7 +643,7 @@ export function AdminPortal({
                   />
                 </div>
                 <div className="form-field">
-                  <label className="form-label">Price ($ USD)</label>
+                  <label className="form-label">{label("Price ($ USD)")}</label>
                   <input
                     type="number"
                     min={1}
@@ -653,20 +655,20 @@ export function AdminPortal({
                 </div>
               </div>
               <div className="form-field">
-                <label className="form-label">Availability</label>
+                <label className="form-label">{label("Availability")}</label>
                 <select
                   className="form-control"
                   value={editingCourse.availability}
                   onChange={(e) => setEditingCourse({ ...editingCourse, availability: e.target.value })}
                 >
-                  <option value="Available">Available</option>
-                  <option value="Unavailable">Unavailable</option>
+                  <option value="Available">{label("Available")}</option>
+                  <option value="Unavailable">{label("Unavailable")}</option>
                 </select>
               </div>
               <label className="design-checkbox"><input type="checkbox" checked={editingCourse.reviewed === true} onChange={event => setEditingCourse({ ...editingCourse, reviewed: event.target.checked })} /> Content reviewed for enrollment</label>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-                <button type="button" className="btn-secondary sm" onClick={() => setEditingCourse(null)}>Cancel</button>
-                <button type="submit" className="btn-primary sm">Save Course</button>
+                <button type="button" className="btn-secondary sm" onClick={() => setEditingCourse(null)}>{label("Cancel")}</button>
+                <button type="submit" className="btn-primary sm">{label("Save Course")}</button>
               </div>
             </form>
           </div>
@@ -677,7 +679,7 @@ export function AdminPortal({
       {previewCourse && (
         <div className="modal-backdrop">
           <div className="modal-card">
-            <span className="badge badge-teal" style={{ marginBottom: 10 }}>Storefront Preview</span>
+            <span className="badge badge-teal" style={{ marginBottom: 10 }}>{label("Storefront Preview")}</span>
             <h2 style={{ fontSize: 22, fontWeight: 800, marginBottom: 6 }}>{previewCourse.title}</h2>
             <p style={{ fontSize: 14, color: 'var(--slate-500)', marginBottom: 18 }}>
               {previewCourse.category} &bull; {previewCourse.hours} Instructional Hours &bull; {previewCourse.language}
@@ -688,7 +690,7 @@ export function AdminPortal({
               </span>
               <strong style={{ fontSize: 24 }}>${previewCourse.price}.00</strong>
             </div>
-            <button className="btn-navy" onClick={() => setPreviewCourse(null)}>Close Preview</button>
+            <button className="btn-navy" onClick={() => setPreviewCourse(null)}>{label("Close Preview")}</button>
           </div>
         </div>
       )}

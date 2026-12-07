@@ -1,3 +1,4 @@
+import { storeText } from '../../store-language.js';
 import React, { useState } from 'react';
 import { OfficialSealSvg } from '../shared/Icons';
 import { EmptyState } from '../shared/StateViews';
@@ -18,6 +19,7 @@ export function ClientPortal({
   onSendClientReply,
 }) {
   const t = TRANSLATIONS[lang];
+  const label = text => storeText(lang, text);
   const [activeTab, setActiveTab] = useState(initialTab); // 'classes' | 'certificates' | 'messages'
   const [statusFilter, setStatusFilter] = useState('all');
   const [certificateId, setCertificateId] = useState(null);
@@ -77,8 +79,8 @@ export function ClientPortal({
               {t.messages}
               <span className="badge badge-slate">{threads.length}</span>
             </button>
-          <button className="portal-tab" onClick={onRefresh}>Refresh</button>
-          <button className="portal-tab" onClick={onBrowse}>Browse courses</button>
+          <button className="portal-tab" onClick={onRefresh}>{label("Refresh")}</button>
+          <button className="portal-tab" onClick={onBrowse}>{label("Browse courses")}</button>
           </div>
         </div>
       </nav>
@@ -184,7 +186,7 @@ export function ClientPortal({
                           {t.viewCertificate}
                         </button>
                       )}
-                      {item.status === 'completed' && <button className="btn-secondary sm" onClick={() => onManageCertificate(item.id)}>Certificate details &amp; refund</button>
+                      {item.status === 'completed' && <button className="btn-secondary sm" onClick={() => onManageCertificate(item.id)}>{label("Certificate details &amp; refund")}</button>
                       }
 
                     </div>
@@ -242,7 +244,7 @@ export function ClientPortal({
                         <div style={{ fontSize: 14, color: 'var(--slate-500)', margin: '8px 0 18px' }}>
                           {selectedCert.demo ? 'Demonstration only · no instructional credit' : 'Issued by CourtOrdered.me Online Education'}
                         </div>
-                        <div style={{ fontSize: 14, color: 'var(--slate-700)' }}>This certifies that</div>
+                        <div style={{ fontSize: 14, color: 'var(--slate-700)' }}>{label("This certifies that")}</div>
                         <div style={{ fontSize: 32, fontWeight: 800, color: 'var(--navy)', margin: '8px 0' }}>
                           {selectedCert.clientName}
                         </div>
@@ -259,7 +261,7 @@ export function ClientPortal({
                         <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, borderTop: '1px solid var(--border)', paddingTop: 18, fontSize: 13, color: 'var(--slate-500)' }}>
                           <span>Completion Date: <strong style={{ color: 'var(--navy)' }}>{selectedCert.completionDate}</strong></span>
                           <span>Certificate ID: <strong style={{ color: 'var(--navy)' }}>{selectedCert.id}</strong></span>
-                          <a href={'/?verify=' + selectedCert.id}>Verify this certificate</a>
+                          <a href={'/?verify=' + selectedCert.id}>{label("Verify this certificate")}</a>
                         </div>
                       </div>
                     </div>
@@ -276,7 +278,7 @@ export function ClientPortal({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 22 }}>
               <div>
                 <h1 className="page-title">{t.messages}</h1>
-                <p className="page-subtitle">Contact CourtOrdered.me support and track replies.</p>
+                <p className="page-subtitle">{label("Contact CourtOrdered.me support and track replies.")}</p>
               </div>
               <button className="btn-primary sm" onClick={() => setShowNewMsgModal(true)}>
                 + {t.contactSupport}
@@ -355,7 +357,7 @@ export function ClientPortal({
             <h2 style={{ fontSize: 20, fontWeight: 800, marginBottom: 14 }}>{t.contactSupport}</h2>
             <form onSubmit={handleSubmitNewThread}>
               <div className="form-field">
-                <label className="form-label">Subject</label>
+                <label className="form-label">{label("Subject")}</label>
                 <input
                   className="form-control"
                   required
@@ -365,7 +367,7 @@ export function ClientPortal({
                 />
               </div>
               <div className="form-field">
-                <label className="form-label">Message</label>
+                <label className="form-label">{label("Message")}</label>
                 <textarea
                   className="form-control"
                   rows={4}
@@ -376,8 +378,8 @@ export function ClientPortal({
                 />
               </div>
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-                <button type="button" className="btn-secondary sm" onClick={() => setShowNewMsgModal(false)}>Cancel</button>
-                <button type="submit" className="btn-primary sm">Send Message</button>
+                <button type="button" className="btn-secondary sm" onClick={() => setShowNewMsgModal(false)}>{label("Cancel")}</button>
+                <button type="submit" className="btn-primary sm">{label("Send Message")}</button>
               </div>
             </form>
           </div>

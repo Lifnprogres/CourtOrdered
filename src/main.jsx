@@ -38,7 +38,7 @@ function Header({ locale, setLocale, query, onSearch, me, browse, openPortal, op
         <div className="lang-toggle" aria-label={t('Language')} role="group">
           {['en', 'es'].map(lang => <button key={lang} className={'lang-btn' + (locale === lang ? ' active' : '')} aria-pressed={locale === lang} onClick={() => setLocale(lang)}>{lang === 'en' ? 'English' : 'Español'}</button>)}
         </div>
-        {me ? <><button className="link-action" onClick={() => openPortal('classes')}>{t('Library')}</button><button className="link-action" onClick={() => openPortal('certificates')}>{t('Certificates')}</button>{me.admin && <button className="link-action" onClick={openAdmin}>Admin</button>}<button className="btn-signin" onClick={onSignOut}>{t('Sign out')}</button></> :
+        {me ? <><button className="link-action" onClick={() => openPortal('classes')}>{t('Library')}</button><button className="link-action" onClick={() => openPortal('certificates')}>{t('Certificates')}</button>{me.admin && <button className="link-action" onClick={openAdmin}>{t("Admin")}</button>}<button className="btn-signin" onClick={onSignOut}>{t('Sign out')}</button></> :
           <button className="btn-signin" onClick={onSignIn}>{t('Sign in')}</button>}
       </div>
     </div>
@@ -47,41 +47,44 @@ function Header({ locale, setLocale, query, onSearch, me, browse, openPortal, op
   </header>;
 }
 
-function Certificate({ cert }) {
+function Certificate({ cert, locale }) {
+  const t = label => storeText(locale, label);
   return <div className="certificate-printable">
-    <div className="certificate-inner-frame"><OfficialSealSvg /><h2>{cert.demo ? 'Sample Certificate' : 'Certificate of Completion'}</h2>
-      <p>{cert.demo ? 'Demonstration only · no instructional credit' : 'Issued by CourtOrdered.me Online Education'}</p>
+    <div className="certificate-inner-frame"><OfficialSealSvg /><h2>{cert.demo ? t("Sample Certificate") : t("Certificate of Completion")}</h2>
+      <p>{cert.demo ? t("Demonstration only · no instructional credit") : t("Issued by CourtOrdered.me Online Education")}</p>
       <h1>{cert.name}</h1><p>{cert.title}</p>
-      {!cert.demo && <p>{cert.hours} instructional hours</p>}<p>{cert.date}</p><p>Certificate ID · {cert.id}</p>
+      {!cert.demo && <p>{cert.hours} {t('instructional hours')}</p>}<p>{cert.date}</p><p>{t('Certificate ID')} · {cert.id}</p>
     </div>
   </div>;
 }
 
-function Lesson({ order, onSubmit, busy, trial = false }) {
+function Lesson({ order, onSubmit, busy, trial = false, locale }) {
+  const t = label => storeText(locale, label);
   const [mode, setMode] = useState('read');
   const [choice, setChoice] = useState(-1);
   const lesson = order.course.lessons[order.index];
   const progress = Math.min(99, Math.floor(100 * (order.index + order.elapsed / (order.required || 1)) / order.course.lessons.length));
   return <div className="container"><div className="lesson-shell">
     <div className="lesson-top-bar">
-      <div className="lesson-progress-row"><span className="lesson-course-label">{order.course.title} · Lesson {order.index + 1} of {order.course.lessons.length}</span><span className="lesson-pct">{progress}% Course Complete</span></div>
-      <progress className="course-progress" max={100} value={progress} aria-label="Course completion" />
-      <div className="lesson-title-row"><h1 className="lesson-heading">{lesson.title}</h1><div className="timer-pill"><span className="timer-dot" /><div className="timer-text-wrap"><div className="timer-label">Required Lesson Timer</div><div className="timer-clock">{clock(order.elapsed)} / {clock(order.required)}</div></div></div></div>
+      <div className="lesson-progress-row"><span className="lesson-course-label">{order.course.title} · {t('Lesson')} {order.index + 1} {t('of')} {order.course.lessons.length}</span><span className="lesson-pct">{progress}% {t('Course Complete')}</span></div>
+      <progress className="course-progress" max={100} value={progress} aria-label={t('Course completion')} />
+      <div className="lesson-title-row"><h1 className="lesson-heading">{lesson.title}</h1><div className="timer-pill"><span className="timer-dot" /><div className="timer-text-wrap"><div className="timer-label">{t("Required Lesson Timer")}</div><div className="timer-clock">{clock(order.elapsed)} / {clock(order.required)}</div></div></div></div>
     </div>
     <div className="mode-tabs-wrap"><div className="mode-tabs" role="group" aria-label="Learning mode">
-      <button className={'mode-tab' + (mode === 'read' ? ' active' : '')} aria-pressed={mode === 'read'} onClick={() => setMode('read')}><BookIcon /> Read</button>
-      <button className={'mode-tab' + (mode === 'listen' ? ' active' : '')} aria-pressed={mode === 'listen'} onClick={() => setMode('listen')}><HeadphonesIcon /> Listen</button>
-    </div><span className="shared-timer-note">Both modes count toward the same timed lesson.</span></div>
-    <div className="lesson-card">{mode === 'read' ? <div className="read-body lesson-reading">{lesson.text}</div> : <div><div className="audio-narrator">Audio Narration · Chapter {order.index + 1}</div><div className="audio-title">{lesson.title}</div><Narration lesson={lesson} orderId={order.id} trialIndex={trial ? order.index : null} /></div>}</div>
+      <button className={'mode-tab' + (mode === 'read' ? ' active' : '')} aria-pressed={mode === 'read'} onClick={() => setMode('read')}><BookIcon /> {t('Read')}</button>
+      <button className={'mode-tab' + (mode === 'listen' ? ' active' : '')} aria-pressed={mode === 'listen'} onClick={() => setMode('listen')}><HeadphonesIcon /> {t('Listen')}</button>
+    </div><span className="shared-timer-note">{t("Both modes count toward the same timed lesson.")}</span></div>
+    <div className="lesson-card">{mode === 'read' ? <div className="read-body lesson-reading">{lesson.text}</div> : <div><div className="audio-narrator">{t('Audio Narration')} · {t('Chapter')} {order.index + 1}</div><div className="audio-title">{lesson.title}</div><Narration lesson={lesson} orderId={order.id} trialIndex={trial ? order.index : null} /></div>}</div>
     <form className="checkpoint-card" onSubmit={event => {event.preventDefault(); onSubmit(choice);}}>
-      <span className="checkpoint-badge">Knowledge Checkpoint</span><h2 className="checkpoint-q">{lesson.question}</h2>
+      <span className="checkpoint-badge">{t("Knowledge Checkpoint")}</span><h2 className="checkpoint-q">{lesson.question}</h2>
       <div className="quiz-options">{lesson.options.map((option, i) => <label className={'quiz-opt' + (choice === i ? ' selected' : '')} key={i}><input type="radio" name="checkpoint" checked={choice === i} onChange={() => setChoice(i)} /> {option}</label>)}</div>
-      <button type="submit" className="btn-primary" disabled={busy || choice < 0 || order.elapsed < order.required}>Save & Continue</button>
+      <button type="submit" className="btn-primary" disabled={busy || choice < 0 || order.elapsed < order.required}>{t("Save & Continue")}</button>
     </form>
   </div></div>;
 }
 
-function GuestTrial({ onExit, onRegister }) {
+function GuestTrial({ onExit, onRegister, locale }) {
+  const t = label => storeText(locale, label);
   const [index, setIndex] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const [feedback, setFeedback] = useState('');
@@ -101,15 +104,15 @@ function GuestTrial({ onExit, onRegister }) {
   }
   return <main>
     <div className="container design-form">
-      <button className="link-action" onClick={onExit}>← Browse courses</button>
-      <p><strong>Free trial · No account needed</strong> · Demonstration only, no court credit or official certificate.</p>
-      {feedback && <p className="design-error" role="alert">{feedback}</p>}
+      <button className="link-action" onClick={onExit}>{t("← Browse courses")}</button>
+      <p><strong>{t("Free trial · No account needed")}</strong> · {t('Demonstration only, no court credit or official certificate.')}</p>
+      {feedback && <p className="design-error" role="alert">{t(feedback)}</p>}
     </div>
     {complete ? <div className="container design-form"><div className="card">
-      <h1>Trial course completed!</h1>
-      <p>You completed all {trialCourse.lessons.length} sample lessons and knowledge checkpoints. This trial does not award instructional hours or a certificate.</p>
-      <div className="design-actions"><button className="btn-primary" onClick={onRegister}>Create an account</button><button className="btn-secondary" onClick={() => {setIndex(0); setElapsed(0);}}>Try again</button><button className="link-action" onClick={onExit}>Browse courses</button></div>
-    </div></div> : <Lesson key={index} order={{id:'guest-trial', course:trialCourse, index, elapsed, required:15}} onSubmit={submit} busy={false} trial />}
+      <h1>{t("Trial course completed!")}</h1>
+      <p>{t('You completed all {count} sample lessons and knowledge checkpoints. This trial does not award instructional hours or a certificate.').replace('{count}', trialCourse.lessons.length)}</p>
+      <div className="design-actions"><button className="btn-primary" onClick={onRegister}>{t("Create an account")}</button><button className="btn-secondary" onClick={() => {setIndex(0); setElapsed(0);}}>{t("Try again")}</button><button className="link-action" onClick={onExit}>{t("Browse courses")}</button></div>
+    </div></div> : <Lesson locale={locale} key={index} order={{id:'guest-trial', course:trialCourse, index, elapsed, required:15}} onSubmit={submit} busy={false} trial />}
   </main>;
 }
 
@@ -293,7 +296,7 @@ function App() {
       onSignOut={() => run(async () => { await api('logout', {}); setMe(null); setOrders([]); setOrder(null); setThreads([]); setStaffThreads([]); setStaff(null); setPending(null); browse(); })} />}
     {message && <p className="design-error no-print" role="alert">{message}</p>}
     {page === 'catalog' && <main><Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} /></main>}
-    {page === 'trial' && <GuestTrial onExit={browse} onRegister={() => { if (me) {browse(); return;} setIntent(null); setRegister(true); navigate('account'); }} />}
+    {page === 'trial' && <GuestTrial locale={locale} onExit={browse} onRegister={() => { if (me) {browse(); return;} setIntent(null); setRegister(true); navigate('account'); }} />}
     {page === 'portal' && me && <ClientPortal key={portalTab} lang={locale} initialTab={portalTab}
       enrollments={orders.map(clientOrder)} certificates={orders.filter(item => item.cert).map(item => certificateFromApi(item.cert))}
       threads={threads} onBrowse={browse} onRefresh={() => run(() => loadPortal(portalTab))}
@@ -315,39 +318,39 @@ function App() {
         const reference = prompt('After sending the refund through the original payment method, enter its transaction reference.');
         if (reference) run(async () => { await api('admin/refund', { id, reference }); await refreshAdmin(); });
       }} />}
-    {page === 'account' && <main className="container design-form"><h1>{register ? 'Create account' : 'Sign in'}</h1>
+    {page === 'account' && <main className="container design-form"><h1>{register ? t("Create account") : t("Sign in")}</h1>
       <form className="card" onSubmit={signIn}>
-        {register && <label>Legal name<input className="form-control" name="name" autoComplete="name" required /></label>}
-        <label>Email<input className="form-control" name="email" type="email" autoComplete="email" required /></label>
-        <label>Password<input className="form-control" name="password" type="password" minLength={register ? 8 : undefined} autoComplete={register ? 'new-password' : 'current-password'} required /></label>
-        <button className="btn-primary">{register ? 'Create account' : 'Sign in'}</button>
-      </form><button className="link-action" onClick={() => setRegister(!register)}>{register ? 'Already registered? Sign in' : 'Create an account'}</button>
+        {register && <label>{t("Legal name")}<input className="form-control" name="name" autoComplete="name" required /></label>}
+        <label>{t("Email")}<input className="form-control" name="email" type="email" autoComplete="email" required /></label>
+        <label>{t("Password")}<input className="form-control" name="password" type="password" minLength={register ? 8 : undefined} autoComplete={register ? 'new-password' : 'current-password'} required /></label>
+        <button className="btn-primary">{register ? t("Create account") : t("Sign in")}</button>
+      </form><button className="link-action" onClick={() => setRegister(!register)}>{register ? t("Already registered? Sign in") : t("Create an account")}</button>
     </main>}
-    {page === 'acceptance' && pending && <main className="container design-form"><h1>Client information & court acceptance</h1><p>{pending.course.title} · {pending.course.hours} hours · {money(pending.course.priceCents ?? pending.course.hours * 100)}</p>
-      <p>Confirm with your court or supervising authority that it will accept this specific online course and certificate before you pay.</p>
+    {page === 'acceptance' && pending && <main className="container design-form"><h1>{t("Client information & court acceptance")}</h1><p>{pending.course.title} · {pending.course.hours} {t(pending.course.hours === 1 ? 'hour' : 'hours')} · {money(pending.course.priceCents ?? pending.course.hours * 100)}</p>
+      <p>{t("Confirm with your court or supervising authority that it will accept this specific online course and certificate before you pay.")}</p>
       <form className="card" onSubmit={submitAcceptance}>
-        <label>Full legal name<input className="form-control" name="legalName" defaultValue={me?.name} maxLength={120} required /></label>
-        <label>Court city<input className="form-control" name="city" maxLength={120} required /></label>
-        <label>Court state<input className="form-control" name="state" maxLength={40} required /></label>
-        <label>Court or supervising authority<input className="form-control" name="authority" maxLength={200} required /></label>
-        <label>Date acceptance confirmed<input className="form-control" name="date" type="date" max={new Date().toISOString().slice(0, 10)} required /></label>
-        <label className="design-checkbox"><input type="checkbox" name="confirmed" required /><span>I verified that my court or supervising authority accepts this specific course and certificate. Acceptance is not guaranteed. If my certificate is rejected, I can request a full course-price refund. This does not waive my refund or legal rights.</span></label>
-        <button className="btn-primary" disabled={busy}>Continue to payment</button>
+        <label>{t("Full legal name")}<input className="form-control" name="legalName" defaultValue={me?.name} maxLength={120} required /></label>
+        <label>{t("Court city")}<input className="form-control" name="city" maxLength={120} required /></label>
+        <label>{t("Court state")}<input className="form-control" name="state" maxLength={40} required /></label>
+        <label>{t("Court or supervising authority")}<input className="form-control" name="authority" maxLength={200} required /></label>
+        <label>{t("Date acceptance confirmed")}<input className="form-control" name="date" type="date" max={new Date().toISOString().slice(0, 10)} required /></label>
+        <label className="design-checkbox"><input type="checkbox" name="confirmed" required /><span>{t("I verified that my court or supervising authority accepts this specific course and certificate. Acceptance is not guaranteed. If my certificate is rejected, I can request a full course-price refund. This does not waive my refund or legal rights.")}</span></label>
+        <button className="btn-primary" disabled={busy}>{t("Continue to payment")}</button>
       </form>
     </main>}
-    {page === 'lesson' && order && (!order.paid ? <main className="container design-form"><h1>Awaiting payment</h1><p>{order.course.title} · {money(order.amount)}</p>
-      {order.method === 'zelle' ? order.zelle ? <><p>Send payment via your bank to <strong>{order.zelle}</strong>. Include this order reference if your bank supports it.</p><p><strong>{order.reference ?? order.id}</strong></p><p>Course access unlocks once staff verify receipt.</p></> : <p>Zelle instructions are currently unavailable.</p> : <p>Waiting for Stripe confirmation.</p>}
-      <button className="btn-secondary" onClick={() => run(() => openOrder(order.id))}>Check payment status</button>
-    </main> : order.cert ? <main className="container design-form"><Certificate cert={order.cert} /><div className="design-actions no-print"><button className="btn-primary" onClick={() => window.print()}>Print / Save PDF</button><a className="link-action" href={'/?verify=' + order.cert.id}>Verification link</a>
-      {!order.cert.demo && (order.refund ? <span>Refund · {order.refund.status}</span> : <button className="btn-secondary" onClick={() => {
+    {page === 'lesson' && order && (!order.paid ? <main className="container design-form"><h1>{t("Awaiting payment")}</h1><p>{order.course.title} · {money(order.amount)}</p>
+      {order.method === 'zelle' ? order.zelle ? <><p>{t('Send payment via your bank to')} <strong>{order.zelle}</strong>. {t('Include this order reference if your bank supports it.')}</p><p><strong>{order.reference ?? order.id}</strong></p><p>{t("Course access unlocks once staff verify receipt.")}</p></> : <p>{t("Zelle instructions are currently unavailable.")}</p> : <p>{t("Waiting for Stripe confirmation.")}</p>}
+      <button className="btn-secondary" onClick={() => run(() => openOrder(order.id))}>{t("Check payment status")}</button>
+    </main> : order.cert ? <main className="container design-form"><Certificate locale={locale} cert={order.cert} /><div className="design-actions no-print"><button className="btn-primary" onClick={() => window.print()}>{t("Print / Save PDF")}</button><a className="link-action" href={'/?verify=' + order.cert.id}>{t("Verification link")}</a>
+      {!order.cert.demo && (order.refund ? <span>{t('Refund')} · {t(order.refund.status)}</span> : <button className="btn-secondary" onClick={() => {
         const reason = prompt('Describe the court rejection without including sensitive case details.');
         if (reason) run(async () => setOrder(await api('order/' + order.id + '/refund', { reason })));
       }}>Request full refund</button>)}</div>
-    </main> : order.completed ? <main className="container design-form"><h1>Course completed</h1><p>Your progress is recorded. No certificate was issued for this enrollment.</p></main> : <Lesson key={order.id + ':' + order.index} order={order} busy={busy} onSubmit={answer} />)}
-    {page === 'verify' && <main className="container design-form"><h1>Verify certificate</h1><form className="card no-print" onSubmit={event => {
+    </main> : order.completed ? <main className="container design-form"><h1>{t("Course completed")}</h1><p>{t("Your progress is recorded. No certificate was issued for this enrollment.")}</p></main> : <Lesson locale={locale} key={order.id + ':' + order.index} order={order} busy={busy} onSubmit={answer} />)}
+    {page === 'verify' && <main className="container design-form"><h1>{t("Verify certificate")}</h1><form className="card no-print" onSubmit={event => {
       event.preventDefault(); setVerified(null);
       run(async () => setVerified(await api('verify/' + encodeURIComponent(verifyId.trim()))));
-    }}><label>Certificate ID<input className="form-control" required value={verifyId} onChange={event => setVerifyId(event.target.value)} /></label><button className="btn-primary">Verify</button></form>{verified && <Certificate cert={verified} />}</main>}
+    }}><label>{t("Certificate ID")}<input className="form-control" required value={verifyId} onChange={event => setVerifyId(event.target.value)} /></label><button className="btn-primary">{t("Verify")}</button></form>{verified && <Certificate locale={locale} cert={verified} />}</main>}
     {page !== 'admin' && <footer className="site-footer no-print"><div className="container footer-inner">{t('Independent education provider · Court acceptance varies · Contact your supervising authority before enrolling.')}</div></footer>}
   </>;
 }
