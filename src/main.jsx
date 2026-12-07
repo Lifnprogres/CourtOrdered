@@ -122,6 +122,7 @@ function GuestTrial({ onExit, onRegister, locale }) {
 function App() {
   const [locale, setLocale] = useState(() => localStorage.getItem('courtordered-store-language') === 'es' ? 'es' : 'en');
   const [page, setPage] = useState('catalog');
+  const [googleEnabled, setGoogleEnabled] = useState(false);
   const [portalTab, setPortalTab] = useState('classes');
   const [query, setQuery] = useState('');
   const [me, setMe] = useState(null);
@@ -172,11 +173,26 @@ function App() {
 
   useEffect(() => {
     run(async () => {
-      const [courses, user] = await Promise.all([api('catalog'), api('me')]);
+      const [courses, user, providers] = await Promise.all([api('catalog'), api('me'), api('auth/providers').catch(() => ({}))]);
+      setGoogleEnabled(providers.google === true);
       setCatalog(courses);
       setMe(user);
       const params = new URLSearchParams(location.search);
-      if (params.get('trial') === '1') { navigate('trial'); }
+      if (params.has('google')) {
+        const status = params.get('google');
+        params.delete('google');
+        history.replaceState(null, '', location.pathname + (params.size ? '?' + params : '') + location.hash);
+        if (status === 'success' || status === 'linked') await loadPortal('classes');
+        else {
+          navigate('account');
+          setMessage({
+            existing: 'This email already has a CourtOrdered account. Sign in with your password, then link Google from your library.',
+            'link-mismatch': 'To link Google, choose the Google account with the same email as your CourtOrdered account.',
+            'sign-in-first': 'Sign in to CourtOrdered before linking Google.',
+            cancelled: 'Google sign-in was cancelled.'
+          }[status] || 'Google sign-in is unavailable or could not be completed.');
+        }
+      } else if (params.get('trial') === '1') { navigate('trial'); }
       else if (params.has('verify')) {
         const id = params.get('verify');
         setVerifyId(id); navigate('verify');
@@ -328,9 +344,10 @@ function App() {
       openAdmin={() => run(async () => { await refreshAdmin(); navigate('admin'); })}
       onVerify={() => navigate('verify')} onSignIn={() => openSignIn()}
       onSignOut={() => run(async () => { await api('logout', {}); setMe(null); setOrders([]); setOrder(null); setThreads([]); setStaffThreads([]); setStaff(null); setPending(null); browse(); })} />}
-    {message && <p className="design-error no-print" role="alert">{message}</p>}
+    {message && <p className="design-error no-print" role="alert">{t(message)}</p>}
     {page === 'catalog' && <main><Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} /></main>}
     {page === 'trial' && <GuestTrial locale={locale} onExit={browse} onRegister={() => { if (me) {browse(); return;} setIntent(null); setRegister(true); navigate('account'); }} />}
+    {page === 'portal' && me && googleEnabled && <div className="container no-print"><a className="link-action" href="/api/auth/google?link=1">{t('Link Google account')}</a></div>}
     {page === 'portal' && me && <ClientPortal key={portalTab} lang={locale} initialTab={portalTab}
       enrollments={orders.map(clientOrder)} certificates={orders.filter(item => item.cert).map(item => certificateFromApi(item.cert))}
       threads={threads} onBrowse={browse} onRefresh={() => run(() => loadPortal(portalTab))}
@@ -354,6 +371,7 @@ function App() {
         if (reference) run(async () => { await api('admin/refund', { id, reference }); await refreshAdmin(); });
       }} />}
     {page === 'account' && <main className="container design-form"><h1>{register ? t("Create account") : t("Sign in")}</h1>
+      {googleEnabled && <a className="btn-secondary" href="/api/auth/google">{t('Continue with Google')}</a>}
       <form className="card" onSubmit={signIn}>
         {register && <label>{t("Legal name")}<input className="form-control" name="name" autoComplete="name" required /></label>}
         <label>{t("Email")}<input className="form-control" name="email" type="email" autoComplete="email" required /></label>

@@ -226,6 +226,13 @@ const spanish = {
   "Narration could not play. Try another voice or read the transcript.": "No se pudo reproducir la narración. Prueba otra voz o lee la transcripción.",
   "Recording unavailable. You can use device narration or read the transcript.": "La grabación no está disponible. Usa la voz del dispositivo o lee la transcripción.",
   "Narrator changed. Device narration resumes near the last reported word; recorded audio restarts when switching tracks.": "La voz cambió. La narración del dispositivo se reanuda cerca de la última palabra reproducida. La grabación vuelve a empezar al cambiar de pista.",
+  "Continue with Google": "Continuar con Google",
+  "Link Google account": "Vincular cuenta de Google",
+  "This email already has a CourtOrdered account. Sign in with your password, then link Google from your library.": "Ya existe una cuenta de CourtOrdered con este correo. Inicia sesión con tu contraseña y luego vincula Google desde tu biblioteca.",
+  "To link Google, choose the Google account with the same email as your CourtOrdered account.": "Para vincular Google, elige la cuenta de Google que usa el mismo correo que tu cuenta de CourtOrdered.",
+  "Sign in to CourtOrdered before linking Google.": "Inicia sesión en CourtOrdered antes de vincular Google.",
+  "Google sign-in was cancelled.": "Se canceló el inicio de sesión con Google.",
+  "Google sign-in is unavailable or could not be completed.": "El inicio de sesión con Google no está disponible o no se pudo completar.",
 };
 
 export function storeText(locale, label) {
