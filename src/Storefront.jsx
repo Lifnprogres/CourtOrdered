@@ -76,7 +76,7 @@ function DurationPicker({ topic, checkout, locale }) {
       {!selected.sellable && <p>{t("Enrollment is currently unavailable for this option.")}</p>}
     </div>
     {selected.sellable && <div className="enroll-actions">
-      <button className="btn-primary" onClick={() => checkout(selected, selected.demo ? 'demo' : 'zelle')}>{selected.demo ? t("Try demo") : t("Enroll with Zelle")}</button>
+      {(selected.demo || selected.zelleEnabled) && <button className="btn-primary" onClick={() => checkout(selected, selected.demo ? 'demo' : 'zelle')}>{selected.demo ? t("Try demo") : t("Enroll with Zelle")}</button>}
       {!selected.demo && selected.cardEnabled && <button className="btn-primary" onClick={() => checkout(selected, 'stripe')}>{t("Pay by card")}</button>}
     </div>}</div>
   </div>;

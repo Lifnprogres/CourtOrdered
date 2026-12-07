@@ -4,7 +4,7 @@ export const money = cents => currency.format(Number(cents || 0) / 100);
 export function clientOrder(order) {
   return {
     id: order.id, category: order.category, courseTitle: order.title, purchasedHours: order.hours,
-    status: order.cert ? 'completed' : order.paid ? 'in_progress' : 'pending_payment',
+    status: (order.cert || order.completed) ? 'completed' : order.paid ? 'in_progress' : 'pending_payment',
     completedLessons: order.completedLessons, totalLessons: order.totalLessons, progressPercent: order.progress,
     currentLessonTitle: order.currentLessonTitle, amountDue: money(order.amount),
     completedDate: order.cert?.date, certificateId: order.cert?.id,

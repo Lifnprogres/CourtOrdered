@@ -183,7 +183,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (page !== 'lesson' || !order?.paid || order.cert || busy) return undefined;
+    if (page !== 'lesson' || !order?.paid || order.cert || order.completed || busy) return undefined;
     let active = true;
     let ticking = false;
     const id = order.id;
@@ -198,7 +198,7 @@ function App() {
       } finally { ticking = false; }
     }, 5000);
     return () => { active = false; clearInterval(interval); };
-  }, [page, order?.id, order?.paid, order?.index, order?.cert, busy]);
+  }, [page, order?.id, order?.paid, order?.index, order?.cert, order?.completed, busy]);
 
   function openSignIn(next = null) {
     setIntent(next);
@@ -336,14 +336,14 @@ function App() {
       </form>
     </main>}
     {page === 'lesson' && order && (!order.paid ? <main className="container design-form"><h1>Awaiting payment</h1><p>{order.course.title} · {money(order.amount)}</p>
-      {order.method === 'zelle' ? <><p>Send payment via your bank to <strong>{order.zelle}</strong>. Include this order reference if your bank supports it.</p><p>{order.id}</p><p>Course access unlocks once staff verify receipt.</p></> : <p>Waiting for Stripe confirmation.</p>}
+      {order.method === 'zelle' ? order.zelle ? <><p>Send payment via your bank to <strong>{order.zelle}</strong>. Include this order reference if your bank supports it.</p><p>{order.id}</p><p>Course access unlocks once staff verify receipt.</p></> : <p>Zelle instructions are currently unavailable.</p> : <p>Waiting for Stripe confirmation.</p>}
       <button className="btn-secondary" onClick={() => run(() => openOrder(order.id))}>Check payment status</button>
     </main> : order.cert ? <main className="container design-form"><Certificate cert={order.cert} /><div className="design-actions no-print"><button className="btn-primary" onClick={() => window.print()}>Print / Save PDF</button><a className="link-action" href={'/?verify=' + order.cert.id}>Verification link</a>
       {!order.cert.demo && (order.refund ? <span>Refund · {order.refund.status}</span> : <button className="btn-secondary" onClick={() => {
         const reason = prompt('Describe the court rejection without including sensitive case details.');
         if (reason) run(async () => setOrder(await api('order/' + order.id + '/refund', { reason })));
       }}>Request full refund</button>)}</div>
-    </main> : <Lesson key={order.id + ':' + order.index} order={order} busy={busy} onSubmit={answer} />)}
+    </main> : order.completed ? <main className="container design-form"><h1>Course completed</h1><p>Your progress is recorded. No certificate was issued for this enrollment.</p></main> : <Lesson key={order.id + ':' + order.index} order={order} busy={busy} onSubmit={answer} />)}
     {page === 'verify' && <main className="container design-form"><h1>Verify certificate</h1><form className="card no-print" onSubmit={event => {
       event.preventDefault(); setVerified(null);
       run(async () => setVerified(await api('verify/' + encodeURIComponent(verifyId.trim()))));
