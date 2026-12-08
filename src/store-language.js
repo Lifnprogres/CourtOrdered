@@ -221,6 +221,7 @@ const spanish = {
   "Stop / restart": "Detener o reiniciar",
   "Playback speed": "Velocidad de reproducción",
   "Voice settings are saved on this device. Playback speed does not shorten the required instructional timer.": "La configuración de voz se guarda en este dispositivo. Cambiar la velocidad no reduce el tiempo obligatorio de la lección.",
+  "Follow along": "Sigue la lectura",
   "Read transcript": "Leer transcripción",
   "Device narration is unavailable. Please read the transcript.": "No hay narración disponible en este dispositivo. Lee la transcripción.",
   "Narration could not play. Try another voice or read the transcript.": "No se pudo reproducir la narración. Prueba otra voz o lee la transcripción.",

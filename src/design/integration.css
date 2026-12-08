@@ -111,3 +111,14 @@ button:focus-visible, a:focus-visible { outline: 2px solid #0d7377; outline-offs
     margin-top: 6px;
   }
 }
+
+.narration-read-along {
+  margin-block: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+}
+
+.narration-read-along h4 { margin: 0 0 0.5rem; }
+.narration-read-along p { margin: 0; }
+.narration-read-along mark { background: #ffdf75; color: #172433; }
