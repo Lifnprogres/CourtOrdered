@@ -52,7 +52,7 @@ app.get('/api/orders',(req,res)=>res.json(Object.values(db.orders).filter(o=>o.u
   o.approvalUrl=session.url;
   save();
   return res.json({url:session.url});
-}if(o.method==='stripe'){const s=await stripe.checkout.sessions.create({mode:'payment',line_items:[{price_data:{currency:'usd',product_data:{name:c.title},unit_amount:o.amount},quantity:1}],metadata:{order:o.id},success_url:base+'/?order='+o.id,cancel_url:base});o.checkout=s.id;save();return res.json({url:s.url})}res.json({id:o.id,zelle:o.method==='zelle'?process.env.ZELLE_RECIPIENT:null})}catch{err(res,'Payment setup failed',503)}});
+}if(o.method==='stripe'){const s=await stripe.checkout.sessions.create({mode:'payment',line_items:[{price_data:{currency:'usd',product_data:{name:c.title+' ('+c.hours+(c.hours===1?' hour)':' hours)')},unit_amount:o.amount},quantity:1}],metadata:{order:o.id},success_url:base+'/?order='+o.id,cancel_url:base});o.checkout=s.id;save();return res.json({url:s.url})}res.json({id:o.id,zelle:o.method==='zelle'?process.env.ZELLE_RECIPIENT:null})}catch{err(res,'Payment setup failed',503)}});
 const completed=o=>o.index>=o.course.lessons.length;
 const approvedCertificateCourses=new Set((process.env.APPROVED_CERTIFICATE_COURSES||'').split(',').map(id=>id.trim()).filter(Boolean));
 const canIssue=o=>o.course.demo||(process.env.ENABLE_OFFICIAL_CERTIFICATES==='true'&&approvedCertificateCourses.has(o.course.id)&&o.course.reviewed===true&&o.acceptance?.confirmed===true&&!regulated.has(o.course.category));
