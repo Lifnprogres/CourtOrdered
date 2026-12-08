@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { storeText } from './store-language.js';
 
+const appleVoiceNames = /^(Samantha|Daniel|Zarvox|Karr?en|Moira)(?: \((?:Enhanced|Premium)\))?$/i;
 const preferenceKey = 'co-narrator-v1';
 const profiles = [
   { id: 'clear', label: 'Clear', rate: 1, pitch: 1 },
@@ -32,6 +33,18 @@ function nextChunk(text, start) {
   return window.slice(0, space > 0 ? space + 1 : 180);
 }
 
+function readAlongParagraph(text, position) {
+  return [...text.matchAll(/[^\r\n]+/g)].find(match =>
+    match[0].trim() && match.index + match[0].length > position);
+}
+
+function highlightedWord(chunk, event) {
+  if (event.name !== 'word' || !Number.isInteger(event.charIndex)) return null;
+  const start = event.charIndex;
+  const word = chunk.slice(start).match(/^[\p{L}\p{M}\p{N}]+(?:[’'-][\p{L}\p{M}\p{N}]+)*/u)?.[0];
+  return word ? { start, end: start + word.length } : null;
+}
+
 function usesAppleVoices() {
   // iPadOS can report MacIntel when requesting desktop sites.
   return /^(Mac|iPhone|iPad|iPod)/.test(navigator.platform) ||
@@ -47,6 +60,7 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
   const [status, setStatus] = useState('');
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [reading, setReading] = useState({ position: 0, word: null });
   const [failedTracks, setFailedTracks] = useState({});
   const audio = useRef(null);
   const utterance = useRef(null);
@@ -57,7 +71,7 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
   const apple = usesAppleVoices();
   const matchingVoices = voices.filter(voice => {
     const matchesLanguage = voice.lang.toLowerCase().split(/[-_]/)[0] === language;
-    const matchesProvider = apple ? voice.localService : /^Google\b/i.test(voice.name);
+    const matchesProvider = apple ? voice.localService && appleVoiceNames.test(voice.name) : /^Google\b/i.test(voice.name);
     return matchesLanguage && matchesProvider;
   });
   const noVoiceMessage = apple
@@ -71,6 +85,8 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
   const availableRecordings = ['female', 'male'].filter(key => recordings?.[key] && !failedTracks[key]);
   const file = recording && recordings?.[recording];
   const stored = Boolean(file && !failedTracks[recording]);
+  const paragraph = readAlongParagraph(transcript, reading.position);
+  const word = paragraph && reading.word?.start >= paragraph.index ? reading.word : null;
   const recordingLanguage = language === 'es' ? '?lang=es' : '';
 
   useEffect(() => {
@@ -129,13 +145,17 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
     const id = generation.current;
     function playChunk(start) {
       if (generation.current !== id) return;
-      const chunk = nextChunk(text, start);
+      const nextParagraph = preview ? null : readAlongParagraph(text, start);
+      const position = nextParagraph ? Math.max(start, nextParagraph.index) : start;
+      const limit = nextParagraph ? nextParagraph.index + nextParagraph[0].length : text.length;
+      const chunk = (preview || nextParagraph) ? nextChunk(text.slice(0, limit), position) : '';
       if (!chunk) {
         setPlaying(false);
         setPaused(false);
         if (!preview) offset.current = 0;
         return;
       }
+      if (!preview) setReading({ position, word: null });
       const speech = new SpeechSynthesisUtterance(chunk);
       speech.lang = voice.lang;
       speech.voice = voice;
@@ -143,12 +163,16 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
       speech.pitch = profile.pitch;
       utterance.current = speech;
       speech.onboundary = event => {
-        if (!preview && generation.current === id) offset.current = start + event.charIndex;
+        if (preview || generation.current !== id) return;
+        const word = highlightedWord(chunk, event);
+        if (!word) return;
+        offset.current = position + word.start;
+        setReading({ position: offset.current, word: { start: offset.current, end: position + word.end } });
       };
       speech.onend = () => {
         if (generation.current !== id) return;
-        if (!preview) offset.current = start + chunk.length;
-        playChunk(start + chunk.length);
+        if (!preview) offset.current = position + chunk.length;
+        playChunk(position + chunk.length);
       };
       speech.onerror = () => {
         if (generation.current !== id) return;
@@ -207,7 +231,7 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
         </label>}
         <button type="button" className="subtle" disabled={!voice} onClick={() => speak(true)}>{t('Preview voice')}</button>
         <button type="button" disabled={!voice && !playing} onClick={togglePlayback}>{!playing ? t('▶ Play lesson') : paused ? t('▶ Resume') : t('Ⅱ Pause')}</button>
-        <button type="button" className="subtle" onClick={() => { stop(); offset.current = 0; }}>{t('Stop / restart')}</button>
+        <button type="button" className="subtle" onClick={() => { stop(); offset.current = 0; setReading({ position: 0, word: null }); }}>{t('Stop / restart')}</button>
       </>}
     <label>{t('Playback speed')}
       <select value={rate} onChange={event => select({ rate: Number(event.target.value) })}>
@@ -216,6 +240,14 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
     </label>
     <p className="muted">{t('Voice settings are saved on this device. Playback speed does not shorten the required instructional timer.')}</p>
     {status && <p role="status">{status}</p>}
+    {!stored && paragraph && <section className="narration-read-along" aria-label={t('Follow along')}>
+      <h4>{t('Follow along')}</h4>
+      <p lang={language}>{word ? <>
+        {transcript.slice(paragraph.index, word.start)}
+        <mark>{transcript.slice(word.start, word.end)}</mark>
+        {transcript.slice(word.end, paragraph.index + paragraph[0].length)}
+      </> : paragraph[0]}</p>
+    </section>}
     <details><summary>{t('Read transcript')}</summary><p className="reading">{transcript}</p></details>
   </div>;
 }
