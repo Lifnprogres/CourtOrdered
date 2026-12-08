@@ -430,6 +430,11 @@ function App() {
       <p>{t("Confirm with your court or supervising authority that it will accept this specific online course and certificate before you pay.")}</p>
       <form className="card" onSubmit={submitAcceptance}>
         <label>{t("Full legal name")}<input className="form-control" name="legalName" defaultValue={me?.name} maxLength={120} required /></label>
+        {pending.method === 'zelle' && <label>{t("Email enrolled with Zelle")}
+          <input className="form-control" name="paymentEmail" type="email" autoComplete="email"
+            defaultValue={me?.email} maxLength={254} required aria-describedby="zelle-email-help" />
+          <small id="zelle-email-help">{t("We’ll send the payment request to this address. Change it if you use a different email for Zelle.")}</small>
+        </label>}
         <label>{t("Court city")}<input className="form-control" name="city" maxLength={120} required /></label>
         <label>{t("Court state")}<input className="form-control" name="state" maxLength={40} required /></label>
         <label>{t("Court or supervising authority")}<input className="form-control" name="authority" maxLength={200} required /></label>
@@ -443,7 +448,7 @@ function App() {
         <p>{t(order.zelleRequestSentAt
           ? 'Company Pro LLC sent a Zelle payment request. Check your email and follow the Zelle instructions to pay.'
           : 'Company Pro LLC will send a Zelle payment request to your email. Wait for the request before paying.')}</p>
-        <p><strong>{order.paymentEmail}</strong></p>
+        <p>{t("Zelle request email")} <strong>{order.paymentEmail}</strong></p>
         <p>{t('Order reference')} <strong>{order.reference ?? order.id}</strong></p>
         <p>{t('Once we verify your payment, this page will open your library automatically.')}</p>
       </> : <p>{t("Zelle instructions are currently unavailable.")}</p> : order.method === 'paypal' ? <>
