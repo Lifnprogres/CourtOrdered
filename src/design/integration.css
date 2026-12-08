@@ -114,11 +114,61 @@ button:focus-visible, a:focus-visible { outline: 2px solid #0d7377; outline-offs
 
 .narration-read-along {
   margin-block: 1rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid currentColor;
-  border-radius: 0.5rem;
+  padding: 1rem clamp(1rem, 4vw, 1.75rem);
+  border: 1px solid #30454c;
+  border-radius: 0.85rem;
+  background: #12262b;
+  color: #f0fcf9;
 }
 
-.narration-read-along h4 { margin: 0 0 0.5rem; }
-.narration-read-along p { margin: 0; }
-.narration-read-along mark { background: #ffdf75; color: #172433; }
+.narration-read-along h4 {
+  margin: 0 0 0.75rem;
+  color: #b1d0cb;
+  font-size: 0.875rem;
+}
+
+.narration-lyrics-viewport {
+  max-height: 15rem;
+  overflow-y: auto;
+  scrollbar-color: #6b928a #12262b;
+}
+
+.narration-read-along .narration-lyrics {
+  margin: 0;
+  padding: 0.5rem 0.5rem 0.75rem 0;
+  color: #afc4c1;
+  font-size: clamp(1.2rem, 2.8vw, 1.65rem);
+  font-weight: 650;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.narration-lyrics-read { color: #f0fcf9; }
+
+.narration-lyrics-word {
+  background: transparent;
+  color: #76f5cf;
+}
+
+@supports (background-clip: text) {
+  .narration-lyrics-word {
+    background: linear-gradient(to right, #76f5cf 50%, #e9f8f5 50%) 100% 0 / 200% 100%;
+    background-clip: text;
+    color: transparent;
+    animation: narration-word-fill var(--narration-word-duration, 350ms) linear forwards;
+  }
+
+  .narration-lyrics-word[data-paused="true"] { animation-play-state: paused; }
+}
+
+@keyframes narration-word-fill {
+  to { background-position: 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  .narration-lyrics-word {
+    animation: none;
+    background: Mark;
+    color: MarkText;
+  }
+}

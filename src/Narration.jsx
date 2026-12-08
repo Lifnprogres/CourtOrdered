@@ -59,6 +59,8 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
   const [reading, setReading] = useState({ position: 0, word: null });
+  const readAlong = useRef(null);
+  const activeWord = useRef(null);
   const [failedTracks, setFailedTracks] = useState({});
   const audio = useRef(null);
   const utterance = useRef(null);
@@ -106,6 +108,17 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
   useEffect(() => {
     if (audio.current) audio.current.playbackRate = rate;
   }, [rate, stored]);
+
+  useEffect(() => {
+    const panel = readAlong.current;
+    const word = activeWord.current;
+    if (!panel || !word) return;
+    const panelBounds = panel.getBoundingClientRect();
+    const wordBounds = word.getBoundingClientRect();
+    if (wordBounds.top < panelBounds.top + 16 || wordBounds.bottom > panelBounds.bottom - 16) {
+      panel.scrollTop += wordBounds.top - panelBounds.top - panel.clientHeight / 3;
+    }
+  }, [reading.word]);
 
   function update(change) {
     setPrefs(previous => {
@@ -275,11 +288,19 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
     {status && <p role="status">{status}</p>}
     {!stored && paragraph && <section className="narration-read-along" aria-label={t('Follow along')}>
       <h4>{t('Follow along')}</h4>
-      <p lang={language}>{word ? <>
-        {transcript.slice(paragraph.index, word.start)}
-        <mark>{transcript.slice(word.start, word.end)}</mark>
-        {transcript.slice(word.end, paragraph.index + paragraph[0].length)}
-      </> : paragraph[0]}</p>
+      <div className="narration-lyrics-viewport" ref={readAlong}>
+        <p key={paragraph.index} lang={language} className="narration-lyrics">
+          {word ? <>
+            <span className="narration-lyrics-read">{transcript.slice(paragraph.index, word.start)}</span>
+            <mark className="narration-lyrics-word" key={word.start} ref={activeWord}
+              data-paused={!playing || paused}
+              style={{ '--narration-word-duration': Math.round(60000 / (170 * Math.min(2.25, rate * profile.rate))) + 'ms' }}>
+              {transcript.slice(word.start, word.end)}
+            </mark>
+            {transcript.slice(word.end, paragraph.index + paragraph[0].length)}
+          </> : paragraph[0]}
+        </p>
+      </div>
     </section>}
     <details><summary>{t('Read transcript')}</summary><p className="reading">{transcript}</p></details>
   </div>;
