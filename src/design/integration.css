@@ -23,8 +23,16 @@
 .quiz-opt input { accent-color: #0d7377; }
 button:disabled { cursor: not-allowed; opacity: .55; }
 button:focus-visible, a:focus-visible { outline: 2px solid #0d7377; outline-offset: 3px; }
-@media (max-width: 900px) { .header-inner { flex-wrap: wrap; } .header-actions { flex-wrap: wrap; } }
-@media (max-width: 650px) { .category-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .category-tile { padding: 12px; gap: 5px; } .category-tile-left { gap: 8px; min-width: 0; } .cat-icon-box { width: 34px; height: 34px; } .cat-icon-box svg { width: 19px; height: 19px; } .cat-name { overflow-wrap: anywhere; } .cat-count { font-size: 11px; } .cat-arrow { flex-shrink: 0; width: 13px; } }
+@media (max-width: 900px) {
+  #course-topics { scroll-margin-top: 16px; }
+}
+@media (max-width: 650px) {
+  .category-tile { padding: 14px; gap: 8px; }
+  .category-tile-left { gap: 10px; min-width: 0; }
+  .cat-icon-box { width: 34px; height: 34px; }
+  .cat-icon-box svg { width: 19px; height: 19px; }
+  .cat-arrow { width: 13px; }
+}
 @media print { .design-actions.no-print { display: none !important; } }
 
 .design-form > .google-sign-in {
@@ -93,3 +101,13 @@ button:focus-visible, a:focus-visible { outline: 2px solid #0d7377; outline-offs
 }
 .header-account-panel > :is(a, button:not(:disabled)):hover { background: #edf7f7; }
 .header-account-panel > :is(span, button:disabled) { color: #52686d; }
+
+@media (max-width: 900px) {
+  .header-inner { position: relative; }
+  .header-account { position: static; }
+  .header-account-panel {
+    top: auto;
+    right: 16px;
+    margin-top: 6px;
+  }
+}

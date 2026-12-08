@@ -76,7 +76,7 @@ function Header({ locale, setLocale, query, onSearch, me, googleEnabled, browse,
           <button className="btn-signin" onClick={onSignIn}>{t('Sign in')}</button>}
       </div>
     </div>
-    <div className="mobile-search-row">{search}</div>
+    <div className="container mobile-search-row">{search}</div>
     <div className="container verify-link"><button className="link-action" onClick={onVerify}>{t('Verify')}</button></div>
   </header>;
 }
