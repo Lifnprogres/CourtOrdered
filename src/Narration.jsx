@@ -9,7 +9,6 @@ const profiles = [
   { id: 'bright', label: 'Bright', rate: 1.06, pitch: 1.14 }
 ];
 
-const defaultLang = { en: 'en-US', es: 'es-US' };
 const previewText = {
   en: 'Welcome to CourtOrdered.me. This is a preview of your selected narrator.',
   es: 'Te damos la bienvenida a CourtOrdered.me. Esta es una muestra de la voz elegida.'
@@ -33,6 +32,12 @@ function nextChunk(text, start) {
   return window.slice(0, space > 0 ? space + 1 : 180);
 }
 
+function usesAppleVoices() {
+  // iPadOS can report MacIntel when requesting desktop sites.
+  return /^(Mac|iPhone|iPad|iPod)/.test(navigator.platform) ||
+    /Macintosh|iPhone|iPad|iPod/.test(navigator.userAgent);
+}
+
 export default function Narration({ lesson, orderId, trialIndex = null, locale = 'en' }) {
   const t = label => storeText(locale, label);
   const language = lesson.language === 'es' ? 'es' : 'en';
@@ -49,13 +54,24 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
   const offset = useRef(0);
   const rate = Number(prefs.rate) || 1;
   const profile = profiles.find(item => item.id === prefs.profile) || profiles[0];
-  const matchingVoices = voices.filter(voice => voice.lang.toLowerCase().split(/[-_]/)[0] === language);
+  const apple = usesAppleVoices();
+  const matchingVoices = voices.filter(voice => {
+    const matchesLanguage = voice.lang.toLowerCase().split(/[-_]/)[0] === language;
+    const matchesProvider = apple ? voice.localService : /^Google\b/i.test(voice.name);
+    return matchesLanguage && matchesProvider;
+  });
+  const noVoiceMessage = apple
+    ? 'No Apple system voice is available for this language on your device.'
+    : 'No Google voice is available for this language on your device.';
   const preference = language + '-' + profile.id;
   const voice = matchingVoices.find(item => item.voiceURI === prefs[preference]) ||
     matchingVoices[profiles.indexOf(profile) % (matchingVoices.length || 1)];
   const recording = prefs.recording || '';
-  const file = recording && lesson.narration?.[recording];
+  const recordings = lesson.narration?.provider === (apple ? 'apple' : 'google') ? lesson.narration : undefined;
+  const availableRecordings = ['female', 'male'].filter(key => recordings?.[key] && !failedTracks[key]);
+  const file = recording && recordings?.[recording];
   const stored = Boolean(file && !failedTracks[recording]);
+  const recordingLanguage = language === 'es' ? '?lang=es' : '';
 
   useEffect(() => {
     const synth = window.speechSynthesis;
@@ -103,6 +119,10 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
       setStatus(t('Device narration is unavailable. Please read the transcript.'));
       return;
     }
+    if (!voice) {
+      setStatus(t(noVoiceMessage));
+      return;
+    }
     stop();
     setStatus('');
     const text = preview ? previewText[language] : transcript;
@@ -117,8 +137,8 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
         return;
       }
       const speech = new SpeechSynthesisUtterance(chunk);
-      speech.lang = voice?.lang || defaultLang[language];
-      if (voice) speech.voice = voice;
+      speech.lang = voice.lang;
+      speech.voice = voice;
       speech.rate = Math.min(2.25, rate * profile.rate);
       speech.pitch = profile.pitch;
       utterance.current = speech;
@@ -162,9 +182,9 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
         className={!stored && item.id === profile.id ? 'chosen' : 'subtle'}
         onClick={() => select({ profile: item.id, recording: '' })}>{t(item.label)}</button>)}
     </div>
-    {Object.keys(lesson.narration || {}).some(key => lesson.narration[key] && !failedTracks[key]) &&
+    {availableRecordings.length > 0 &&
       <div className="filters" role="group" aria-label={t('Recorded narration')}>
-        {['female', 'male'].filter(key => lesson.narration?.[key] && !failedTracks[key]).map(key =>
+        {availableRecordings.map(key =>
           <button type="button" key={key} aria-pressed={stored && recording === key}
             className={stored && recording === key ? 'chosen' : 'subtle'}
             onClick={() => select({ recording: key })}>{t('Recorded narration')} · {t(key === 'female' ? 'Woman' : 'Man')}</button>)}
@@ -175,18 +195,18 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
         setStatus(t('Recording unavailable. You can use device narration or read the transcript.'));
       }}
       onLoadedMetadata={event => { event.currentTarget.playbackRate = rate; }}
-      src={trialIndex !== null ? '/api/trial/audio/' + trialIndex + '/' + recording
-        : '/api/order/' + encodeURIComponent(orderId) + '/audio/' + recording} />
+      src={(trialIndex !== null ? '/api/trial/audio/' + trialIndex + '/' + recording
+        : '/api/order/' + encodeURIComponent(orderId) + '/audio/' + recording) + recordingLanguage} />
       : <>
-        <p>{t('These narration profiles use voices available on your device.')}</p>
+        <p>{t(voice ? (apple ? 'Choose from the Apple system voices available on your device.' : 'Choose from the Google voices available on your device.') : noVoiceMessage)}</p>
         {matchingVoices.length > 0 && <label>{t('Voice')}
-          <select value={prefs[preference] || ''} onChange={event => select({ [preference]: event.target.value })}>
+          <select value={matchingVoices.some(item => item.voiceURI === prefs[preference]) ? prefs[preference] : ''} onChange={event => select({ [preference]: event.target.value })}>
             <option value="">{t('Automatic voice')}</option>
             {matchingVoices.map(item => <option key={item.voiceURI} value={item.voiceURI}>{item.name} ({item.lang})</option>)}
           </select>
         </label>}
-        <button type="button" className="subtle" onClick={() => speak(true)}>{t('Preview voice')}</button>
-        <button type="button" onClick={togglePlayback}>{!playing ? t('▶ Play lesson') : paused ? t('▶ Resume') : t('Ⅱ Pause')}</button>
+        <button type="button" className="subtle" disabled={!voice} onClick={() => speak(true)}>{t('Preview voice')}</button>
+        <button type="button" disabled={!voice && !playing} onClick={togglePlayback}>{!playing ? t('▶ Play lesson') : paused ? t('▶ Resume') : t('Ⅱ Pause')}</button>
         <button type="button" className="subtle" onClick={() => { stop(); offset.current = 0; }}>{t('Stop / restart')}</button>
       </>}
     <label>{t('Playback speed')}
