@@ -80,7 +80,8 @@ function DurationPicker({ topic, checkout, locale }) {
     </div>
     {selected.sellable && <div className="enroll-actions">
       {(selected.demo || selected.zelleEnabled) && <button className="btn-primary" onClick={() => checkout(selected, selected.demo ? 'demo' : 'zelle')}>{selected.demo ? t("Try demo") : t("Enroll with Zelle")}</button>}
-      {!selected.demo && selected.cardEnabled && <button className="btn-primary" onClick={() => checkout(selected, 'stripe')}>{t("Pay by card or wallet")}</button>}
+      {!selected.demo && selected.cardEnabled && <button className="btn-primary" onClick={() => checkout(selected, 'stripe')}>{t("Card, Apple Pay or Google Pay")}</button>}
+      {!selected.demo && selected.paypalEnabled && <button className="btn-primary" onClick={() => checkout(selected, 'paypal')}>{t("Pay with PayPal")}</button>}
     </div>}</div>
   </div>;
 }

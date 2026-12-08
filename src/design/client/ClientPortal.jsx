@@ -94,7 +94,7 @@ export function ClientPortal({
             <thead><tr><th>{label('Course')}</th><th>{label('Payment method')}</th><th>{label('Amount')}</th><th>{label('Payment Status')}</th><th>{label('Actions')}</th></tr></thead>
             <tbody>{enrollments.filter(item => !item.demo).map(item => <tr key={item.id}>
               <td>{item.courseTitle}</td>
-              <td>{item.method === 'zelle' ? 'Zelle' : item.method === 'stripe' ? 'Stripe' : label('Unavailable')}</td>
+              <td>{item.method === 'zelle' ? 'Zelle' : item.method === 'stripe' ? 'Stripe' : item.method === 'paypal' ? 'PayPal' : label('Unavailable')}</td>
               <td>{item.amountDue}</td>
               <td>{label(item.refundStatus === 'refunded' ? 'Refunded' : item.refundStatus === 'requested' ? 'Refund requested' : item.status === 'pending_payment' ? 'Pending payment' : 'Paid')}</td>
               <td>{item.status === 'pending_payment' && <button className="btn-secondary sm" onClick={() => onPayPending(item.id)}>{label('Open checkout')}</button>}</td>

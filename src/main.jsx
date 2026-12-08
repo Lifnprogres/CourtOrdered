@@ -198,9 +198,13 @@ function App() {
   }
 
   async function openOrder(id) {
-    const next = await api('order/' + encodeURIComponent(id));
+    const path = 'order/' + encodeURIComponent(id);
+    const next = await api(path);
     setOrder(next);
     navigate('lesson');
+    if (!next.paid && next.method === 'paypal' && new URLSearchParams(location.search).has('token')) {
+      setOrder(await api(path + '/paypal-confirm', {}));
+    }
   }
 
   useEffect(() => {
@@ -254,8 +258,7 @@ function App() {
     return () => { active = false; clearInterval(interval); };
   }, [page, order?.id, order?.paid, order?.index, order?.cert, order?.completed, busy]);
 
-  const waitingForZelle = page === 'lesson' && order?.method === 'zelle' && !order.paid;
-  const waitingOrderId = waitingForZelle ? order.id : null;
+  const waitingOrderId = page === 'lesson' && !order?.paid && ['zelle', 'stripe'].includes(order?.method) ? order.id : null;
 
   useEffect(() => {
     if (!waitingOrderId) return undefined;
@@ -443,9 +446,13 @@ function App() {
         <p><strong>{order.paymentEmail}</strong></p>
         <p>{t('Order reference')} <strong>{order.reference ?? order.id}</strong></p>
         <p>{t('Once we verify your payment, this page will open your library automatically.')}</p>
-      </> : <p>{t("Zelle instructions are currently unavailable.")}</p> : <p>{t("Waiting for Stripe confirmation.")}</p>}
+      </> : <p>{t("Zelle instructions are currently unavailable.")}</p> : order.method === 'paypal' ? <>
+        <p>{t("Waiting for PayPal confirmation.")}</p>
+        {order.approvalUrl && <a className="btn-secondary" href={order.approvalUrl}>{t("Continue to PayPal")}</a>}
+      </> : <p>{t("Waiting for Stripe confirmation.")}</p>}
       <button className="btn-secondary" onClick={() => run(async () => {
-        const next = await api('order/' + encodeURIComponent(order.id));
+        const path = 'order/' + encodeURIComponent(order.id);
+        const next = order.method === 'paypal' ? await api(path + '/paypal-confirm', {}) : await api(path);
         if (next.paid && next.method === 'zelle') await loadPortal('classes');
         setOrder(next);
       })}>{t("Check payment status")}</button>
