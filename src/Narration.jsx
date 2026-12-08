@@ -71,7 +71,7 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
   const apple = usesAppleVoices();
   const matchingVoices = voices.filter(voice => {
     const matchesLanguage = voice.lang.toLowerCase().split(/[-_]/)[0] === language;
-    const matchesProvider = apple ? voice.localService && appleVoiceNames.test(voice.name) : /^Google\b/i.test(voice.name);
+    const matchesProvider = apple ? voice.localService && (language === 'es' || appleVoiceNames.test(voice.name)) : /^Google\b/i.test(voice.name);
     return matchesLanguage && matchesProvider;
   });
   const noVoiceMessage = apple
