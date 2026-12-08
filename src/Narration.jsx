@@ -38,11 +38,9 @@ function readAlongParagraph(text, position) {
     match[0].trim() && match.index + match[0].length > position);
 }
 
-function highlightedWord(chunk, event) {
-  if (event.name !== 'word' || !Number.isInteger(event.charIndex)) return null;
-  const start = event.charIndex;
-  const word = chunk.slice(start).match(/^[\p{L}\p{M}\p{N}]+(?:[’'-][\p{L}\p{M}\p{N}]+)*/u)?.[0];
-  return word ? { start, end: start + word.length } : null;
+function chunkWords(text) {
+  return [...text.matchAll(/[\p{L}\p{M}\p{N}]+(?:[’'-][\p{L}\p{M}\p{N}]+)*/gu)]
+    .map(match => ({ start: match.index, end: match.index + match[0].length }));
 }
 
 function usesAppleVoices() {
@@ -65,6 +63,8 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
   const audio = useRef(null);
   const utterance = useRef(null);
   const generation = useRef(0);
+  const highlightTimer = useRef(null);
+  const speechPaused = useRef(false);
   const offset = useRef(0);
   const rate = Number(prefs.rate) || 1;
   const profile = profiles.find(item => item.id === prefs.profile) || profiles[0];
@@ -98,6 +98,7 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
     return () => {
       synth.removeEventListener('voiceschanged', sync);
       generation.current++;
+      clearInterval(highlightTimer.current);
       synth.cancel();
     };
   }, []);
@@ -116,6 +117,8 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
 
   function stop() {
     generation.current++;
+    clearInterval(highlightTimer.current);
+    speechPaused.current = false;
     window.speechSynthesis?.cancel();
     utterance.current = null;
     audio.current?.pause();
@@ -162,20 +165,48 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
       speech.rate = Math.min(2.25, rate * profile.rate);
       speech.pitch = profile.pitch;
       utterance.current = speech;
-      speech.onboundary = event => {
-        if (preview || generation.current !== id) return;
-        const word = highlightedWord(chunk, event);
-        if (!word) return;
-        offset.current = position + word.start;
-        setReading({ position: offset.current, word: { start: offset.current, end: position + word.end } });
-      };
+      if (!preview) {
+        const words = chunkWords(chunk);
+        let displayed;
+        const showWord = word => {
+          if (!word || word === displayed || generation.current !== id) return;
+          displayed = word;
+          offset.current = position + word.start;
+          setReading({ position: offset.current, word: { start: offset.current, end: position + word.end } });
+        };
+        speech.onstart = () => {
+          if (generation.current !== id) return;
+          showWord(words[0]);
+          let lastTick = performance.now();
+          let elapsed = 0;
+          // Some voices never emit word boundaries. Estimate progress until one arrives.
+          highlightTimer.current = setInterval(() => {
+            const now = performance.now();
+            if (!speechPaused.current) elapsed += now - lastTick;
+            lastTick = now;
+            if (!speechPaused.current) {
+              const index = Math.floor(elapsed * speech.rate * 170 / 60000);
+              showWord(words[Math.min(index, words.length - 1)]);
+            }
+          }, 70);
+        };
+        speech.onboundary = event => {
+          if (generation.current !== id || (event.name && event.name !== 'word')) return;
+          const word = words.find(word => word.start <= event.charIndex && event.charIndex < word.end);
+          if (!word) return;
+          clearInterval(highlightTimer.current);
+          showWord(word);
+        };
+      }
       speech.onend = () => {
         if (generation.current !== id) return;
+        clearInterval(highlightTimer.current);
         if (!preview) offset.current = position + chunk.length;
         playChunk(position + chunk.length);
       };
       speech.onerror = () => {
         if (generation.current !== id) return;
+        clearInterval(highlightTimer.current);
         setPlaying(false);
         setPaused(false);
         setStatus(t('Narration could not play. Try another voice or read the transcript.'));
@@ -190,9 +221,11 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
     if (!playing) {
       speak();
     } else if (paused) {
+      speechPaused.current = false;
       window.speechSynthesis.resume();
       setPaused(false);
     } else {
+      speechPaused.current = true;
       window.speechSynthesis.pause();
       setPaused(true);
     }
