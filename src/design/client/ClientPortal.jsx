@@ -135,14 +135,14 @@ export function ClientPortal({
             ) : (
               <div className="enrollment-grid">
                 {filteredEnrollments.map((item) => (
-                  <div key={item.id} className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 18 }}>
+                  <div key={item.id} className={item.status === 'pending_payment' ? 'card enrollment-card-pending' : 'card'} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 18 }}>
                     <div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                         <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--teal)', textTransform: 'uppercase' }}>
                           {item.category}
                         </span>
                         {item.status === 'in_progress' && <span className="badge badge-teal">{t.inProgress}</span>}
-                        {item.status === 'pending_payment' && <span className="badge badge-amber">{t.pendingPayment}</span>}
+                        {item.status === 'pending_payment' && <span className="badge badge-slate">{label('Awaiting payment')}</span>}
                         {item.status === 'completed' && <span className="badge badge-green">{t.completed}</span>}
                       </div>
 

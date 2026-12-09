@@ -87,6 +87,8 @@ const spanish = {
   "Create an account": "Crear una cuenta",
   "Email enrolled with Zelle": "Correo electrónico registrado en Zelle",
   "We’ll send the payment request to this address. Change it if you use a different email for Zelle.": "Enviaremos la solicitud de pago a esta dirección. Cámbiala si usas otro correo para Zelle.",
+  "Your course will appear in My Classes as awaiting payment until we confirm your payment.": "Tu curso aparecerá en Mis clases como pendiente de pago hasta que confirmemos tu pago.",
+  "Go to my library": "Ir a mi biblioteca",
   "Check your email to finish payment": "Revisa tu correo para finalizar el pago",
   "Check {email} for your order email. Select Pay here to review your payment details, then finish the payment in your banking app.": "Busca el correo de tu pedido en {email}. Selecciona Paga aquí para revisar los datos del pago y luego finalízalo en la aplicación de tu banco.",
   "Open Zelle in your banking app and send {amount} to {recipient} for Company Pro LLC.": "Abre Zelle en la aplicación de tu banco y envía {amount} a {recipient} para Company Pro LLC.",
