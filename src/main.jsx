@@ -536,6 +536,11 @@ function App() {
         await refreshAdmin();
         return result;
       })}
+      onReviseCourses={revision => run(async () => {
+        const result = await api('admin/course/revise', revision);
+        if (revision.token) await Promise.all([refreshAdmin(), api('catalog').then(setCatalog)]);
+        return result;
+      })}
       onApproveCourse={id => run(async () => {
         await api('admin/course/approve', { id });
         await Promise.all([refreshAdmin(), api('catalog').then(setCatalog)]);
