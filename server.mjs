@@ -27,7 +27,7 @@ if(command==='admin'){
   }
   process.exit(0);
 }
-const mailer=configureEmail(storage);
+const mailer=configureEmail(storage,base);
 const uid=()=>crypto.randomUUID();const hash=(p,s)=>crypto.scryptSync(p,s,64).toString('hex');const err=(res,msg,status=400)=>res.status(status).json({error:msg});const publicCourse=c=>({id:c.id,title:c.title,titleEs:c.titleEs,hours:c.hours,category:c.category,demo:c.demo,description:c.description||'Read or listen, then complete knowledge checkpoints.',lessons:c.lessons.map(({correct,es,...l})=>es?{...l,es:{title:es.title,text:es.text,narrationScript:es.narrationScript,question:es.question,options:es.options}}:l)});const zelleEnabled=process.env.ENABLE_ZELLE==='true'&&Boolean(process.env.ZELLE_RECIPIENT?.trim());const cardEnabled=Boolean(stripe&&process.env.STRIPE_WEBHOOK_SECRET?.trim())&&process.env.ENABLE_STRIPE==='true';const policy='2026-11-29-v2';const planned=JSON.parse(fs.readFileSync('src/catalog.json'));const regulated=new Set(planned.slice(-7).map(c=>c.category));const sellable=c=>c.published&&(c.demo?demo:!demo&&!c.salesPaused&&process.env.ENABLE_SALES==='true'&&c.reviewed===true&&!regulated.has(c.category)&&(zelleEnabled||cardEnabled||paypal));
 app.disable('x-powered-by');app.set('trust proxy', 'loopback');app.use((req,res,next)=>{res.set('X-Content-Type-Options','nosniff');res.set('Referrer-Policy','no-referrer');res.set('X-Frame-Options','DENY');if(req.path.startsWith('/api/'))res.set('Cache-Control','no-store');next()});app.use('/api',(req,res,next)=>req.path==='/webhook'
   ? express.raw({type:'application/json'})(req,res,next)
