@@ -7,7 +7,12 @@ const messages = {
   payment: ['Your enrollment is ready', 'Your payment was confirmed. Sign in to CourtOrdered.me to open your course.'],
 };
 
-function zelleMessage(kind, order) {
+function escapeHtml(value) {
+  const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return String(value).replace(/[&<>"']/g, character => entities[character]);
+}
+
+function zelleMessage(kind, order, base, recipient) {
   const spanish = order.paymentLocale === 'es';
   const course = checkoutCourseTitle(order.course, order.paymentLocale);
   const amount = new Intl.NumberFormat(spanish ? 'es-US' : 'en-US', {
@@ -15,25 +20,33 @@ function zelleMessage(kind, order) {
   }).format(order.amount / 100);
   const reference = order.paymentCode ?? order.id;
   const sent = kind === 'zelleRequestSent';
-  if (spanish) {
-    return [
-      sent ? 'Tu solicitud de pago por Zelle · CourtOrdered.me' : 'Recibimos tu pedido por Zelle · CourtOrdered.me',
-      course + ' · ' + amount + '\nReferencia: ' + reference + '\n\n' +
-      (sent
-        ? 'Company Pro LLC marcó tu solicitud de pago por Zelle como enviada. Revisa tu banco o aplicación de Zelle.'
-        : 'Company Pro LLC enviará una solicitud de pago a través de Zelle. Espera a recibir esa solicitud antes de pagar.')
-    ];
-  }
-  return [
-    sent ? 'Your Zelle payment request · CourtOrdered.me' : 'We received your Zelle order · CourtOrdered.me',
-    course + ' · ' + amount + '\nOrder reference: ' + reference + '\n\n' +
-    (sent
-      ? 'Company Pro LLC marked your Zelle payment request as sent. Check your bank or Zelle app.'
-      : 'Company Pro LLC will send a payment request through Zelle. Wait for that request before paying.')
+  const url = new URL('/', base);
+  url.searchParams.set('order', order.id);
+  const subject = spanish
+    ? (sent ? 'Tu solicitud de pago por Zelle · CourtOrdered.me' : 'Recibimos tu pedido por Zelle · CourtOrdered.me')
+    : (sent ? 'Your Zelle payment request · CourtOrdered.me' : 'We received your Zelle order · CourtOrdered.me');
+  const linkLabel = spanish ? 'Paga aquí' : 'Pay here';
+  const lines = spanish ? [
+    course + ' · ' + amount,
+    'Referencia del pedido: ' + reference,
+    'Abre Zelle en la aplicación de tu banco. Envía ' + amount + ' a ' + recipient + ' y escribe ' + reference + ' en la nota del pago.',
+    'Si ya pagaste o estás pagando una solicitud existente, evita enviar un segundo pago.'
+  ] : [
+    course + ' · ' + amount,
+    'Order number: ' + reference,
+    'Open Zelle in your banking app. Send ' + amount + ' to ' + recipient + ' and enter ' + reference + ' in the payment memo or notes.',
+    'If you already paid or are paying an existing request, avoid sending a second payment.'
   ];
+  const text = [...lines.slice(0, 2), linkLabel + ': ' + url.href, ...lines.slice(2)].join('\n\n');
+  const html = [
+    ...lines.slice(0, 2).map(line => '<p>' + escapeHtml(line) + '</p>'),
+    '<p><a href="' + escapeHtml(url.href) + '" style="display:inline-block;padding:12px 20px;background:#0b666a;color:#ffffff;border-radius:8px;font-weight:bold;text-decoration:none">' + linkLabel + '</a></p>',
+    ...lines.slice(2).map(line => '<p>' + escapeHtml(line) + '</p>')
+  ].join('');
+  return { subject, text, html };
 }
 
-export function configureEmail(storage) {
+export function configureEmail(storage, base = 'https://courtordered.me') {
   if (process.env.ENABLE_EMAIL !== 'true') return { enqueue() { return false; }, start() {} };
 
   const key = process.env.RESEND_API_KEY?.trim();
@@ -45,8 +58,12 @@ export function configureEmail(storage) {
   function enqueue(kind, to, order) {
     if (!to) return false;
     const id = randomUUID();
-    const [subject, text] = order ? zelleMessage(kind, order) : messages[kind];
-    storage.db.emailOutbox[id] = { id, from, to, subject, text, attempts: 0, next: Date.now() };
+    const recipient = process.env.ZELLE_RECIPIENT?.trim();
+    if (order && !recipient) return false;
+    const content = order
+      ? zelleMessage(kind, order, base, recipient)
+      : { subject: messages[kind][0], text: messages[kind][1] };
+    storage.db.emailOutbox[id] = { id, from, to, ...content, attempts: 0, next: Date.now() };
     storage.save();
     return true;
   }
@@ -80,7 +97,7 @@ export function configureEmail(storage) {
           'Content-Type': 'application/json',
           'Idempotency-Key': 'courtordered/' + message.id,
         },
-        body: JSON.stringify({ from: message.from, to: [message.to], subject: message.subject, text: message.text }),
+        body: JSON.stringify({ from: message.from, to: [message.to], subject: message.subject, text: message.text, html: message.html }),
         signal: AbortSignal.timeout(10000),
       });
       if (!response.ok) {

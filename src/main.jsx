@@ -445,11 +445,10 @@ function App() {
     </main>}
     {page === 'lesson' && order && (!order.paid ? <main className="container design-form"><h1>{t("Awaiting payment")}</h1><p>{checkoutCourseTitle(order.course, locale)} · {money(order.amount)}</p>
       {order.method === 'zelle' ? order.zelle ? <>
-        <p>{t(order.zelleRequestSentAt
-          ? 'Company Pro LLC sent a Zelle payment request. Check your email and follow the Zelle instructions to pay.'
-          : 'Company Pro LLC will send a Zelle payment request to your email. Wait for the request before paying.')}</p>
-        <p>{t("Zelle request email")} <strong>{order.paymentEmail}</strong></p>
-        <p>{t('Order reference')} <strong>{order.reference ?? order.id}</strong></p>
+        <p>{t("Open Zelle in your banking app and send {amount} to {recipient} for Company Pro LLC.")
+          .replace('{amount}', money(order.amount)).replace('{recipient}', order.zelle)}</p>
+        <p>{t("Enter this order number in the payment memo or notes.")} <strong>{order.reference ?? order.id}</strong></p>
+        {order.zelleRequestSentAt && <p>{t("If you already paid or are paying an existing Zelle request, avoid sending a second payment.")}</p>}
         <p>{t('Once we verify your payment, this page will open your library automatically.')}</p>
       </> : <p>{t("Zelle instructions are currently unavailable.")}</p> : order.method === 'paypal' ? <>
         <p>{t("Waiting for PayPal confirmation.")}</p>
