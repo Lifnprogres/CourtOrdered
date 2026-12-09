@@ -288,6 +288,34 @@ function App() {
     return () => { stopped = true; clearTimeout(timer); };
   }, [waitingOrderId]);
 
+  const hasPendingLibraryOrders = page === 'portal' && portalTab === 'classes' &&
+    orders.some(item => !item.paid && ['zelle', 'stripe'].includes(item.method));
+
+  useEffect(() => {
+    if (!hasPendingLibraryOrders) return undefined;
+    let stopped = false;
+    let checking = false;
+    async function refreshPendingCourses() {
+      if (checking || document.visibilityState !== 'visible') return;
+      checking = true;
+      try {
+        const items = await api('orders');
+        if (!stopped) setOrders(items);
+      } catch {
+        // Retry while the library stays open.
+      } finally {
+        checking = false;
+      }
+    }
+    const timer = setInterval(refreshPendingCourses, 15000);
+    document.addEventListener('visibilitychange', refreshPendingCourses);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshPendingCourses);
+    };
+  }, [hasPendingLibraryOrders]);
+
   function openSignIn(next = null) {
     setIntent(next);
     setRegister(false);
@@ -451,7 +479,8 @@ function App() {
           .replace('{amount}', money(order.amount)).replace('{recipient}', order.zelle)}</p>
         <p>{t("Enter this order number in the payment memo or notes.")} <strong>{order.reference ?? order.id}</strong></p>
         {order.zelleRequestSentAt && <p>{t("If you already paid or are paying an existing Zelle request, avoid sending a second payment.")}</p>}
-        <p>{t('Once we verify your payment, this page will open your library automatically.')}</p>
+        <p>{t("Your course will appear in My Classes as awaiting payment until we confirm your payment.")}</p>
+        <p><button type="button" className="btn-primary" onClick={() => run(() => loadPortal('classes'))}>{t("Go to my library")}</button></p>
       </> : <p>{t("Zelle instructions are currently unavailable.")}</p> : order.method === 'paypal' ? <>
         <p>{t("Waiting for PayPal confirmation.")}</p>
         {order.approvalUrl && <a className="btn-secondary" href={order.approvalUrl}>{t("Continue to PayPal")}</a>}
