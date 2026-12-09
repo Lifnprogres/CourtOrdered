@@ -1,3 +1,5 @@
+import { checkoutCourseTitle } from './src/pricing.mjs';
+
 export function configurePayPal(env) {
   const client = env.PAYPAL_CLIENT_ID?.trim();
   const secret = env.PAYPAL_CLIENT_SECRET?.trim();
@@ -28,8 +30,9 @@ export function configurePayPal(env) {
   const value = amount => (amount / 100).toFixed(2);
 
   return {
-    async create(order, base) {
+    async create(order, base, locale) {
       const access = await token();
+      const amount = { currency_code: 'USD', value: value(order.amount) };
       const data = await request('/v2/checkout/orders', {
         method: 'POST',
         headers: {
@@ -41,7 +44,8 @@ export function configurePayPal(env) {
           intent: 'CAPTURE',
           purchase_units: [{
             reference_id: order.id,
-            amount: { currency_code: 'USD', value: value(order.amount) }
+            amount: { ...amount, breakdown: { item_total: amount } },
+            items: [{ name: checkoutCourseTitle(order.course, locale, 127), quantity: '1', unit_amount: amount }]
           }],
           payment_source: { paypal: { experience_context: {
             shipping_preference: 'NO_SHIPPING',
