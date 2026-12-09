@@ -14,6 +14,7 @@ export function AdminPortal({
   onSaveCourse,
   onApproveCourse,
   onImportDrafts,
+  onReviseCourses,
   categories,
   orders,
   fetchReport,
@@ -51,6 +52,11 @@ export function AdminPortal({
   const [importing, setImporting] = useState(false);
   const [importSummary, setImportSummary] = useState('');
   const [importError, setImportError] = useState('');
+  const revisionInput = useRef(null);
+  const [revisionPreview, setRevisionPreview] = useState(null);
+  const [revisionBusy, setRevisionBusy] = useState(false);
+  const [revisionNotice, setRevisionNotice] = useState('');
+  const [revisionError, setRevisionError] = useState('');
 
   async function handleDraftUpload(event) {
     const files = Array.from(event.target.files || []);
@@ -74,6 +80,52 @@ export function AdminPortal({
       setImporting(false);
     }
   }
+
+  async function handleRevisionUpload(event) {
+    const files = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (!files.length) return;
+    setRevisionPreview(null);
+    setRevisionNotice('');
+    setRevisionError('');
+    if (files.reduce((size, file) => size + file.size, 0) > 30_000_000) {
+      setRevisionError(label('Split revisions into batches smaller than 30 MB.'));
+      return;
+    }
+    setRevisionBusy(true);
+    try {
+      const contents = await Promise.all(files.map(async file => JSON.parse(await file.text())));
+      const revisions = contents.flat().map(draft => {
+        if (draft?.originalCourseId && draft.course) return draft;
+        const matches = courses.filter(course => course.title === draft?.title &&
+          course.category === draft.category && course.hours === draft.hours);
+        if (matches.length !== 1) throw new Error(label('Each draft must match exactly one existing course by title, category and hours.'));
+        return { originalCourseId: matches[0].id, course: draft };
+      });
+      const result = await onReviseCourses({ revisions });
+      if (result) setRevisionPreview({ ...result, revisions });
+    } catch (error) {
+      setRevisionError(error instanceof SyntaxError ? label('Choose valid JSON draft files.') : error.message);
+    } finally {
+      setRevisionBusy(false);
+    }
+  }
+
+  async function applyRevisions() {
+    if (!revisionPreview) return;
+    const { revisions, token } = revisionPreview;
+    setRevisionBusy(true);
+    try {
+      const result = await onReviseCourses({ revisions, token });
+      if (result) {
+        setRevisionPreview(null);
+        setRevisionNotice(label('{count} existing courses revised').replace('{count}', result.courses.length));
+      }
+    } finally {
+      setRevisionBusy(false);
+    }
+  }
+
   const [previewLocale, setPreviewLocale] = useState(lang);
   const [previewIndex, setPreviewIndex] = useState(0);
   const previewSource = previewCourse?.lessons[previewIndex];
@@ -321,11 +373,29 @@ export function AdminPortal({
                 <div className="design-actions">
                   <input ref={importInput} type="file" accept=".json,application/json" multiple hidden onChange={handleDraftUpload} />
                   <button type="button" className="btn-secondary sm" disabled={importing} onClick={() => importInput.current.click()}>{label(importing ? 'Importing drafts…' : 'Import drafts')}</button>
+                  <input ref={revisionInput} type="file" accept=".json,application/json" multiple hidden onChange={handleRevisionUpload} />
+                  <button type="button" className="btn-secondary sm" disabled={revisionBusy} onClick={() => revisionInput.current.click()}>{label('Revise existing courses')}</button>
                   <button className="btn-primary sm" onClick={handleOpenCreateCourse}>{label("+ Create Course")}</button>
                 </div>
               </div>
               {importSummary && <p role="status">{importSummary}</p>}
               {importError && <p className="design-error" role="alert">{importError}</p>}
+              {revisionNotice && <p role="status">{revisionNotice}</p>}
+              {revisionError && <p className="design-error" role="alert">{revisionError}</p>}
+              {revisionPreview && <section aria-label={label('Review course revisions')}>
+                <h2>{label('Review course revisions')}</h2>
+                <p>{label('These lessons and quizzes will apply to future purchases. Existing purchases keep their current curriculum and progress.')}</p>
+                <ul>
+                  {revisionPreview.courses.map(course => <li key={course.id}>
+                    <strong>{course.title}</strong> · {label('{hours}h · {questions} quiz questions')
+                      .replace('{hours}', course.hours).replace('{questions}', course.questions)}
+                  </li>)}
+                </ul>
+                <div className="design-actions">
+                  <button type="button" className="btn-secondary sm" disabled={revisionBusy} onClick={() => setRevisionPreview(null)}>{label('Cancel')}</button>
+                  <button type="button" className="btn-primary sm" disabled={revisionBusy} onClick={applyRevisions}>{label(revisionBusy ? 'Applying revisions…' : 'Apply revisions')}</button>
+                </div>
+              </section>}
 
               <div className="table-wrap">
                 <table className="data-table">

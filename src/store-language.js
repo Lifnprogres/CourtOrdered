@@ -291,6 +291,15 @@ const spanish = {
   "Choose valid JSON draft files.": "Selecciona archivos de borradores JSON válidos.",
   "{added} drafts imported · {unchanged} already present": "{added} borradores importados · {unchanged} ya existentes",
   "Upload between 1 and 30 course drafts": "Sube entre 1 y 30 borradores de cursos",
+  "Revise existing courses": "Actualizar cursos existentes",
+  "Split revisions into batches smaller than 30 MB.": "Divide las revisiones en lotes de menos de 30 MB.",
+  "Each draft must match exactly one existing course by title, category and hours.": "El título, la categoría y la duración de cada borrador deben coincidir con un solo curso existente.",
+  "Review course revisions": "Revisar actualizaciones de cursos",
+  "These lessons and quizzes will apply to future purchases. Existing purchases keep their current curriculum and progress.": "Estas lecciones y evaluaciones se aplicarán a compras futuras. Las compras existentes conservan su contenido y progreso actuales.",
+  "{hours}h · {questions} quiz questions": "{hours} h · {questions} preguntas",
+  "Apply revisions": "Aplicar actualizaciones",
+  "Applying revisions…": "Aplicando actualizaciones…",
+  "{count} existing courses revised": "Cursos existentes actualizados: {count}",
 };
 
 export function storeText(locale, label) {

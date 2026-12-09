@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import { createHash } from 'node:crypto';
 
 function record(value, label) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -112,4 +113,46 @@ export function insertDrafts(courses, drafts) {
   }
   for (const draft of added) courses[draft.id] = draft;
   return { added: added.map(course => course.id), unchanged };
+}
+
+export function planCourseRevisions(courses, revisions, catalog) {
+  if (!Array.isArray(revisions) || revisions.length < 1 || revisions.length > 30) {
+    throw new Error('Choose between 1 and 30 course revisions');
+  }
+
+  const seen = new Set();
+  const changes = revisions.map((input, index) => {
+    const label = 'Revision ' + (index + 1);
+    const { originalCourseId, course } = record(input, label);
+    if (typeof originalCourseId !== 'string' || !Object.hasOwn(courses, originalCourseId)) {
+      throw new Error(label + ' must identify an existing course');
+    }
+    if (seen.has(originalCourseId)) throw new Error('Duplicate original course ' + originalCourseId);
+    seen.add(originalCourseId);
+
+    const original = courses[originalCourseId];
+    const draft = validateDraft(course, catalog, label);
+    if (original.id !== originalCourseId || original.demo || draft.category !== original.category ||
+        draft.hours !== original.hours || draft.title !== original.title) {
+      throw new Error(label + ' must match the existing educational course title, category and duration');
+    }
+    if (!draft.lessons.every(lesson => lesson.quiz)) {
+      throw new Error(label + ' requires a bilingual quiz at the end of every hour');
+    }
+
+    return {
+      original,
+      revised: {
+        ...original,
+        titleEs: original.titleEs?.trim() ? original.titleEs : draft.titleEs,
+        language: draft.language,
+        lessons: draft.lessons.map((lesson, index) => {
+          const oldLesson = original.lessons[index];
+          return oldLesson?.id && oldLesson.title === lesson.title ? { ...lesson, id: oldLesson.id } : lesson;
+        }),
+      },
+    };
+  });
+  const token = createHash('sha256').update(JSON.stringify(changes)).digest('hex');
+  return { token, changes };
 }
