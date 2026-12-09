@@ -1282,12 +1282,66 @@
 
     /* Audio Player Card (Listen Mode) */
     .audio-player {
-      background: var(--navy);
-      color: #ffffff;
+      display: grid;
+      gap: 14px;
+      margin-top: 14px;
+      padding: clamp(16px, 4vw, 26px);
+      border: 1px solid var(--border);
       border-radius: var(--radius-md);
-      padding: 28px;
-      margin-bottom: 20px;
+      background: var(--bg-subtle);
+      color: var(--navy);
     }
+
+    .audio-player h3 { margin: 0; font-size: 1.125rem; }
+
+    .narration-profiles,
+    .narration-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .narration-profiles button {
+      min-height: 40px;
+      padding: 6px 14px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: #ffffff;
+      color: var(--navy);
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .narration-profiles button:hover,
+    .narration-profiles button[aria-pressed="true"] {
+      border-color: var(--teal);
+      background: var(--bg-tint);
+      color: var(--teal-hover);
+    }
+
+    .narration-settings {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: 10px 14px;
+    }
+
+    .narration-settings label {
+      display: grid;
+      gap: 5px;
+      min-width: 0;
+      max-width: 100%;
+      font-size: 0.875rem;
+      font-weight: 700;
+    }
+
+    .narration-settings .form-control { max-width: 100%; }
+    .audio-player audio { width: 100%; }
+    .narration-help { margin: 0; color: #52686d; font-size: 0.875rem; }
+    .narration-transcript summary { color: var(--teal-hover); font-weight: 700; cursor: pointer; }
+    .narration-transcript p { margin-top: 10px; white-space: pre-wrap; }
+    .narration-controls button:disabled { opacity: 0.55; cursor: not-allowed; }
 
     .audio-meta {
       display: flex;
@@ -1299,7 +1353,7 @@
 
     .audio-narrator {
       font-size: 13px;
-      color: #cbd5e1;
+      color: var(--slate-500);
     }
 
     .audio-title {

@@ -246,17 +246,15 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
 
   return <div className="audio-player">
     <h3>{t('Choose your narrator')}</h3>
-    <div className="filters" role="group" aria-label={t('Narration voices')}>
+    <div className="narration-profiles" role="group" aria-label={t('Narration voices')}>
       {profiles.map(item => <button key={item.id} type="button"
         aria-pressed={!stored && item.id === profile.id}
-        className={!stored && item.id === profile.id ? 'chosen' : 'subtle'}
         onClick={() => select({ profile: item.id, recording: '' })}>{t(item.label)}</button>)}
     </div>
     {availableRecordings.length > 0 &&
-      <div className="filters" role="group" aria-label={t('Recorded narration')}>
+      <div className="narration-profiles" role="group" aria-label={t('Recorded narration')}>
         {availableRecordings.map(key =>
           <button type="button" key={key} aria-pressed={stored && recording === key}
-            className={stored && recording === key ? 'chosen' : 'subtle'}
             onClick={() => select({ recording: key })}>{t('Recorded narration')} · {t(key === 'female' ? 'Woman' : 'Man')}</button>)}
       </div>}
     {stored ? <audio key={file} ref={audio} controls preload="metadata"
@@ -267,24 +265,28 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
       onLoadedMetadata={event => { event.currentTarget.playbackRate = rate; }}
       src={(trialIndex !== null ? '/api/trial/audio/' + trialIndex + '/' + recording
         : '/api/order/' + encodeURIComponent(orderId) + '/audio/' + recording) + recordingLanguage} />
-      : <>
-        <p>{t(voice ? (apple ? 'Choose from the Apple system voices available on your device.' : 'Choose from the Google voices available on your device.') : noVoiceMessage)}</p>
-        {matchingVoices.length > 0 && <label>{t('Voice')}
-          <select value={matchingVoices.some(item => item.voiceURI === prefs[preference]) ? prefs[preference] : ''} onChange={event => select({ [preference]: event.target.value })}>
-            <option value="">{t('Automatic voice')}</option>
-            {matchingVoices.map(item => <option key={item.voiceURI} value={item.voiceURI}>{item.name} ({item.lang})</option>)}
-          </select>
-        </label>}
-        <button type="button" className="subtle" disabled={!voice} onClick={() => speak(true)}>{t('Preview voice')}</button>
-        <button type="button" disabled={!voice && !playing} onClick={togglePlayback}>{!playing ? t('▶ Play lesson') : paused ? t('▶ Resume') : t('Ⅱ Pause')}</button>
-        <button type="button" className="subtle" onClick={() => { stop(); offset.current = 0; setReading({ position: 0, word: null }); }}>{t('Stop / restart')}</button>
-      </>}
-    <label>{t('Playback speed')}
-      <select value={rate} onChange={event => select({ rate: Number(event.target.value) })}>
-        {[0.75, 1, 1.25, 1.5, 2].map(value => <option key={value} value={value}>{value}×</option>)}
-      </select>
-    </label>
-    <p className="muted">{t('Voice settings are saved on this device. Playback speed does not shorten the required instructional timer.')}</p>
+      : <p className="narration-help">{t(voice
+        ? (apple ? 'Choose from the Apple system voices available on your device.' : 'Choose from the Google voices available on your device.')
+        : noVoiceMessage)}</p>}
+    <div className="narration-settings">
+      {!stored && matchingVoices.length > 0 && <label>{t('Voice')}
+        <select className="form-control" value={matchingVoices.some(item => item.voiceURI === prefs[preference]) ? prefs[preference] : ''} onChange={event => select({ [preference]: event.target.value })}>
+          <option value="">{t('Automatic voice')}</option>
+          {matchingVoices.map(item => <option key={item.voiceURI} value={item.voiceURI}>{item.name} ({item.lang})</option>)}
+        </select>
+      </label>}
+      <label>{t('Playback speed')}
+        <select className="form-control" value={rate} onChange={event => select({ rate: Number(event.target.value) })}>
+          {[0.75, 1, 1.25, 1.5, 2].map(value => <option key={value} value={value}>{value}×</option>)}
+        </select>
+      </label>
+    </div>
+    {!stored && <div className="narration-controls">
+      <button type="button" className="btn-primary" disabled={!voice && !playing} onClick={togglePlayback}>{!playing ? t('▶ Play lesson') : paused ? t('▶ Resume') : t('Ⅱ Pause')}</button>
+      <button type="button" className="btn-secondary" disabled={!voice} onClick={() => speak(true)}>{t('Preview voice')}</button>
+      <button type="button" className="btn-secondary" onClick={() => { stop(); offset.current = 0; setReading({ position: 0, word: null }); }}>{t('Stop / restart')}</button>
+    </div>}
+    <p className="narration-help">{t('Voice settings are saved on this device. Playback speed does not shorten the required instructional timer.')}</p>
     {status && <p role="status">{status}</p>}
     {!stored && paragraph && <section className="narration-read-along" aria-label={t('Follow along')}>
       <h4>{t('Follow along')}</h4>
@@ -302,6 +304,6 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
         </p>
       </div>
     </section>}
-    <details><summary>{t('Read transcript')}</summary><p className="reading">{transcript}</p></details>
+    <details className="narration-transcript"><summary>{t('Read transcript')}</summary><p className="reading">{transcript}</p></details>
   </div>;
 }
