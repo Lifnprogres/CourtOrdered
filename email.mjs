@@ -12,6 +12,21 @@ function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, character => entities[character]);
 }
 
+function emailButton(url, label) {
+  return '<p><a href="' + escapeHtml(url.href) + '" style="display:inline-block;padding:12px 20px;background:#0b666a;color:#ffffff;border-radius:8px;font-weight:bold;text-decoration:none">' + escapeHtml(label) + '</a></p>';
+}
+
+function enrollmentReady(base) {
+  const [subject, message] = messages.payment;
+  const url = new URL('/', base);
+  url.searchParams.set('library', '1');
+  return {
+    subject,
+    text: message + '\n\nOpen My Classes: ' + url.href,
+    html: '<p>' + escapeHtml(message) + '</p>' + emailButton(url, 'Open My Classes')
+  };
+}
+
 function zelleMessage(kind, order, base, recipient) {
   const spanish = order.paymentLocale === 'es';
   const course = checkoutCourseTitle(order.course, order.paymentLocale);
@@ -40,7 +55,7 @@ function zelleMessage(kind, order, base, recipient) {
   const text = [...lines.slice(0, 2), linkLabel + ': ' + url.href, ...lines.slice(2)].join('\n\n');
   const html = [
     ...lines.slice(0, 2).map(line => '<p>' + escapeHtml(line) + '</p>'),
-    '<p><a href="' + escapeHtml(url.href) + '" style="display:inline-block;padding:12px 20px;background:#0b666a;color:#ffffff;border-radius:8px;font-weight:bold;text-decoration:none">' + linkLabel + '</a></p>',
+    emailButton(url, linkLabel),
     ...lines.slice(2).map(line => '<p>' + escapeHtml(line) + '</p>')
   ].join('');
   return { subject, text, html };
@@ -62,7 +77,7 @@ export function configureEmail(storage, base = 'https://courtordered.me') {
     if (order && !recipient) return false;
     const content = order
       ? zelleMessage(kind, order, base, recipient)
-      : { subject: messages[kind][0], text: messages[kind][1] };
+      : kind === 'payment' ? enrollmentReady(base) : { subject: messages[kind][0], text: messages[kind][1] };
     storage.db.emailOutbox[id] = { id, from, to, ...content, attempts: 0, next: Date.now() };
     storage.save();
     return true;

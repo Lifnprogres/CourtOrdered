@@ -228,6 +228,9 @@ function App() {
             cancelled: 'Google sign-in was cancelled.'
           }[status] || 'Google sign-in is unavailable or could not be completed.');
         }
+      } else if (params.get('library') === '1') {
+        if (user) await loadPortal('classes');
+        else openSignIn({ library: true });
       } else if (params.get('trial') === '1') { navigate('trial'); }
       else if (params.has('verify')) {
         const id = params.get('verify');
@@ -355,6 +358,7 @@ function App() {
       if (intent?.course) await checkout(intent.course, intent.method, user);
       else if (intent?.tab) await loadPortal(intent.tab);
       else if (intent?.order) await openOrder(intent.order);
+      else if (intent?.library) await loadPortal('classes');
       else browse();
     });
   }

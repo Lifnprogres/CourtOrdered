@@ -1,3 +1,4 @@
+import { chirpVoices, narrationSegments } from './chirp-narration.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import { storeText } from './store-language.js';
 
@@ -54,6 +55,8 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
   const language = lesson.language === 'es' ? 'es' : 'en';
   const transcript = lesson.narrationScript?.trim() || lesson.text || '';
   const [prefs, setPrefs] = useState(readPreferences);
+  const [hasChirp, setHasChirp] = useState(false);
+  const cloudAudio = useRef(null);
   const [voices, setVoices] = useState([]);
   const [status, setStatus] = useState('');
   const [playing, setPlaying] = useState(false);
@@ -71,6 +74,10 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
   const rate = Number(prefs.rate) || 1;
   const profile = profiles.find(item => item.id === prefs.profile) || profiles[0];
   const apple = usesAppleVoices();
+  const cloudEligible = !apple && (orderId || trialIndex !== null);
+  const useChirp = Boolean(cloudEligible && hasChirp);
+  const cloudVoice = chirpVoices.includes(prefs['chirp-' + language]) ? prefs['chirp-' + language] : chirpVoices[0];
+
   const matchingVoices = voices.filter(voice => {
     const matchesLanguage = voice.lang.toLowerCase().split(/[-_]/)[0] === language;
     const matchesProvider = apple ? voice.localService && (language === 'es' || appleVoiceNames.test(voice.name)) : /^Google\b/i.test(voice.name);
@@ -82,14 +89,41 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
   const preference = language + '-' + profile.id;
   const voice = matchingVoices.find(item => item.voiceURI === prefs[preference]) ||
     matchingVoices[profiles.indexOf(profile) % (matchingVoices.length || 1)];
-  const recording = prefs.recording || '';
+  const canPlay = Boolean(useChirp || voice);
+  const recording = useChirp ? '' : prefs.recording || '';
   const recordings = lesson.narration?.provider === (apple ? 'apple' : 'google') ? lesson.narration : undefined;
-  const availableRecordings = ['female', 'male'].filter(key => recordings?.[key] && !failedTracks[key]);
+  const availableRecordings = (useChirp ? [] : ['female', 'male']).filter(key => recordings?.[key] && !failedTracks[key]);
   const file = recording && recordings?.[recording];
   const stored = Boolean(file && !failedTracks[recording]);
   const paragraph = readAlongParagraph(transcript, reading.position);
   const word = paragraph && reading.word?.start >= paragraph.index ? reading.word : null;
   const recordingLanguage = language === 'es' ? '?lang=es' : '';
+
+  useEffect(() => {
+    let active = true;
+    if (cloudEligible) {
+      fetch('/api/narration/voices').then(response => response.json()).then(data => {
+        if (active) setHasChirp(data.chirp === true);
+      }).catch(() => {});
+    }
+    return () => { active = false; };
+  }, [cloudEligible]);
+
+  useEffect(() => () => {
+    generation.current++;
+    clearInterval(highlightTimer.current);
+    const media = cloudAudio.current;
+    if (media) {
+      media.onpause = null;
+      media.onerror = null;
+      media.onplaying = null;
+      media.onloadedmetadata = null;
+      media.onended = null;
+      media.pause();
+      media.removeAttribute('src');
+      media.load();
+    }
+  }, []);
 
   useEffect(() => {
     const synth = window.speechSynthesis;
@@ -135,6 +169,7 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
     window.speechSynthesis?.cancel();
     utterance.current = null;
     audio.current?.pause();
+    cloudAudio.current?.pause();
     setPlaying(false);
     setPaused(false);
   }
@@ -145,7 +180,75 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
     setStatus('');
   }
 
+  function playChirp(preview) {
+    stop();
+    setStatus('');
+    const id = generation.current;
+    const segments = preview ? [] : narrationSegments(transcript);
+    const first = preview ? 0 : segments.findIndex(segment => segment.start + segment.text.length > offset.current);
+    const media = cloudAudio.current ??= new Audio();
+    const route = trialIndex !== null
+      ? '/api/trial/chirp/' + trialIndex
+      : '/api/order/' + encodeURIComponent(orderId) + '/chirp';
+
+    function fail() {
+      if (generation.current !== id) return;
+      clearInterval(highlightTimer.current);
+      setPlaying(false);
+      setPaused(false);
+      setStatus(t('Narration could not play. Try another voice or read the transcript.'));
+    }
+
+    function playSegment(index) {
+      if (generation.current !== id) return;
+      const segment = segments[index];
+      if (!preview && !segment) {
+        offset.current = 0;
+        setPlaying(false);
+        setPaused(false);
+        return;
+      }
+      const words = segment ? chunkWords(segment.text) : [];
+      const resumeIndex = segment ? words.findIndex(word => segment.start + word.end > offset.current) : -1;
+      let shown = -1;
+      function highlight() {
+        if (generation.current !== id || !Number.isFinite(media.duration) || media.duration <= 0 || !words.length) return;
+        const wordIndex = Math.min(words.length - 1, Math.floor(media.currentTime / media.duration * words.length));
+        if (wordIndex === shown) return;
+        shown = wordIndex;
+        const word = words[wordIndex];
+        offset.current = segment.start + word.start;
+        setReading({ position: offset.current, word: { start: offset.current, end: segment.start + word.end } });
+      }
+      media.onloadedmetadata = () => {
+        if (generation.current === id && resumeIndex > 0) media.currentTime = media.duration * resumeIndex / words.length;
+      };
+      media.onplaying = () => {
+        if (generation.current !== id) return;
+        clearInterval(highlightTimer.current);
+        if (segment) {
+          highlight();
+          highlightTimer.current = setInterval(highlight, 75);
+        }
+      };
+      media.onpause = () => clearInterval(highlightTimer.current);
+      media.onerror = fail;
+      media.onended = () => {
+        if (generation.current !== id) return;
+        clearInterval(highlightTimer.current);
+        if (preview) setPlaying(false);
+        else playSegment(index + 1);
+      };
+      media.src = route + '/' + cloudVoice + '/' + (preview ? 'preview' : index) + '?lang=' + language;
+      media.playbackRate = rate;
+      media.play().catch(fail);
+    }
+    setPlaying(true);
+    playSegment(first);
+  }
+
   function speak(preview = false) {
+    if (useChirp) { playChirp(preview); return; }
     const synth = window.speechSynthesis;
     if (!synth || typeof SpeechSynthesisUtterance === 'undefined') {
       setStatus(t('Device narration is unavailable. Please read the transcript.'));
@@ -235,22 +338,24 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
       speak();
     } else if (paused) {
       speechPaused.current = false;
-      window.speechSynthesis.resume();
+      if (useChirp) cloudAudio.current?.play().catch(() => stop());
+      else window.speechSynthesis.resume();
       setPaused(false);
     } else {
       speechPaused.current = true;
-      window.speechSynthesis.pause();
+      if (useChirp) cloudAudio.current?.pause();
+      else window.speechSynthesis.pause();
       setPaused(true);
     }
   }
 
   return <div className="audio-player">
     <h3>{t('Choose your narrator')}</h3>
-    <div className="narration-profiles" role="group" aria-label={t('Narration voices')}>
+    {!useChirp && <div className="narration-profiles" role="group" aria-label={t('Narration voices')}>
       {profiles.map(item => <button key={item.id} type="button"
         aria-pressed={!stored && item.id === profile.id}
         onClick={() => select({ profile: item.id, recording: '' })}>{t(item.label)}</button>)}
-    </div>
+    </div>}
     {availableRecordings.length > 0 &&
       <div className="narration-profiles" role="group" aria-label={t('Recorded narration')}>
         {availableRecordings.map(key =>
@@ -265,11 +370,16 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
       onLoadedMetadata={event => { event.currentTarget.playbackRate = rate; }}
       src={(trialIndex !== null ? '/api/trial/audio/' + trialIndex + '/' + recording
         : '/api/order/' + encodeURIComponent(orderId) + '/audio/' + recording) + recordingLanguage} />
-      : <p className="narration-help">{t(voice
+      : !useChirp && <p className="narration-help">{t(voice
         ? (apple ? 'Choose from the Apple system voices available on your device.' : 'Choose from the Google voices available on your device.')
         : noVoiceMessage)}</p>}
     <div className="narration-settings">
-      {!stored && matchingVoices.length > 0 && <label>{t('Voice')}
+      {useChirp && <label>{t('Voice')}
+        <select className="form-control" value={cloudVoice} onChange={event => select({ ['chirp-' + language]: event.target.value })}>
+          {chirpVoices.map(name => <option key={name} value={name}>{name}</option>)}
+        </select>
+      </label>}
+      {!useChirp && !stored && matchingVoices.length > 0 && <label>{t('Voice')}
         <select className="form-control" value={matchingVoices.some(item => item.voiceURI === prefs[preference]) ? prefs[preference] : ''} onChange={event => select({ [preference]: event.target.value })}>
           <option value="">{t('Automatic voice')}</option>
           {matchingVoices.map(item => <option key={item.voiceURI} value={item.voiceURI}>{item.name} ({item.lang})</option>)}
@@ -282,8 +392,8 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
       </label>
     </div>
     {!stored && <div className="narration-controls">
-      <button type="button" className="btn-primary" disabled={!voice && !playing} onClick={togglePlayback}>{!playing ? t('▶ Play lesson') : paused ? t('▶ Resume') : t('Ⅱ Pause')}</button>
-      <button type="button" className="btn-secondary" disabled={!voice} onClick={() => speak(true)}>{t('Preview voice')}</button>
+      <button type="button" className="btn-primary" disabled={!canPlay && !playing} onClick={togglePlayback}>{!playing ? t('▶ Play lesson') : paused ? t('▶ Resume') : t('Ⅱ Pause')}</button>
+      <button type="button" className="btn-secondary" disabled={!canPlay} onClick={() => speak(true)}>{t('Preview voice')}</button>
       <button type="button" className="btn-secondary" onClick={() => { stop(); offset.current = 0; setReading({ position: 0, word: null }); }}>{t('Stop / restart')}</button>
     </div>}
     <p className="narration-help">{t('Voice settings are saved on this device. Playback speed does not shorten the required instructional timer.')}</p>
