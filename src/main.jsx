@@ -92,6 +92,59 @@ function Certificate({ cert, locale }) {
   </div>;
 }
 
+function CourseFeedback({ orderId, locale, lessonIndex }) {
+  const survey = lessonIndex === undefined;
+  const t = label => storeText(locale, label);
+  const [text, setText] = useState('');
+  const [rating, setRating] = useState('');
+  const [status, setStatus] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const path = 'order/' + encodeURIComponent(orderId) + '/feedback';
+
+  useEffect(() => {
+    let active = true;
+    api(path).then(data => {
+      if (!active) return;
+      setText(survey ? data.survey?.comment ?? '' : data.reflections?.[lessonIndex] ?? '');
+      setRating(data.survey?.rating ?? '');
+      setLoaded(true);
+    }).catch(() => { if (active) setStatus('Feedback is temporarily unavailable.'); });
+    return () => { active = false; };
+  }, [path, survey, lessonIndex]);
+
+  async function save(event) {
+    event.preventDefault();
+    if (!loaded || saving) return;
+    setStatus('');
+    setSaving(true);
+    try {
+      await api(path, survey ? { rating: rating === '' ? undefined : Number(rating), comment: text } : { lessonIndex, reflection: text });
+      setStatus('Feedback saved.');
+    } catch {
+      setStatus('Feedback could not be saved. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <details className="card no-print" open={survey || undefined}>
+    <summary>{t(survey ? 'Rate this course (optional)' : 'Reflect on this hour (optional)')}</summary>
+    <p>{t('Your feedback does not affect your score or completion. Leave out names, case details, and other personal information.')}</p>
+    <form onSubmit={save}>
+      {survey && <label>{t('Course rating')} <select value={rating} onChange={event => setRating(event.target.value)}>
+        <option value="">{t('Choose a rating')}</option>
+        {[1, 2, 3, 4, 5].map(value => <option key={value} value={value}>{value} / 5</option>)}
+      </select></label>}
+      <label>{t(survey ? 'What worked well or could improve?' : 'What was useful or unclear in this hour?')}
+        <textarea rows={3} maxLength={survey ? 1500 : 1000} value={text} onChange={event => setText(event.target.value)} />
+      </label>
+      <button type="submit" className="btn-secondary sm" disabled={!loaded || saving || (!text.trim() && (!survey || rating === ''))}>{t('Save feedback')}</button>
+      {status && <p role="status">{t(status)}</p>}
+    </form>
+  </details>;
+}
+
 function Lesson({ order, onSubmit, busy, trial = false, locale, recordedPlayback }) {
   const t = label => storeText(locale, label);
   const [mode, setMode] = useState('read');
@@ -134,6 +187,7 @@ function Lesson({ order, onSubmit, busy, trial = false, locale, recordedPlayback
         </fieldset>)}
       <button type="submit" className="btn-primary" disabled={busy || !answersReady || quizLocked}>{t("Save & Continue")}</button>
     </form>
+    {!trial && !order.course.demo && !quizLocked && <CourseFeedback orderId={order.id} locale={locale} lessonIndex={order.index} />}
   </div></div>;
 }
 
@@ -468,9 +522,23 @@ function App() {
     {page === 'admin' && me?.admin && staff && <AdminPortal lang={locale} onChangeLang={setLocale} courses={staff.courses.filter(course => !course.demo).map(adminCourseFromApi)} categories={categories}
       orders={staff.orders} fetchReport={fetchReport}
       onSaveCourse={saveCourse}
+      onExportCourseFeedback={id => run(async () => {
+        const data = await api('admin/course-feedback?courseId=' + encodeURIComponent(id));
+        const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = id + '-feedback.json';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      })}
       onImportDrafts={courses => run(async () => {
         const result = await api('admin/course/import', { courses });
         await refreshAdmin();
+        return result;
+      })}
+      onReviseCourses={revision => run(async () => {
+        const result = await api('admin/course/revise', revision);
+        if (revision.token) await Promise.all([refreshAdmin(), api('catalog').then(setCatalog)]);
         return result;
       })}
       onApproveCourse={id => run(async () => {
@@ -544,7 +612,10 @@ function App() {
         const reason = prompt('Describe the court rejection without including sensitive case details.');
         if (reason) run(async () => setOrder(await api('order/' + order.id + '/refund', { reason })));
       }}>Request full refund</button>)}</div>
-    </main> : order.completed ? <main className="container design-form"><h1>{t("Course completed")}</h1><p>{t("Your progress is recorded. No certificate was issued for this enrollment.")}</p></main> : <Lesson locale={locale} key={order.id + ':' + order.index} order={order} busy={busy} onSubmit={answer} recordedPlayback={recordedPlayback} />)}
+      {!order.course.demo && <CourseFeedback key={order.id} orderId={order.id} locale={locale} />}
+    </main> : order.completed ? <main className="container design-form"><h1>{t("Course completed")}</h1><p>{t("Your progress is recorded. No certificate was issued for this enrollment.")}</p>
+      {!order.course.demo && <CourseFeedback key={order.id} orderId={order.id} locale={locale} />}
+    </main> : <Lesson locale={locale} key={order.id + ':' + order.index} order={order} busy={busy} onSubmit={answer} recordedPlayback={recordedPlayback} />)}
     {page === 'verify' && <main className="container design-form"><h1>{t("Verify certificate")}</h1><form className="card no-print" onSubmit={event => {
       event.preventDefault(); setVerified(null);
       run(async () => setVerified(await api('verify/' + encodeURIComponent(verifyId.trim()))));

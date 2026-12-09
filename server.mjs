@@ -4,7 +4,7 @@ import { configureChirpAudio } from './chirp-audio.mjs';
 import { chirpPreview, chirpVoices, narrationSegments } from './src/chirp-narration.mjs';
 import { localizeLesson } from './src/lesson-language.mjs';
 import { configurePayPal } from './paypal-checkout.mjs';
-import { validateDraft, insertDrafts, validateHourlyQuiz } from './course-drafts.mjs';
+import { validateDraft, insertDrafts, planCourseRevisions, validateHourlyQuiz } from './course-drafts.mjs';
 import { mountGoogleAuth } from './google-auth.mjs';
 import { checkoutCourseTitle, coursePriceCents } from './src/pricing.mjs';
 import { configureEmail } from './email.mjs';
@@ -45,9 +45,13 @@ if (command === 'wavenet') {
   }
   process.exit(0);
 }
-app.disable('x-powered-by');app.set('trust proxy', 'loopback');app.use((req,res,next)=>{res.set('X-Content-Type-Options','nosniff');res.set('Referrer-Policy','no-referrer');res.set('X-Frame-Options','DENY');if(req.path.startsWith('/api/'))res.set('Cache-Control','no-store');next()});app.use('/api',(req,res,next)=>req.path==='/webhook'
-  ? express.raw({type:'application/json'})(req,res,next)
-  : express.json({limit:'2mb'})(req,res,next));
+app.disable('x-powered-by');app.set('trust proxy', 'loopback');app.use((req,res,next)=>{res.set('X-Content-Type-Options','nosniff');res.set('Referrer-Policy','no-referrer');res.set('X-Frame-Options','DENY');if(req.path.startsWith('/api/'))res.set('Cache-Control','no-store');next()});
+const revisionPath = '/admin/course/revise';
+app.use('/api', (req, res, next) => {
+  if (req.method === 'POST' && req.path === revisionPath) return next();
+  const parse = req.path === '/webhook' ? express.raw({type:'application/json'}) : express.json({limit:'2mb'});
+  return parse(req, res, next);
+});
 if(storage.middleware) app.use('/api',storage.middleware);
 app.post('/api/webhook',(req,res)=>{try{const e=stripe.webhooks.constructEvent(req.body,req.headers['stripe-signature'],process.env.STRIPE_WEBHOOK_SECRET);if(['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(e.type)){const p=e.data.object,o=db.orders[p.metadata?.order];if(o&&o.method==='stripe'&&p.id===o.checkout&&p.payment_status==='paid'&&p.amount_total===o.amount&&p.currency==='usd'){if(!o.paid)mailer.enqueue('payment',db.users[o.user]?.email);o.paid=true;o.paidAt??=new Date().toISOString();save()}}res.sendStatus(200)}catch{res.sendStatus(400)}});app.use('/api',(req,res,next)=>{if(req.method!=='GET'&&req.headers.origin&&![base,...(process.env.ALLOWED_ORIGINS||'').split(',').map(s=>s.trim()).filter(Boolean)].includes(req.headers.origin)&&!(demo&&req.headers.origin==='http://localhost:5173'))return err(res,'Origin not allowed',403);const token=(req.headers.cookie||'').match(/(?:^|; )co=([a-f0-9]{64})(?:;|$)/)?.[1];req.token=token;req.user=db.sessions[token]?.expires>Date.now()?db.users[db.sessions[token].user]:null;next()});
 const login=(req,res,u)=>{const t=crypto.randomBytes(32).toString('hex');db.sessions[t]={user:u.id,expires:Date.now()+604800000};res.cookie('co',t,{httpOnly:true,sameSite:'lax',secure:base.startsWith('https:'),maxAge:604800000});save();res.json({name:u.name,email:u.email,admin:u.admin,googleLinked:!!u.googleSubject})};const attempts=new Map();setInterval(()=>{const cutoff=Date.now()-60000;for(const [key,value] of attempts){if(value.t<cutoff)attempts.delete(key)}},60000).unref();function throttle(req,res,next){const k=req.ip;const a=attempts.get(k)||{n:0,t:Date.now()};if(Date.now()-a.t>60000){a.n=0;a.t=Date.now()}a.n++;attempts.set(k,a);if(a.n>12)return err(res,'Try again in one minute',429);next()}
@@ -120,7 +124,7 @@ if(!c.demo&&method==='zelle'){
 const completed=o=>o.index>=o.course.lessons.length;
 const approvedCertificateCourses=new Set((process.env.APPROVED_CERTIFICATE_COURSES||'').split(',').map(id=>id.trim()).filter(Boolean));
 const canIssue=o=>o.course.demo||(process.env.ENABLE_OFFICIAL_CERTIFICATES==='true'&&approvedCertificateCourses.has(o.course.id)&&o.course.reviewed===true&&o.acceptance?.confirmed===true&&!regulated.has(o.course.category));
-const required=o=>o.course.demo?15:o.course.lessons[o.index]?.minutes*60||0;const state=o=>({id:o.id,reference:o.paymentCode??(!o.paid?o.reference:undefined)??o.id,zelleRequestSentAt:o.zelleRequestSentAt,paid:o.paid,method:o.method,amount:o.amount,approvalUrl:o.method==='paypal'&&!o.paid?o.approvalUrl:undefined,refund:o.refund,index:o.index,elapsed:o.elapsed,required:required(o),cert:o.cert,course:o.paid?publicCourse(o.course):{title:o.course.title,titleEs:o.course.titleEs,hours:o.course.hours,lessons:[]},paymentEmail:o.method==='zelle'&&!o.paid?o.paymentEmail??db.users[o.user]?.email:undefined,zelle:o.method==='zelle'&&!o.paid&&zelleEnabled?process.env.ZELLE_RECIPIENT:null});app.use('/api/order/:id',(req,res,next)=>{const o=db.orders[req.params.id];if(!o||o.user!==req.user.id)return err(res,'Order not found',404);req.order=o;next()});app.get('/api/order/:id',(req,res)=>res.json(state(req.order)));app.get('/api/order/:id/chirp/:voice/:segment',(req,res)=>{
+const required=o=>o.course.demo?15:o.course.lessons[o.index]?.minutes*60||0;const state=o=>({id:o.id,reference:o.paymentCode??(!o.paid?o.reference:undefined)??o.id,zelleRequestSentAt:o.zelleRequestSentAt,paid:o.paid,method:o.method,amount:o.amount,approvalUrl:o.method==='paypal'&&!o.paid?o.approvalUrl:undefined,refund:o.refund,index:o.index,elapsed:o.elapsed,required:required(o),cert:o.cert,completed:completed(o),course:o.paid?publicCourse(o.course):{title:o.course.title,titleEs:o.course.titleEs,hours:o.course.hours,lessons:[]},paymentEmail:o.method==='zelle'&&!o.paid?o.paymentEmail??db.users[o.user]?.email:undefined,zelle:o.method==='zelle'&&!o.paid&&zelleEnabled?process.env.ZELLE_RECIPIENT:null});app.use('/api/order/:id',(req,res,next)=>{const o=db.orders[req.params.id];if(!o||o.user!==req.user.id)return err(res,'Order not found',404);req.order=o;next()});app.get('/api/order/:id',(req,res)=>res.json(state(req.order)));app.get('/api/order/:id/chirp/:voice/:segment',(req,res)=>{
   const order=req.order;
   if(!order.paid)return err(res,'Narration unavailable',404);
   return serveChirp(req,res,order.course.lessons[order.index]);
@@ -155,6 +159,35 @@ const correct=lesson.quiz
   ? Array.isArray(answers)&&answers.length===lesson.quiz.length&&lesson.quiz.every((item,i)=>answers[i]===item.correct)
   : req.body?.choice===lesson.correct;
 if(!correct)return err(res,'Review the lesson and try again');o.index++;o.elapsed=0;o.last=0;delete o.recordedTiming;if(completed(o)&&canIssue(o))o.cert={id:uid(),name:o.acceptance?.legalName||req.user.name,title:o.course.title,hours:o.course.demo?0:o.course.hours,demo:o.course.demo,date:new Date().toISOString().slice(0,10)};save();res.json(state(o))});
+app.get('/api/order/:id/feedback', (req, res) => {
+  if (!req.order.paid || req.order.course.demo) return err(res, 'Course feedback is unavailable', 403);
+  return res.json(req.order.feedback ?? {});
+});
+app.post('/api/order/:id/feedback', (req, res) => {
+  const order = req.order;
+  if (!order.paid || order.course.demo) return err(res, 'Course feedback is unavailable', 403);
+  const { lessonIndex, reflection, rating, comment } = req.body ?? {};
+  if (lessonIndex !== undefined) {
+    if (!Number.isInteger(lessonIndex) || lessonIndex < 0 || !order.course.lessons[lessonIndex] ||
+        !(lessonIndex < order.index || (lessonIndex === order.index && order.elapsed >= required(order)))) {
+      return err(res, 'Reflection opens after the minimum lesson time', 409);
+    }
+    if (typeof reflection !== 'string' || !reflection.trim() || reflection.length > 1000) {
+      return err(res, 'Enter an optional reflection of 1–1,000 characters');
+    }
+    (order.feedback ??= {}).reflections ??= {};
+    order.feedback.reflections[lessonIndex] = reflection.trim();
+  } else {
+    if (!completed(order)) return err(res, 'Course feedback opens after completion', 409);
+    if (rating !== undefined && (!Number.isInteger(rating) || rating < 1 || rating > 5)) return err(res, 'Choose a rating from 1 to 5');
+    if (typeof comment !== 'string' || comment.length > 1500 || (rating === undefined && !comment.trim())) {
+      return err(res, 'Enter a rating or a comment of up to 1,500 characters');
+    }
+    (order.feedback ??= {}).survey = { rating, comment: comment.trim() };
+  }
+  save();
+  return res.json(order.feedback);
+});
 app.post('/api/order/:id/paypal-confirm',async(req,res)=>{
   const o=req.order;
   if(o.method!=='paypal'||!o.checkout||!paypal)return err(res,'PayPal checkout unavailable');
@@ -172,6 +205,13 @@ app.post('/api/order/:id/paypal-confirm',async(req,res)=>{
   }catch{err(res,'PayPal confirmation unavailable. Check payment status again.',503)}
 });
 app.post('/api/order/:id/refund',(req,res)=>{const o=req.order;if(!o.paid||o.course.demo||o.refund)return err(res,'Refund request unavailable');const reason=String(req.body.reason||'').trim();if(!reason)return err(res,'Describe the rejection');o.refund={status:'requested',reason:reason.slice(0,2000),requestedAt:new Date().toISOString()};save();res.json(state(o))});app.use('/api/admin',(req,res,next)=>req.user.admin?next():err(res,'Administrator only',403));mountSupport(app,db,save,mailer.enqueue);
+app.get('/api/admin/course-feedback', (req, res) => {
+  const courseId = req.query.courseId;
+  if (typeof courseId !== 'string' || !Object.hasOwn(db.courses, courseId)) return err(res, 'Choose an existing course');
+  const feedback = Object.values(db.orders).filter(order => order.paid && order.feedback && order.course.id === courseId)
+    .map(order => ({ reflections: order.feedback.reflections, survey: order.feedback.survey }));
+  return res.json({ courseId, feedback });
+});
 app.get('/api/admin/report',(req,res)=>{const range=req.query.range;
 const days={'7d':7,'30d':30,'90d':90};
 const start=range==='ytd'?Date.UTC(new Date().getUTCFullYear(),0,1):Object.hasOwn(days,range)?Date.now()-days[range]*86400000:-Infinity;
@@ -190,6 +230,36 @@ const paid=all.filter(o=>o.paid&&(start===-Infinity||Date.parse(o.paidAt||o.crea
   } catch (error) {
     return err(res, error.message, 400);
   }
+});
+
+const parseRevisions = express.json({ limit: '32mb' });
+app.post('/api' + revisionPath, (req, res, next) => {
+  parseRevisions(req, res, error => {
+    if (error) return err(res, error.status === 413 ? 'Revision files exceed the size limit' : 'Choose valid JSON revision files', error.status || 400);
+    return next();
+  });
+}, (req, res) => {
+  const { revisions, token } = req.body ?? {};
+  let plan;
+  try {
+    plan = planCourseRevisions(db.courses, revisions, planned);
+  } catch (error) {
+    return err(res, error.message);
+  }
+  const summary = plan.changes.map(({ original, revised }) => ({
+    id: original.id,
+    title: original.title,
+    hours: original.hours,
+    published: original.published,
+    lessons: revised.lessons.length,
+    questions: revised.lessons.reduce((count, lesson) => count + lesson.quiz.length, 0),
+  }));
+  if (token === undefined) return res.json({ token: plan.token, courses: summary });
+  if (token !== plan.token) return err(res, 'The catalog or revision files changed. Preview the revisions again.', 409);
+
+  for (const { original, revised } of plan.changes) db.courses[original.id] = revised;
+  save();
+  return res.json({ courses: summary });
 });
 
 function completeDraftLanguage(lesson) {
