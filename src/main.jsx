@@ -1,5 +1,5 @@
 import { localizeLesson, localizeCourseTitle } from './lesson-language.mjs';
-import { coursePriceCents } from './pricing.mjs';
+import { checkoutCourseTitle, coursePriceCents } from './pricing.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import planned from './catalog.json';
@@ -305,7 +305,7 @@ function App() {
   }
 
   async function buy(course, method, acceptance) {
-    const result = await api('buy', { id: course.id, method, acceptance });
+    const result = await api('buy', { id: course.id, method, acceptance, locale });
     if (result.url) location.assign(result.url);
     else await openOrder(result.id);
   }
@@ -426,7 +426,7 @@ function App() {
         <button className="btn-primary">{register ? t("Create account") : t("Sign in")}</button>
       </form><button className="link-action" onClick={() => setRegister(!register)}>{register ? t("Already registered? Sign in") : t("Create an account")}</button>
     </main>}
-    {page === 'acceptance' && pending && <main className="container design-form"><h1>{t("Client information & court acceptance")}</h1><p>{pending.course.title} · {pending.course.hours} {t(pending.course.hours === 1 ? 'hour' : 'hours')} · {money(coursePriceCents(pending.course, pending.method))}</p>
+    {page === 'acceptance' && pending && <main className="container design-form"><h1>{t("Client information & court acceptance")}</h1><p>{checkoutCourseTitle(pending.course, locale)} · {money(coursePriceCents(pending.course, pending.method))}</p>
       <p>{t("Confirm with your court or supervising authority that it will accept this specific online course and certificate before you pay.")}</p>
       <form className="card" onSubmit={submitAcceptance}>
         <label>{t("Full legal name")}<input className="form-control" name="legalName" defaultValue={me?.name} maxLength={120} required /></label>
@@ -443,7 +443,7 @@ function App() {
         <button className="btn-primary" disabled={busy}>{t("Continue to payment")}</button>
       </form>
     </main>}
-    {page === 'lesson' && order && (!order.paid ? <main className="container design-form"><h1>{t("Awaiting payment")}</h1><p>{order.course.title} · {money(order.amount)}</p>
+    {page === 'lesson' && order && (!order.paid ? <main className="container design-form"><h1>{t("Awaiting payment")}</h1><p>{checkoutCourseTitle(order.course, locale)} · {money(order.amount)}</p>
       {order.method === 'zelle' ? order.zelle ? <>
         <p>{t(order.zelleRequestSentAt
           ? 'Company Pro LLC sent a Zelle payment request. Check your email and follow the Zelle instructions to pay.'
