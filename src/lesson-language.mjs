@@ -161,8 +161,8 @@ export function localizeLesson(lesson, locale) {
   if (locale !== 'es') return lesson;
   const translated = lesson.es ?? (Object.hasOwn(spanishLessons, lesson.title) ? spanishLessons[lesson.title] : null);
   if (!translated || lesson.options.length !== translated.options?.length) return lesson;
-  const { title, text, question, options, narrationScript } = translated;
-  return { ...lesson, title, text, question, options, narrationScript: narrationScript || text, narration: translated.narration, language: 'es' };
+  const { title, text, question, options, narrationScript, quiz } = translated;
+  return { ...lesson, title, text, question, options, quiz, narrationScript: narrationScript || text, narration: translated.narration, language: 'es' };
 }
 
 export function localizeCourseTitle(title, locale, titleEs) {

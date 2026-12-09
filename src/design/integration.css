@@ -183,3 +183,12 @@ button:focus-visible, a:focus-visible { outline: 2px solid #0d7377; outline-offs
 .enrollment-card-pending h2 {
   color: #475b65;
 }
+
+.hourly-quiz-question {
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.hourly-quiz-question > legend { width: 100%; }

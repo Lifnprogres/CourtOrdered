@@ -95,9 +95,12 @@ function Certificate({ cert, locale }) {
 function Lesson({ order, onSubmit, busy, trial = false, locale }) {
   const t = label => storeText(locale, label);
   const [mode, setMode] = useState('read');
-  const [choice, setChoice] = useState(-1);
+  const [choices, setChoices] = useState([]);
   const originalLesson = order.course.lessons[order.index];
   const lesson = originalLesson && localizeLesson(originalLesson, locale);
+  const questions = lesson.quiz ?? [lesson];
+  const quizLocked = order.elapsed < order.required;
+  const answersReady = questions.every((_, i) => Number.isInteger(choices[i]));
   const progress = Math.min(99, Math.floor(100 * (order.index + order.elapsed / (order.required || 1)) / order.course.lessons.length));
   return <div className="container"><div className="lesson-shell">
     <div className="lesson-top-bar">
@@ -110,10 +113,26 @@ function Lesson({ order, onSubmit, busy, trial = false, locale }) {
       <button className={'mode-tab' + (mode === 'listen' ? ' active' : '')} aria-pressed={mode === 'listen'} onClick={() => setMode('listen')}><HeadphonesIcon /> {t('Listen')}</button>
     </div><span className="shared-timer-note">{t("Both modes count toward the same timed lesson.")}</span></div>
     <div className="lesson-card">{mode === 'read' ? <div className="read-body lesson-reading">{lesson.text}</div> : <div><div className="audio-narrator">{t('Audio Narration')} · {t('Chapter')} {order.index + 1}</div><div className="audio-title">{lesson.title}</div><Narration key={order.id + ':' + order.index + ':' + (lesson.language ?? 'en')} locale={locale} lesson={lesson} orderId={order.id} trialIndex={trial ? order.index : null} /></div>}</div>
-    <form className="checkpoint-card" onSubmit={event => {event.preventDefault(); onSubmit(choice);}}>
-      <span className="checkpoint-badge">{t("Knowledge Checkpoint")}</span><h2 className="checkpoint-q">{lesson.question}</h2>
-      <div className="quiz-options">{lesson.options.map((option, i) => <label className={'quiz-opt' + (choice === i ? ' selected' : '')} key={i}><input type="radio" name="checkpoint" checked={choice === i} onChange={() => setChoice(i)} /> {option}</label>)}</div>
-      <button type="submit" className="btn-primary" disabled={busy || choice < 0 || order.elapsed < order.required}>{t("Save & Continue")}</button>
+    <form className="checkpoint-card" onSubmit={event => {
+      event.preventDefault();
+      if (!quizLocked && answersReady && !busy) onSubmit(lesson.quiz ? choices : choices[0]);
+    }}>
+      <span className="checkpoint-badge">{t(lesson.quiz ? "Hourly quiz" : "Knowledge Checkpoint")}</span>
+      {lesson.quiz && <p>{t("If you are driving, wait until safely parked to answer.")}</p>}
+      {lesson.quiz && quizLocked
+        ? <p>{t("This quiz opens at the end of the instructional hour.")}</p>
+        : questions.map((question, index) => <fieldset key={index} className="hourly-quiz-question">
+          <legend className="checkpoint-q">{question.question}</legend>
+          <div className="quiz-options">{question.options.map((option, i) => <label className={'quiz-opt' + (choices[index] === i ? ' selected' : '')} key={i}>
+            <input type="radio" name={'checkpoint-' + index} checked={choices[index] === i}
+              onChange={() => setChoices(previous => {
+                const next = [...previous];
+                next[index] = i;
+                return next;
+              })} /> {option}
+          </label>)}</div>
+        </fieldset>)}
+      <button type="submit" className="btn-primary" disabled={busy || !answersReady || quizLocked}>{t("Save & Continue")}</button>
     </form>
   </div></div>;
 }
@@ -374,9 +393,10 @@ function App() {
   }
 
   async function answer(choice) {
-    if (busy || choice < 0 || order.elapsed < order.required) return;
+    if (busy || order.elapsed < order.required) return;
     setBusy(true);
-    await run(async () => setOrder(await api('order/' + order.id + '/answer', { choice })));
+    const response = Array.isArray(choice) ? { choices: choice } : { choice };
+    await run(async () => setOrder(await api('order/' + order.id + '/answer', response)));
     setBusy(false);
   }
 
