@@ -443,8 +443,10 @@ function App() {
         <button className="btn-primary" disabled={busy}>{t("Continue to payment")}</button>
       </form>
     </main>}
-    {page === 'lesson' && order && (!order.paid ? <main className="container design-form"><h1>{t("Awaiting payment")}</h1><p>{checkoutCourseTitle(order.course, locale)} · {money(order.amount)}</p>
+    {page === 'lesson' && order && (!order.paid ? <main className="container design-form"><h1>{t(order.method === 'zelle' && order.zelle ? "Check your email to finish payment" : "Awaiting payment")}</h1><p>{checkoutCourseTitle(order.course, locale)} · {money(order.amount)}</p>
       {order.method === 'zelle' ? order.zelle ? <>
+        <p>{t("Check {email} for your order email. Select Pay here to review your payment details, then finish the payment in your banking app.")
+          .replace('{email}', order.paymentEmail ?? '')}</p>
         <p>{t("Open Zelle in your banking app and send {amount} to {recipient} for Company Pro LLC.")
           .replace('{amount}', money(order.amount)).replace('{recipient}', order.zelle)}</p>
         <p>{t("Enter this order number in the payment memo or notes.")} <strong>{order.reference ?? order.id}</strong></p>
