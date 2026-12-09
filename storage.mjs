@@ -138,7 +138,7 @@ export async function createStorage(file, initial, command) {
     });
   }
   return {
-    db, save, middleware,
+    db, save, middleware, pool,
     change: fn => withSnapshot(true, () => { if (fn(scope.getStore().snapshot) !== false) save(); }),
     close: () => pool.end(),
   };

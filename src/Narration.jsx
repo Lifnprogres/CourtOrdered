@@ -75,7 +75,8 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
   const profile = profiles.find(item => item.id === prefs.profile) || profiles[0];
   const apple = usesAppleVoices();
   const cloudEligible = !apple && (orderId || trialIndex !== null);
-  const useChirp = Boolean(cloudEligible && hasChirp);
+  const savedGoogle = lesson.narration?.provider === 'google' && lesson.narration?.female?.startsWith('wavenet-');
+  const useChirp = Boolean(cloudEligible && hasChirp && !savedGoogle);
   const cloudVoice = chirpVoices.includes(prefs['chirp-' + language]) ? prefs['chirp-' + language] : chirpVoices[0];
 
   const matchingVoices = voices.filter(voice => {
@@ -91,7 +92,7 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
     matchingVoices[profiles.indexOf(profile) % (matchingVoices.length || 1)];
   const canPlay = Boolean(useChirp || voice);
   const recording = useChirp ? '' : prefs.recording || '';
-  const recordings = lesson.narration?.provider === (apple ? 'apple' : 'google') ? lesson.narration : undefined;
+  const recordings = (savedGoogle || lesson.narration?.provider === (apple ? 'apple' : 'google')) ? lesson.narration : undefined;
   const availableRecordings = (useChirp ? [] : ['female', 'male']).filter(key => recordings?.[key] && !failedTracks[key]);
   const file = recording && recordings?.[recording];
   const stored = Boolean(file && !failedTracks[recording]);

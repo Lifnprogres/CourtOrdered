@@ -4,8 +4,8 @@ import { chirpVoices } from './src/chirp-narration.mjs';
 const tokenUrl = 'https://oauth2.googleapis.com/token';
 const synthesizeUrl = 'https://texttospeech.googleapis.com/v1/text:synthesize';
 
-export function configureChirpAudio(env) {
-  if (env.ENABLE_GOOGLE_NARRATION !== 'true') return null;
+export function configureChirpAudio(env, { waveNet = false } = {}) {
+  if (!waveNet && env.ENABLE_GOOGLE_NARRATION !== 'true') return null;
 
   let credentials;
   try {
@@ -62,10 +62,10 @@ export function configureChirpAudio(env) {
   }
 
   return async function synthesize(text, language, voice) {
-    if (!chirpVoices.includes(voice) || !['en', 'es'].includes(language) ||
+    if (!(waveNet ? language === 'en' && voice === 'F' : chirpVoices.includes(voice) && ['en', 'es'].includes(language)) ||
         !text?.trim() || Buffer.byteLength(text) > 5000) throw new Error('Invalid voice or segment');
     const languageCode = language + '-US';
-    const name = languageCode + '-Chirp3-HD-' + voice;
+    const name = languageCode + (waveNet ? '-Wavenet-' : '-Chirp3-HD-') + voice;
     const key = createHash('sha256').update(name + '\n' + text).digest('hex');
     if (cache.has(key)) {
       const hit = cache.get(key);
