@@ -755,11 +755,16 @@ export function AdminPortal({
               </select>
               <p className="read-body lesson-reading">{previewLesson.text}</p>
               <Narration key={previewIndex + ':' + previewLocale} locale={previewLocale} lesson={previewLesson} />
-              <h3>{previewLabel('Knowledge Checkpoint')}</h3>
-              <p>{previewLesson.question}</p>
-              <ol>{previewLesson.options.map((option, index) => <li key={index}>
-                {option}{index === previewSource.checkpoint.correctIndex && <strong> · {previewLabel('Correct answer')}</strong>}
-              </li>)}</ol>
+              <h3>{previewLabel(previewLesson.quiz ? 'Hourly quiz' : 'Knowledge Checkpoint')}</h3>
+              {(previewLesson.quiz ?? [previewLesson]).map((question, questionIndex) => {
+                const correct = previewSource.quiz?.[questionIndex]?.correct ?? previewSource.checkpoint.correctIndex;
+                return <div key={questionIndex}>
+                  <p>{question.question}</p>
+                  <ol>{question.options.map((option, index) => <li key={index}>
+                    {option}{index === correct && <strong> · {previewLabel('Correct answer')}</strong>}
+                  </li>)}</ol>
+                </div>;
+              })}
             </section>}
             <button className="btn-navy" onClick={() => setPreviewCourse(null)}>{label("Close Preview")}</button>
           </div>

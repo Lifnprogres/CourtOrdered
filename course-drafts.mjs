@@ -14,9 +14,8 @@ function nonempty(value, label) {
   return value.trim();
 }
 
-function languageFields(value, label) {
-  const lesson = record(value, label);
-  const { options } = lesson;
+function questionFields(value, label) {
+  const { question, options } = record(value, label);
   if (!Array.isArray(options) || options.length < 2) {
     throw new Error(label + ' needs at least two answer options');
   }
@@ -24,13 +23,39 @@ function languageFields(value, label) {
   if (new Set(cleanOptions.map(option => option.toLowerCase())).size !== cleanOptions.length) {
     throw new Error(label + ' contains duplicate answer options');
   }
+  return { question: nonempty(question, label + ' checkpoint question'), options: cleanOptions };
+}
+
+function languageFields(value, label) {
+  const lesson = record(value, label);
   return {
     title: nonempty(lesson.title, label + ' title'),
     text: nonempty(lesson.text, label + ' reading'),
     narrationScript: nonempty(lesson.narrationScript, label + ' narration'),
-    question: nonempty(lesson.question, label + ' checkpoint question'),
-    options: cleanOptions,
+    ...questionFields(lesson, label)
   };
+}
+
+export function validateHourlyQuiz(lesson, label) {
+  const { quiz, es, minutes } = lesson;
+  if (quiz === undefined && es?.quiz === undefined) return null;
+  if (minutes !== 60 || !Array.isArray(quiz) || quiz.length < 3 || quiz.length > 5 ||
+      !Array.isArray(es?.quiz) || es.quiz.length !== quiz.length) {
+    throw new Error(label + ' requires 3–5 translated questions in each hourly quiz');
+  }
+  const spanish = [];
+  const english = quiz.map((item, i) => {
+    const questionLabel = label + ', quiz question ' + (i + 1);
+    const en = questionFields(item, questionLabel);
+    const translated = questionFields(es.quiz[i], questionLabel + ' (Spanish)');
+    if (en.options.length !== translated.options.length || !Number.isInteger(item.correct) ||
+        item.correct < 0 || item.correct >= en.options.length) {
+      throw new Error(questionLabel + ' has mismatched options or an invalid answer index');
+    }
+    spanish.push(translated);
+    return { ...en, correct: item.correct };
+  });
+  return { english, spanish };
 }
 
 export function validateDraft(value, catalog, label) {
@@ -53,6 +78,8 @@ export function validateDraft(value, catalog, label) {
     if (en.options.length !== es.options.length || !Number.isInteger(correct) || correct < 0 || correct >= en.options.length) {
       throw new Error(name + ' has mismatched options or an invalid answer index');
     }
+    const quiz = validateHourlyQuiz(value, name);
+    if (quiz) return { ...en, minutes, correct, quiz: quiz.english, es: { ...es, quiz: quiz.spanish } };
     return { ...en, minutes, correct, es };
   });
   if (lessons.reduce((sum, lesson) => sum + lesson.minutes, 0) !== hours * 60) {

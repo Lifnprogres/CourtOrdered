@@ -3,7 +3,7 @@ import { configureChirpAudio } from './chirp-audio.mjs';
 import { chirpPreview, chirpVoices, narrationSegments } from './src/chirp-narration.mjs';
 import { localizeLesson } from './src/lesson-language.mjs';
 import { configurePayPal } from './paypal-checkout.mjs';
-import { validateDraft, insertDrafts } from './course-drafts.mjs';
+import { validateDraft, insertDrafts, validateHourlyQuiz } from './course-drafts.mjs';
 import { mountGoogleAuth } from './google-auth.mjs';
 import { checkoutCourseTitle, coursePriceCents } from './src/pricing.mjs';
 import { configureEmail } from './email.mjs';
@@ -33,7 +33,7 @@ if(command==='admin'){
   process.exit(0);
 }
 const mailer=configureEmail(storage,base);
-const uid=()=>crypto.randomUUID();const hash=(p,s)=>crypto.scryptSync(p,s,64).toString('hex');const err=(res,msg,status=400)=>res.status(status).json({error:msg});const publicCourse=c=>({id:c.id,title:c.title,titleEs:c.titleEs,hours:c.hours,category:c.category,demo:c.demo,description:c.description||'Read or listen, then complete knowledge checkpoints.',lessons:c.lessons.map(({correct,es,...l})=>es?{...l,es:{title:es.title,text:es.text,narrationScript:es.narrationScript,question:es.question,options:es.options}}:l)});const zelleEnabled=process.env.ENABLE_ZELLE==='true'&&Boolean(process.env.ZELLE_RECIPIENT?.trim());const cardEnabled=Boolean(stripe&&process.env.STRIPE_WEBHOOK_SECRET?.trim())&&process.env.ENABLE_STRIPE==='true';const policy='2026-11-29-v2';const planned=JSON.parse(fs.readFileSync('src/catalog.json'));const regulated=new Set(planned.slice(-7).map(c=>c.category));const sellable=c=>c.published&&(c.demo?demo:!demo&&!c.salesPaused&&process.env.ENABLE_SALES==='true'&&c.reviewed===true&&!regulated.has(c.category)&&(zelleEnabled||cardEnabled||paypal));
+const uid=()=>crypto.randomUUID();const hash=(p,s)=>crypto.scryptSync(p,s,64).toString('hex');const err=(res,msg,status=400)=>res.status(status).json({error:msg});const publicQuiz=quiz=>quiz?.map(({question,options})=>({question,options}));const publicCourse=c=>({id:c.id,title:c.title,titleEs:c.titleEs,hours:c.hours,category:c.category,demo:c.demo,description:c.description||'Read or listen, then complete knowledge checkpoints.',lessons:c.lessons.map(({correct,es,quiz,...l})=>({...l,quiz:publicQuiz(quiz),es:es?{title:es.title,text:es.text,narrationScript:es.narrationScript,question:es.question,options:es.options,quiz:publicQuiz(es.quiz)}:undefined}))});const zelleEnabled=process.env.ENABLE_ZELLE==='true'&&Boolean(process.env.ZELLE_RECIPIENT?.trim());const cardEnabled=Boolean(stripe&&process.env.STRIPE_WEBHOOK_SECRET?.trim())&&process.env.ENABLE_STRIPE==='true';const policy='2026-11-29-v2';const planned=JSON.parse(fs.readFileSync('src/catalog.json'));const regulated=new Set(planned.slice(-7).map(c=>c.category));const sellable=c=>c.published&&(c.demo?demo:!demo&&!c.salesPaused&&process.env.ENABLE_SALES==='true'&&c.reviewed===true&&!regulated.has(c.category)&&(zelleEnabled||cardEnabled||paypal));
 if (command === 'wavenet') {
   try {
     const cap = Number(process.argv[3] ?? 0);
@@ -124,7 +124,12 @@ const required=o=>o.course.demo?15:o.course.lessons[o.index]?.minutes*60||0;cons
   if(!order.paid)return err(res,'Narration unavailable',404);
   return serveChirp(req,res,order.course.lessons[order.index]);
 });
-app.get('/api/order/:id/audio/:voice',async(req,res,next)=>{const o=req.order,g=req.params.voice;if(!o.paid||!['female','male'].includes(g))return err(res,'Audio unavailable',404);const lesson=o.course.lessons[o.index];const f=(req.query.lang==='es'?lesson?.es:lesson)?.narration?.[g];if(typeof f!=='string'||!/^[a-zA-Z0-9_-]+\.(mp3|m4a|wav)$/.test(f))return err(res,'Audio unavailable',404);if(storage.pool&&/^wavenet-[a-f0-9]{64}\.mp3$/.test(f))return sendWaveNetTrack(storage.pool,f,req,res).catch(next);const root=o.course.demo?path.resolve('demo-audio'):path.resolve(path.dirname(file),'audio');if(!fs.existsSync(path.join(root,f)))return err(res,'Audio file missing',404);res.sendFile(f,{root});});app.post('/api/order/:id/tick',(req,res)=>{const o=req.order;if(o.paid&&!o.cert&&!completed(o)){const now=Date.now(),d=now-o.last;if(d>=4000){if(d<=10000)o.elapsed=Math.min(required(o),o.elapsed+Math.floor(Math.min(d,5000)/1000));o.last=now;save()}}res.json(state(o))});app.post('/api/order/:id/answer',(req,res)=>{const o=req.order;if(!o.paid||o.cert||completed(o)||o.elapsed<required(o))return err(res,'Complete minimum lesson time first');if(req.body.choice!==o.course.lessons[o.index].correct)return err(res,'Review the lesson and try again');o.index++;o.elapsed=0;o.last=0;if(completed(o)&&canIssue(o))o.cert={id:uid(),name:o.acceptance?.legalName||req.user.name,title:o.course.title,hours:o.course.demo?0:o.course.hours,demo:o.course.demo,date:new Date().toISOString().slice(0,10)};save();res.json(state(o))});
+app.get('/api/order/:id/audio/:voice',async(req,res,next)=>{const o=req.order,g=req.params.voice;if(!o.paid||!['female','male'].includes(g))return err(res,'Audio unavailable',404);const lesson=o.course.lessons[o.index];const f=(req.query.lang==='es'?lesson?.es:lesson)?.narration?.[g];if(typeof f!=='string'||!/^[a-zA-Z0-9_-]+\.(mp3|m4a|wav)$/.test(f))return err(res,'Audio unavailable',404);if(storage.pool&&/^wavenet-[a-f0-9]{64}\.mp3$/.test(f))return sendWaveNetTrack(storage.pool,f,req,res).catch(next);const root=o.course.demo?path.resolve('demo-audio'):path.resolve(path.dirname(file),'audio');if(!fs.existsSync(path.join(root,f)))return err(res,'Audio file missing',404);res.sendFile(f,{root});});app.post('/api/order/:id/tick',(req,res)=>{const o=req.order;if(o.paid&&!o.cert&&!completed(o)){const now=Date.now(),d=now-o.last;if(d>=4000){if(d<=10000)o.elapsed=Math.min(required(o),o.elapsed+Math.floor(Math.min(d,5000)/1000));o.last=now;save()}}res.json(state(o))});app.post('/api/order/:id/answer',(req,res)=>{const o=req.order;if(!o.paid||o.cert||completed(o)||o.elapsed<required(o))return err(res,'Complete minimum lesson time first');const lesson=o.course.lessons[o.index];
+const answers=req.body?.choices;
+const correct=lesson.quiz
+  ? Array.isArray(answers)&&answers.length===lesson.quiz.length&&lesson.quiz.every((item,i)=>answers[i]===item.correct)
+  : req.body?.choice===lesson.correct;
+if(!correct)return err(res,'Review the lesson and try again');o.index++;o.elapsed=0;o.last=0;if(completed(o)&&canIssue(o))o.cert={id:uid(),name:o.acceptance?.legalName||req.user.name,title:o.course.title,hours:o.course.demo?0:o.course.hours,demo:o.course.demo,date:new Date().toISOString().slice(0,10)};save();res.json(state(o))});
 app.post('/api/order/:id/paypal-confirm',async(req,res)=>{
   const o=req.order;
   if(o.method!=='paypal'||!o.checkout||!paypal)return err(res,'PayPal checkout unavailable');
@@ -186,6 +191,12 @@ app.post('/api/admin/course/approve', (req, res) => {
         Number.isInteger(lesson.minutes) && lesson.minutes > 0) ||
       course.lessons.reduce((minutes, lesson) => minutes + lesson.minutes, 0) !== course.hours * 60) {
     return err(res, 'Review draft needs complete bilingual lessons, valid checkpoints, and matching course time', 409);
+  }
+
+  try {
+    course.lessons.forEach((lesson, index) => validateHourlyQuiz(lesson, 'Lesson ' + (index + 1)));
+  } catch (error) {
+    return err(res, error.message, 409);
   }
 
   course.reviewed = true;
