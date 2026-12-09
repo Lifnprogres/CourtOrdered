@@ -291,6 +291,18 @@ const spanish = {
   "Choose valid JSON draft files.": "Selecciona archivos de borradores JSON válidos.",
   "{added} drafts imported · {unchanged} already present": "{added} borradores importados · {unchanged} ya existentes",
   "Upload between 1 and 30 course drafts": "Sube entre 1 y 30 borradores de cursos",
+  "Rate this course (optional)": "Calificar este curso (opcional)",
+  "Reflect on this hour (optional)": "Reflexión sobre esta hora (opcional)",
+  "Your feedback does not affect your score or completion. Leave out names, case details, and other personal information.": "Tu opinión no afecta tu puntaje ni la finalización del curso. Omite nombres, detalles del caso y otros datos personales.",
+  "Course rating": "Calificación del curso",
+  "Choose a rating": "Elige una calificación",
+  "What worked well or could improve?": "¿Qué funcionó bien o podría mejorar?",
+  "What was useful or unclear in this hour?": "¿Qué te resultó útil o poco claro en esta hora?",
+  "Save feedback": "Guardar opinión",
+  "Feedback saved.": "Se guardó tu opinión.",
+  "Feedback could not be saved. Please try again.": "No se pudo guardar tu opinión. Inténtalo de nuevo.",
+  "Feedback is temporarily unavailable.": "La opción de enviar opiniones no está disponible por el momento.",
+  "Export feedback": "Exportar opiniones",
 };
 
 export function storeText(locale, label) {

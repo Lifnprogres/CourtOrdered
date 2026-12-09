@@ -120,7 +120,7 @@ if(!c.demo&&method==='zelle'){
 const completed=o=>o.index>=o.course.lessons.length;
 const approvedCertificateCourses=new Set((process.env.APPROVED_CERTIFICATE_COURSES||'').split(',').map(id=>id.trim()).filter(Boolean));
 const canIssue=o=>o.course.demo||(process.env.ENABLE_OFFICIAL_CERTIFICATES==='true'&&approvedCertificateCourses.has(o.course.id)&&o.course.reviewed===true&&o.acceptance?.confirmed===true&&!regulated.has(o.course.category));
-const required=o=>o.course.demo?15:o.course.lessons[o.index]?.minutes*60||0;const state=o=>({id:o.id,reference:o.paymentCode??(!o.paid?o.reference:undefined)??o.id,zelleRequestSentAt:o.zelleRequestSentAt,paid:o.paid,method:o.method,amount:o.amount,approvalUrl:o.method==='paypal'&&!o.paid?o.approvalUrl:undefined,refund:o.refund,index:o.index,elapsed:o.elapsed,required:required(o),cert:o.cert,course:o.paid?publicCourse(o.course):{title:o.course.title,titleEs:o.course.titleEs,hours:o.course.hours,lessons:[]},paymentEmail:o.method==='zelle'&&!o.paid?o.paymentEmail??db.users[o.user]?.email:undefined,zelle:o.method==='zelle'&&!o.paid&&zelleEnabled?process.env.ZELLE_RECIPIENT:null});app.use('/api/order/:id',(req,res,next)=>{const o=db.orders[req.params.id];if(!o||o.user!==req.user.id)return err(res,'Order not found',404);req.order=o;next()});app.get('/api/order/:id',(req,res)=>res.json(state(req.order)));app.get('/api/order/:id/chirp/:voice/:segment',(req,res)=>{
+const required=o=>o.course.demo?15:o.course.lessons[o.index]?.minutes*60||0;const state=o=>({id:o.id,reference:o.paymentCode??(!o.paid?o.reference:undefined)??o.id,zelleRequestSentAt:o.zelleRequestSentAt,paid:o.paid,method:o.method,amount:o.amount,approvalUrl:o.method==='paypal'&&!o.paid?o.approvalUrl:undefined,refund:o.refund,index:o.index,elapsed:o.elapsed,required:required(o),cert:o.cert,completed:completed(o),course:o.paid?publicCourse(o.course):{title:o.course.title,titleEs:o.course.titleEs,hours:o.course.hours,lessons:[]},paymentEmail:o.method==='zelle'&&!o.paid?o.paymentEmail??db.users[o.user]?.email:undefined,zelle:o.method==='zelle'&&!o.paid&&zelleEnabled?process.env.ZELLE_RECIPIENT:null});app.use('/api/order/:id',(req,res,next)=>{const o=db.orders[req.params.id];if(!o||o.user!==req.user.id)return err(res,'Order not found',404);req.order=o;next()});app.get('/api/order/:id',(req,res)=>res.json(state(req.order)));app.get('/api/order/:id/chirp/:voice/:segment',(req,res)=>{
   const order=req.order;
   if(!order.paid)return err(res,'Narration unavailable',404);
   return serveChirp(req,res,order.course.lessons[order.index]);
@@ -155,6 +155,35 @@ const correct=lesson.quiz
   ? Array.isArray(answers)&&answers.length===lesson.quiz.length&&lesson.quiz.every((item,i)=>answers[i]===item.correct)
   : req.body?.choice===lesson.correct;
 if(!correct)return err(res,'Review the lesson and try again');o.index++;o.elapsed=0;o.last=0;delete o.recordedTiming;if(completed(o)&&canIssue(o))o.cert={id:uid(),name:o.acceptance?.legalName||req.user.name,title:o.course.title,hours:o.course.demo?0:o.course.hours,demo:o.course.demo,date:new Date().toISOString().slice(0,10)};save();res.json(state(o))});
+app.get('/api/order/:id/feedback', (req, res) => {
+  if (!req.order.paid || req.order.course.demo) return err(res, 'Course feedback is unavailable', 403);
+  return res.json(req.order.feedback ?? {});
+});
+app.post('/api/order/:id/feedback', (req, res) => {
+  const order = req.order;
+  if (!order.paid || order.course.demo) return err(res, 'Course feedback is unavailable', 403);
+  const { lessonIndex, reflection, rating, comment } = req.body ?? {};
+  if (lessonIndex !== undefined) {
+    if (!Number.isInteger(lessonIndex) || lessonIndex < 0 || !order.course.lessons[lessonIndex] ||
+        !(lessonIndex < order.index || (lessonIndex === order.index && order.elapsed >= required(order)))) {
+      return err(res, 'Reflection opens after the minimum lesson time', 409);
+    }
+    if (typeof reflection !== 'string' || !reflection.trim() || reflection.length > 1000) {
+      return err(res, 'Enter an optional reflection of 1–1,000 characters');
+    }
+    (order.feedback ??= {}).reflections ??= {};
+    order.feedback.reflections[lessonIndex] = reflection.trim();
+  } else {
+    if (!completed(order)) return err(res, 'Course feedback opens after completion', 409);
+    if (rating !== undefined && (!Number.isInteger(rating) || rating < 1 || rating > 5)) return err(res, 'Choose a rating from 1 to 5');
+    if (typeof comment !== 'string' || comment.length > 1500 || (rating === undefined && !comment.trim())) {
+      return err(res, 'Enter a rating or a comment of up to 1,500 characters');
+    }
+    (order.feedback ??= {}).survey = { rating, comment: comment.trim() };
+  }
+  save();
+  return res.json(order.feedback);
+});
 app.post('/api/order/:id/paypal-confirm',async(req,res)=>{
   const o=req.order;
   if(o.method!=='paypal'||!o.checkout||!paypal)return err(res,'PayPal checkout unavailable');
@@ -172,6 +201,13 @@ app.post('/api/order/:id/paypal-confirm',async(req,res)=>{
   }catch{err(res,'PayPal confirmation unavailable. Check payment status again.',503)}
 });
 app.post('/api/order/:id/refund',(req,res)=>{const o=req.order;if(!o.paid||o.course.demo||o.refund)return err(res,'Refund request unavailable');const reason=String(req.body.reason||'').trim();if(!reason)return err(res,'Describe the rejection');o.refund={status:'requested',reason:reason.slice(0,2000),requestedAt:new Date().toISOString()};save();res.json(state(o))});app.use('/api/admin',(req,res,next)=>req.user.admin?next():err(res,'Administrator only',403));mountSupport(app,db,save,mailer.enqueue);
+app.get('/api/admin/course-feedback', (req, res) => {
+  const courseId = req.query.courseId;
+  if (typeof courseId !== 'string' || !Object.hasOwn(db.courses, courseId)) return err(res, 'Choose an existing course');
+  const feedback = Object.values(db.orders).filter(order => order.paid && order.feedback && order.course.id === courseId)
+    .map(order => ({ reflections: order.feedback.reflections, survey: order.feedback.survey }));
+  return res.json({ courseId, feedback });
+});
 app.get('/api/admin/report',(req,res)=>{const range=req.query.range;
 const days={'7d':7,'30d':30,'90d':90};
 const start=range==='ytd'?Date.UTC(new Date().getUTCFullYear(),0,1):Object.hasOwn(days,range)?Date.now()-days[range]*86400000:-Infinity;

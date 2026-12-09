@@ -204,6 +204,7 @@ export function ClientPortal({
                       )}
                       {item.status === 'completed' && <button className="btn-secondary sm" onClick={() => onManageCertificate(item.id)}>{label("Certificate details &amp; refund")}</button>
                       }
+                      {item.status === 'completed' && !item.demo && <button className="btn-secondary sm" onClick={() => onResumeCourse(item)}>{label('Rate this course (optional)')}</button>}
 
                     </div>
                   </div>
