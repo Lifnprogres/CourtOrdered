@@ -183,7 +183,7 @@ export function AdminPortal({
     <div className="admin-shell">
       {/* Separate Admin Sidebar */}
       <aside className="admin-sidebar">
-        <div>
+        <div className="admin-sidebar-navigation">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 10px 24px', borderBottom: '1px solid rgba(255,255,255,0.12)', marginBottom: 18 }}>
             <div className="brand-mark"><BrandLogoIcon /></div>
             <div>
@@ -209,7 +209,7 @@ export function AdminPortal({
           </button>
         </div>
 
-        <button className="admin-nav-btn" onClick={onExitAdmin} style={{ borderTop: '1px solid rgba(255,255,255,0.12)', paddingTop: 14 }}>
+        <button className="admin-nav-btn admin-exit-btn" type="button" onClick={onExitAdmin}>
           <span>&larr; Exit Admin View</span>
         </button>
       </aside>

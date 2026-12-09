@@ -410,12 +410,28 @@ a { color: inherit; text-decoration: none; }
   background: var(--bg-subtle);
 }
 .admin-sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  height: 100dvh;
   background: var(--navy);
   color: #ffffff;
   padding: 24px 16px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+}
+.admin-sidebar-navigation {
+  min-height: 0;
+  overflow-y: auto;
+}
+.admin-sidebar .admin-exit-btn {
+  flex: none;
+  margin-top: 8px;
+  margin-bottom: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  padding-top: 14px;
 }
 .admin-nav-btn {
   width: 100%;
@@ -580,7 +596,20 @@ a { color: inherit; text-decoration: none; }
 }
 @media (max-width: 900px) {
   .admin-shell { grid-template-columns: 1fr; }
-  .admin-sidebar { padding: 16px; }
+  .admin-sidebar { position: static; height: auto; padding: 16px; }
+  .admin-sidebar .admin-exit-btn {
+    position: fixed;
+    right: max(16px, env(safe-area-inset-right));
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    z-index: 40;
+    width: auto;
+    padding: 11px 14px;
+    background: var(--navy);
+    color: #ffffff;
+    box-shadow: var(--shadow-md);
+  }
+  .admin-sidebar .admin-exit-btn:hover { background: var(--teal-hover); }
+  .admin-content { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
   .inbox-layout { grid-template-columns: 1fr; }
   .enrollment-grid { grid-template-columns: 1fr; }
   .category-grid { grid-template-columns: repeat(2, 1fr); }
