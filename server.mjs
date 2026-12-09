@@ -47,6 +47,14 @@ function newOrderReference(orders) {
 }
 
 app.get('/api/orders',(req,res)=>res.json(Object.values(db.orders).filter(o=>o.user===req.user.id).map(o=>({id:o.id,title:o.course.title,hours:o.course.hours,category:o.course.category,demo:o.course.demo,progress:completed(o)?100:Math.min(99,Math.floor(100*(o.index+(o.elapsed/(required(o)||1)))/o.course.lessons.length)),paid:o.paid,method:o.method,amount:o.amount,totalLessons:o.course.lessons.length,completedLessons:o.index,currentLessonTitle:o.paid?o.course.lessons[o.index]?.title:undefined,refund:o.refund,completed:completed(o),cert:o.cert}))));app.post('/api/buy',async(req,res)=>{try{const c=db.courses[req.body.id],method=req.body.method;if(!c||!sellable(c))return err(res,'Course not available for purchase');const existing=Object.values(db.orders).find(o=>o.user===req.user.id&&o.course.id===c.id&&o.paid);if(existing)return res.json({id:existing.id});if(!c.demo&&!['stripe','zelle','paypal'].includes(method))return err(res,'Choose a payment method');if(!c.demo&&method==='zelle'&&!zelleEnabled)return err(res,'Zelle not configured');if(!c.demo&&(req.body.acceptance?.confirmed!==true||!String(req.body.acceptance?.legalName||'').trim()||!String(req.body.acceptance?.city||'').trim()||!String(req.body.acceptance?.state||'').trim()||!String(req.body.acceptance?.authority||'').trim()||!req.body.acceptance?.date||req.body.acceptance.date>new Date().toISOString().slice(0,10)))return err(res,'Confirm court acceptance before purchase');if(!c.demo&&method==='paypal'&&!paypal)return err(res,'PayPal not configured');if(!c.demo&&method==='stripe'&&!cardEnabled)return err(res,'Stripe not configured');let paymentEmail;
+const queueZelleReceipt=order=>{
+  if(order.zelleRequestSentAt||order.zelleReceiptEmail===order.paymentEmail) return;
+  order.paymentLocale=req.body.locale==='es'?'es':'en';
+  if(mailer.enqueue('zelleOrder',order.paymentEmail,order)){
+    order.zelleReceiptEmail=order.paymentEmail;
+    save();
+  }
+};
 if(!c.demo&&method==='zelle'){
   paymentEmail=String(req.body.acceptance?.paymentEmail??'').trim();
   if(paymentEmail.length>254||!/^\S+@\S+\.\S+$/.test(paymentEmail))return err(res,'Enter a valid email for the Zelle payment request');
@@ -56,9 +64,10 @@ if(!c.demo&&method==='zelle'){
       pending.paymentEmail=paymentEmail;
       save();
     }
+    queueZelleReceipt(pending);
     return res.json({id:pending.id});
   }
-}const o={id:uid(),user:req.user.id,course:structuredClone(c),amount:coursePriceCents(c,c.demo?'demo':method),method:c.demo?'demo':method,paid:c.demo,index:0,elapsed:0,last:0,acceptance:c.demo?null:{legalName:String(req.body.acceptance.legalName).trim().slice(0,120),city:String(req.body.acceptance.city).trim().slice(0,120),state:String(req.body.acceptance.state).trim().slice(0,40),authority:String(req.body.acceptance.authority).slice(0,200),date:String(req.body.acceptance.date).slice(0,10),confirmed:true,policy,recordedAt:new Date().toISOString()},created:new Date().toISOString()};if(o.method==='zelle'){o.paymentCode=newOrderReference(db.orders);o.paymentEmail=paymentEmail;}db.orders[o.id]=o;save();if(o.method==='paypal'){
+}const o={id:uid(),user:req.user.id,course:structuredClone(c),amount:coursePriceCents(c,c.demo?'demo':method),method:c.demo?'demo':method,paid:c.demo,index:0,elapsed:0,last:0,acceptance:c.demo?null:{legalName:String(req.body.acceptance.legalName).trim().slice(0,120),city:String(req.body.acceptance.city).trim().slice(0,120),state:String(req.body.acceptance.state).trim().slice(0,40),authority:String(req.body.acceptance.authority).slice(0,200),date:String(req.body.acceptance.date).slice(0,10),confirmed:true,policy,recordedAt:new Date().toISOString()},created:new Date().toISOString()};if(o.method==='zelle'){o.paymentCode=newOrderReference(db.orders);o.paymentEmail=paymentEmail;}db.orders[o.id]=o;save();if(o.method==='zelle')queueZelleReceipt(o);if(o.method==='paypal'){
   const session=await paypal.create(o,base,req.body.locale);
   o.checkout=session.id;
   o.approvalUrl=session.url;
@@ -146,7 +155,10 @@ app.post('/api/admin/zelle-request-sent',(req,res)=>{
   if(!zelleEnabled||!order||order.method!=='zelle'||order.paid) return err(res,'Pending Zelle order required');
   order.paymentEmail??=db.users[order.user]?.email;
   if(!order.paymentEmail) return err(res,'Customer email unavailable');
-  order.zelleRequestSentAt??=new Date().toISOString();
+  if(!order.zelleRequestSentAt){
+    order.zelleRequestSentAt=new Date().toISOString();
+    mailer.enqueue('zelleRequestSent',order.paymentEmail,order);
+  }
   save();
   res.json({ok:true});
 });

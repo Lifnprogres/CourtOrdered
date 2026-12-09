@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { checkoutCourseTitle } from './src/pricing.mjs';
 
 const messages = {
   welcome: ['Welcome to CourtOrdered.me', 'Your account is ready. Sign in to browse courses and manage your account.'],
@@ -6,8 +7,34 @@ const messages = {
   payment: ['Your enrollment is ready', 'Your payment was confirmed. Sign in to CourtOrdered.me to open your course.'],
 };
 
+function zelleMessage(kind, order) {
+  const spanish = order.paymentLocale === 'es';
+  const course = checkoutCourseTitle(order.course, order.paymentLocale);
+  const amount = new Intl.NumberFormat(spanish ? 'es-US' : 'en-US', {
+    style: 'currency', currency: 'USD'
+  }).format(order.amount / 100);
+  const reference = order.paymentCode ?? order.id;
+  const sent = kind === 'zelleRequestSent';
+  if (spanish) {
+    return [
+      sent ? 'Tu solicitud de pago por Zelle · CourtOrdered.me' : 'Recibimos tu pedido por Zelle · CourtOrdered.me',
+      course + ' · ' + amount + '\nReferencia: ' + reference + '\n\n' +
+      (sent
+        ? 'Company Pro LLC marcó tu solicitud de pago por Zelle como enviada. Revisa tu banco o aplicación de Zelle.'
+        : 'Company Pro LLC enviará una solicitud de pago a través de Zelle. Espera a recibir esa solicitud antes de pagar.')
+    ];
+  }
+  return [
+    sent ? 'Your Zelle payment request · CourtOrdered.me' : 'We received your Zelle order · CourtOrdered.me',
+    course + ' · ' + amount + '\nOrder reference: ' + reference + '\n\n' +
+    (sent
+      ? 'Company Pro LLC marked your Zelle payment request as sent. Check your bank or Zelle app.'
+      : 'Company Pro LLC will send a payment request through Zelle. Wait for that request before paying.')
+  ];
+}
+
 export function configureEmail(storage) {
-  if (process.env.ENABLE_EMAIL !== 'true') return { enqueue() {}, start() {} };
+  if (process.env.ENABLE_EMAIL !== 'true') return { enqueue() { return false; }, start() {} };
 
   const key = process.env.RESEND_API_KEY?.trim();
   const from = process.env.EMAIL_FROM?.trim();
@@ -15,12 +42,13 @@ export function configureEmail(storage) {
     throw new Error('Automated email requires PostgreSQL, RESEND_API_KEY and EMAIL_FROM');
   }
 
-  function enqueue(kind, to) {
-    if (!to) return;
+  function enqueue(kind, to, order) {
+    if (!to) return false;
     const id = randomUUID();
-    const [subject, text] = messages[kind];
+    const [subject, text] = order ? zelleMessage(kind, order) : messages[kind];
     storage.db.emailOutbox[id] = { id, from, to, subject, text, attempts: 0, next: Date.now() };
     storage.save();
+    return true;
   }
 
   let busy = false;
