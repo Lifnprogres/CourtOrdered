@@ -50,7 +50,7 @@ function usesAppleVoices() {
     /Macintosh|iPhone|iPad|iPod/.test(navigator.userAgent);
 }
 
-export default function Narration({ lesson, orderId, trialIndex = null, locale = 'en' }) {
+export default function Narration({ lesson, orderId, trialIndex = null, locale = 'en', recordedPlayback, lessonIndex }) {
   const t = label => storeText(locale, label);
   const language = lesson.language === 'es' ? 'es' : 'en';
   const transcript = lesson.narrationScript?.trim() || lesson.text || '';
@@ -139,6 +139,23 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
       synth.cancel();
     };
   }, []);
+
+  useEffect(() => {
+    const media = audio.current;
+    if (!recordedPlayback || !stored || !media) return;
+    const tracker = { media, session: crypto.randomUUID(), voice: recording, language, index: lessonIndex, maxRate: rate };
+    recordedPlayback.current = tracker;
+    const keepRate = () => { tracker.maxRate = Math.max(tracker.maxRate, media.playbackRate); };
+    media.addEventListener('ratechange', keepRate);
+    if ('mediaSession' in navigator && typeof MediaMetadata === 'function') {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: lesson.title, artist: 'CourtOrdered.me' });
+    }
+    return () => {
+      media.removeEventListener('ratechange', keepRate);
+      if (recordedPlayback.current === tracker) recordedPlayback.current = null;
+      if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
+    };
+  }, [recordedPlayback, stored, file, recording, language, lessonIndex, lesson.title]);
 
   useEffect(() => {
     if (audio.current) audio.current.playbackRate = rate;
@@ -398,6 +415,7 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
       <button type="button" className="btn-secondary" onClick={() => { stop(); offset.current = 0; setReading({ position: 0, word: null }); }}>{t('Stop / restart')}</button>
     </div>}
     <p className="narration-help">{t('Voice settings are saved on this device. Playback speed does not shorten the required instructional timer.')}</p>
+    {stored && recordedPlayback && <p className="narration-help">{t("Recorded audio counts while it plays. If you are driving, wait until safely parked to answer the quiz.")}</p>}
     {status && <p role="status">{status}</p>}
     {!stored && paragraph && <section className="narration-read-along" aria-label={t('Follow along')}>
       <h4>{t('Follow along')}</h4>

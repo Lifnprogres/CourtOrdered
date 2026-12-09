@@ -92,7 +92,7 @@ function Certificate({ cert, locale }) {
   </div>;
 }
 
-function Lesson({ order, onSubmit, busy, trial = false, locale }) {
+function Lesson({ order, onSubmit, busy, trial = false, locale, recordedPlayback }) {
   const t = label => storeText(locale, label);
   const [mode, setMode] = useState('read');
   const [choices, setChoices] = useState([]);
@@ -112,7 +112,7 @@ function Lesson({ order, onSubmit, busy, trial = false, locale }) {
       <button className={'mode-tab' + (mode === 'read' ? ' active' : '')} aria-pressed={mode === 'read'} onClick={() => setMode('read')}><BookIcon /> {t('Read')}</button>
       <button className={'mode-tab' + (mode === 'listen' ? ' active' : '')} aria-pressed={mode === 'listen'} onClick={() => setMode('listen')}><HeadphonesIcon /> {t('Listen')}</button>
     </div><span className="shared-timer-note">{t("Both modes count toward the same timed lesson.")}</span></div>
-    <div className="lesson-card">{mode === 'read' ? <div className="read-body lesson-reading">{lesson.text}</div> : <div><div className="audio-narrator">{t('Audio Narration')} · {t('Chapter')} {order.index + 1}</div><div className="audio-title">{lesson.title}</div><Narration key={order.id + ':' + order.index + ':' + (lesson.language ?? 'en')} locale={locale} lesson={lesson} orderId={order.id} trialIndex={trial ? order.index : null} /></div>}</div>
+    <div className="lesson-card">{mode === 'read' ? <div className="read-body lesson-reading">{lesson.text}</div> : <div><div className="audio-narrator">{t('Audio Narration')} · {t('Chapter')} {order.index + 1}</div><div className="audio-title">{lesson.title}</div><Narration key={order.id + ':' + order.index + ':' + (lesson.language ?? 'en')} locale={locale} lesson={lesson} orderId={order.id} trialIndex={trial ? order.index : null} recordedPlayback={recordedPlayback} lessonIndex={order.index} /></div>}</div>
     <form className="checkpoint-card" onSubmit={event => {
       event.preventDefault();
       if (!quizLocked && answersReady && !busy) onSubmit(lesson.quiz ? choices : choices[0]);
@@ -179,6 +179,7 @@ function App() {
   const [me, setMe] = useState(null);
   const [catalog, setCatalog] = useState([]);
   const [orders, setOrders] = useState([]);
+  const recordedPlayback = useRef(null);
   const [order, setOrder] = useState(null);
   const [threads, setThreads] = useState([]);
   const [staffThreads, setStaffThreads] = useState([]);
@@ -267,17 +268,40 @@ function App() {
     let active = true;
     let ticking = false;
     const id = order.id;
-    const interval = setInterval(async () => {
-      if (document.visibilityState !== 'visible' || ticking) return;
+    async function tick() {
+      const tracker = recordedPlayback.current;
+      if (ticking || (!tracker && document.visibilityState !== 'visible')) return;
       ticking = true;
       try {
-        const next = await api('order/' + id + '/tick', {});
+        let body = {};
+        if (tracker?.index === order.index) {
+          const { media, maxRate, session, index, voice, language } = tracker;
+          const ranges = media.played;
+          let seconds = 0;
+          for (let i = 0; i < ranges.length; i++) seconds += ranges.end(i) - ranges.start(i);
+          body = { recorded: { session, index, voice, language, seconds: seconds / maxRate } };
+        }
+        const next = await api('order/' + id + '/tick', body);
         if (active) setOrder(current => current?.id === id && current.index === next.index ? next : current);
       } catch (error) {
-        if (active) setMessage(error.message);
+        if (active && document.visibilityState === 'visible') setMessage(error.message);
       } finally { ticking = false; }
-    }, 5000);
-    return () => { active = false; clearInterval(interval); };
+    }
+    const mediaEvents = ['playing', 'pause', 'ended'];
+    const onMediaEvent = event => {
+      if (event.target === recordedPlayback.current?.media) void tick();
+    };
+    const interval = setInterval(tick, 5000);
+    for (const name of mediaEvents) document.addEventListener(name, onMediaEvent, true);
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('pageshow', tick);
+    return () => {
+      active = false;
+      clearInterval(interval);
+      for (const name of mediaEvents) document.removeEventListener(name, onMediaEvent, true);
+      document.removeEventListener('visibilitychange', tick);
+      window.removeEventListener('pageshow', tick);
+    };
   }, [page, order?.id, order?.paid, order?.index, order?.cert, order?.completed, busy]);
 
   const waitingOrderId = page === 'lesson' && !order?.paid && ['zelle', 'stripe'].includes(order?.method) ? order.id : null;
@@ -520,7 +544,7 @@ function App() {
         const reason = prompt('Describe the court rejection without including sensitive case details.');
         if (reason) run(async () => setOrder(await api('order/' + order.id + '/refund', { reason })));
       }}>Request full refund</button>)}</div>
-    </main> : order.completed ? <main className="container design-form"><h1>{t("Course completed")}</h1><p>{t("Your progress is recorded. No certificate was issued for this enrollment.")}</p></main> : <Lesson locale={locale} key={order.id + ':' + order.index} order={order} busy={busy} onSubmit={answer} />)}
+    </main> : order.completed ? <main className="container design-form"><h1>{t("Course completed")}</h1><p>{t("Your progress is recorded. No certificate was issued for this enrollment.")}</p></main> : <Lesson locale={locale} key={order.id + ':' + order.index} order={order} busy={busy} onSubmit={answer} recordedPlayback={recordedPlayback} />)}
     {page === 'verify' && <main className="container design-form"><h1>{t("Verify certificate")}</h1><form className="card no-print" onSubmit={event => {
       event.preventDefault(); setVerified(null);
       run(async () => setVerified(await api('verify/' + encodeURIComponent(verifyId.trim()))));
