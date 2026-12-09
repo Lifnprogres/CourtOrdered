@@ -135,6 +135,7 @@ const spanish = {
   "Audio Narration": "Narración de audio",
   "Chapter": "Capítulo",
   "Both modes count toward the same timed lesson.": "Ambos modos cuentan para el tiempo de la misma lección.",
+  "Recorded audio counts while it plays. If you are driving, wait until safely parked to answer the quiz.": "El audio grabado cuenta mientras se reproduce. Si estás conduciendo, espera hasta estacionarte en un lugar seguro para responder el cuestionario.",
   "Hourly quiz": "Cuestionario de la hora",
   "If you are driving, wait until safely parked to answer.": "Si estás conduciendo, espera hasta estacionarte en un lugar seguro para responder.",
   "This quiz opens at the end of the instructional hour.": "El cuestionario se abre al finalizar la hora de instrucción.",

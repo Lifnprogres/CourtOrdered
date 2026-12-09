@@ -1,3 +1,4 @@
+import { creditRecordedListening } from './recorded-timing.mjs';
 import { runWaveNetBatch, sendWaveNetTrack } from './wavenet-batch.mjs';
 import { configureChirpAudio } from './chirp-audio.mjs';
 import { chirpPreview, chirpVoices, narrationSegments } from './src/chirp-narration.mjs';
@@ -124,12 +125,36 @@ const required=o=>o.course.demo?15:o.course.lessons[o.index]?.minutes*60||0;cons
   if(!order.paid)return err(res,'Narration unavailable',404);
   return serveChirp(req,res,order.course.lessons[order.index]);
 });
-app.get('/api/order/:id/audio/:voice',async(req,res,next)=>{const o=req.order,g=req.params.voice;if(!o.paid||!['female','male'].includes(g))return err(res,'Audio unavailable',404);const lesson=o.course.lessons[o.index];const f=(req.query.lang==='es'?lesson?.es:lesson)?.narration?.[g];if(typeof f!=='string'||!/^[a-zA-Z0-9_-]+\.(mp3|m4a|wav)$/.test(f))return err(res,'Audio unavailable',404);if(storage.pool&&/^wavenet-[a-f0-9]{64}\.mp3$/.test(f))return sendWaveNetTrack(storage.pool,f,req,res).catch(next);const root=o.course.demo?path.resolve('demo-audio'):path.resolve(path.dirname(file),'audio');if(!fs.existsSync(path.join(root,f)))return err(res,'Audio file missing',404);res.sendFile(f,{root});});app.post('/api/order/:id/tick',(req,res)=>{const o=req.order;if(o.paid&&!o.cert&&!completed(o)){const now=Date.now(),d=now-o.last;if(d>=4000){if(d<=10000)o.elapsed=Math.min(required(o),o.elapsed+Math.floor(Math.min(d,5000)/1000));o.last=now;save()}}res.json(state(o))});app.post('/api/order/:id/answer',(req,res)=>{const o=req.order;if(!o.paid||o.cert||completed(o)||o.elapsed<required(o))return err(res,'Complete minimum lesson time first');const lesson=o.course.lessons[o.index];
+app.get('/api/order/:id/audio/:voice',async(req,res,next)=>{const o=req.order,g=req.params.voice;if(!o.paid||!['female','male'].includes(g))return err(res,'Audio unavailable',404);const lesson=o.course.lessons[o.index];const f=(req.query.lang==='es'?lesson?.es:lesson)?.narration?.[g];if(typeof f!=='string'||!/^[a-zA-Z0-9_-]+\.(mp3|m4a|wav)$/.test(f))return err(res,'Audio unavailable',404);if(storage.pool&&/^wavenet-[a-f0-9]{64}\.mp3$/.test(f))return sendWaveNetTrack(storage.pool,f,req,res).catch(next);const root=o.course.demo?path.resolve('demo-audio'):path.resolve(path.dirname(file),'audio');if(!fs.existsSync(path.join(root,f)))return err(res,'Audio file missing',404);res.sendFile(f,{root});});app.post('/api/order/:id/tick',(req,res)=>{
+  const o=req.order;
+  if(!o.paid||o.cert||completed(o))return res.json(state(o));
+  const report=req.body?.recorded;
+  if(report){
+    const lesson=o.course.lessons[o.index];
+    const tracks=report.language==='es'?lesson?.es?.narration:lesson?.narration;
+    if(!o.course.demo&&['female','male'].includes(report.voice)&&typeof tracks?.[report.voice]==='string'&&
+        creditRecordedListening(o,report,required(o)))save();
+    return res.json(state(o));
+  }
+  if(o.recordedTiming){
+    delete o.recordedTiming;
+    o.last=Date.now();
+    save();
+    return res.json(state(o));
+  }
+  const now=Date.now(),delta=now-o.last;
+  if(delta>=4000){
+    if(delta<=10000)o.elapsed=Math.min(required(o),o.elapsed+Math.floor(Math.min(delta,5000)/1000));
+    o.last=now;
+    save();
+  }
+  res.json(state(o));
+});app.post('/api/order/:id/answer',(req,res)=>{const o=req.order;if(!o.paid||o.cert||completed(o)||o.elapsed<required(o))return err(res,'Complete minimum lesson time first');const lesson=o.course.lessons[o.index];
 const answers=req.body?.choices;
 const correct=lesson.quiz
   ? Array.isArray(answers)&&answers.length===lesson.quiz.length&&lesson.quiz.every((item,i)=>answers[i]===item.correct)
   : req.body?.choice===lesson.correct;
-if(!correct)return err(res,'Review the lesson and try again');o.index++;o.elapsed=0;o.last=0;if(completed(o)&&canIssue(o))o.cert={id:uid(),name:o.acceptance?.legalName||req.user.name,title:o.course.title,hours:o.course.demo?0:o.course.hours,demo:o.course.demo,date:new Date().toISOString().slice(0,10)};save();res.json(state(o))});
+if(!correct)return err(res,'Review the lesson and try again');o.index++;o.elapsed=0;o.last=0;delete o.recordedTiming;if(completed(o)&&canIssue(o))o.cert={id:uid(),name:o.acceptance?.legalName||req.user.name,title:o.course.title,hours:o.course.demo?0:o.course.hours,demo:o.course.demo,date:new Date().toISOString().slice(0,10)};save();res.json(state(o))});
 app.post('/api/order/:id/paypal-confirm',async(req,res)=>{
   const o=req.order;
   if(o.method!=='paypal'||!o.checkout||!paypal)return err(res,'PayPal checkout unavailable');
