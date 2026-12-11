@@ -22,7 +22,14 @@ const clock = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).pad
 async function api(path, body) {
   const options = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
   const response = await fetch('/api/' + path, options);
-  const data = await response.json();
+  let data;
+  try {
+    if (!response.headers.get('content-type')?.includes('application/json')) throw new Error();
+    data = await response.json();
+  } catch {
+    console.error('Invalid API response', { endpoint: path.split('/')[0].split('?')[0], status: response.status });
+    throw new Error('The service is temporarily unavailable. Please try again.');
+  }
   if (!response.ok) throw new Error(data.error || 'Request failed');
   return data;
 }
@@ -239,6 +246,10 @@ function App() {
   const [staffThreads, setStaffThreads] = useState([]);
   const [staff, setStaff] = useState(null);
   const [message, setMessage] = useState('');
+  const [retry, setRetry] = useState(null);
+  const [loadingPortal, setLoadingPortal] = useState(false);
+  const [checkingPayment, setCheckingPayment] = useState(false);
+  const [paymentChecked, setPaymentChecked] = useState(false);
   const [intent, setIntent] = useState(null);
   const [register, setRegister] = useState(false);
   const [pending, setPending] = useState(null);
@@ -251,15 +262,17 @@ function App() {
     localStorage.setItem('courtordered-store-language', locale);
   }, [locale]);
 
-  async function run(action) {
+  async function run(action, canRetry = false) {
     setMessage('');
+    setRetry(null);
     try { return await action(); }
-    catch (error) { setMessage(error.message); return null; }
+    catch (error) { setMessage(error.message); if (canRetry) setRetry(() => action); return null; }
   }
 
   function navigate(next) {
     setPage(next);
     setMessage('');
+    setRetry(null);
     window.scrollTo(0, 0);
   }
 
@@ -275,47 +288,48 @@ function App() {
     const path = 'order/' + encodeURIComponent(id);
     const next = await api(path);
     setOrder(next);
+    setPaymentChecked(false);
     navigate('lesson');
     if (!next.paid && next.method === 'paypal' && new URLSearchParams(location.search).has('token')) {
       setOrder(await api(path + '/paypal-confirm', {}));
     }
   }
 
-  useEffect(() => {
-    run(async () => {
-      const [courses, user, providers] = await Promise.all([api('catalog'), api('me'), api('auth/providers').catch(() => ({}))]);
-      setGoogleEnabled(providers.google === true);
-      setCatalog(courses);
-      setMe(user);
-      const params = new URLSearchParams(location.search);
-      if (params.has('google')) {
-        const status = params.get('google');
-        params.delete('google');
-        history.replaceState(null, '', location.pathname + (params.size ? '?' + params : '') + location.hash);
-        if (status === 'success' || status === 'linked') await loadPortal('classes');
-        else {
-          navigate('account');
-          setMessage({
-            existing: 'This email already has a CourtOrdered account. Sign in with your password, then link Google from your library.',
-            'link-mismatch': 'To link Google, choose the Google account with the same email as your CourtOrdered account.',
-            'sign-in-first': 'Sign in to CourtOrdered before linking Google.',
-            cancelled: 'Google sign-in was cancelled.'
-          }[status] || 'Google sign-in is unavailable or could not be completed.');
-        }
-      } else if (params.get('library') === '1') {
-        if (user) await loadPortal('classes');
-        else openSignIn({ library: true });
-      } else if (params.get('trial') === '1') { navigate('trial'); }
-      else if (params.has('verify')) {
-        const id = params.get('verify');
-        setVerifyId(id); navigate('verify');
-        setVerified(await api('verify/' + encodeURIComponent(id)));
-      } else if (params.has('order')) {
-        if (user) await openOrder(params.get('order'));
-        else { setIntent({ order: params.get('order') }); navigate('account'); }
+  async function initialize() {
+    const [courses, user, providers] = await Promise.all([api('catalog'), api('me'), api('auth/providers').catch(() => ({}))]);
+    setGoogleEnabled(providers.google === true);
+    setCatalog(courses);
+    setMe(user);
+    const params = new URLSearchParams(location.search);
+    if (params.has('google')) {
+      const status = params.get('google');
+      params.delete('google');
+      history.replaceState(null, '', location.pathname + (params.size ? '?' + params : '') + location.hash);
+      if (status === 'success' || status === 'linked') await loadPortal('classes');
+      else {
+        navigate('account');
+        setMessage({
+          existing: 'This email already has a CourtOrdered account. Sign in with your password, then link Google from your library.',
+          'link-mismatch': 'To link Google, choose the Google account with the same email as your CourtOrdered account.',
+          'sign-in-first': 'Sign in to CourtOrdered before linking Google.',
+          cancelled: 'Google sign-in was cancelled.'
+        }[status] || 'Google sign-in is unavailable or could not be completed.');
       }
-    });
-  }, []);
+    } else if (params.get('library') === '1') {
+      if (user) await loadPortal('classes');
+      else openSignIn({ library: true });
+    } else if (params.get('trial') === '1') { navigate('trial'); }
+    else if (params.has('verify')) {
+      const id = params.get('verify');
+      setVerifyId(id); navigate('verify');
+      setVerified(await api('verify/' + encodeURIComponent(id)));
+    } else if (params.has('order')) {
+      if (user) await openOrder(params.get('order'));
+      else { setIntent({ order: params.get('order') }); navigate('account'); }
+    }
+  }
+
+  useEffect(() => { run(initialize, true); }, []);
 
   useEffect(() => {
     if (page !== 'lesson' || !order?.paid || order.cert || order.completed || busy) return undefined;
@@ -422,9 +436,27 @@ function App() {
     navigate('account');
   }
 
+  useEffect(() => {
+    if (!me || page !== 'catalog') return undefined;
+    let active = true;
+    api('orders').then(items => { if (active) setOrders(items); }).catch(() => {});
+    return () => { active = false; };
+  }, [me, page]);
+
+  const resumeOrder = orders.filter(item => item.paid && !item.completed && !item.cert && !item.demo)
+    .sort((first, second) => (second.lastActivity || 0) - (first.lastActivity || 0) || second.progress - first.progress)[0];
+
   async function loadPortal(tab) {
-    const [items, conversations] = await Promise.all([api('orders'), api('support')]);
-    setOrders(items); setThreads(conversations); setPortalTab(tab); navigate('portal');
+    setLoadingPortal(true);
+    try {
+      const [items, conversations] = await Promise.all([api('orders'), api('support')]);
+      setOrders(items);
+      setThreads(conversations);
+      setPortalTab(tab);
+      navigate('portal');
+    } finally {
+      setLoadingPortal(false);
+    }
   }
 
   async function refreshAdmin() {
@@ -505,16 +537,17 @@ function App() {
         }
         setQuery(event.target.value); navigate('catalog');
       }}
-      openPortal={tab => me ? run(() => loadPortal(tab)) : openSignIn({ tab })}
+      openPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })}
       openAdmin={() => run(async () => { await refreshAdmin(); navigate('admin'); })}
       onVerify={() => navigate('verify')} onSignIn={() => openSignIn()}
       onSignOut={() => run(async () => { await api('logout', {}); setMe(null); setOrders([]); setOrder(null); setThreads([]); setStaffThreads([]); setStaff(null); setPending(null); browse(); })} />}
-    {message && <p className="design-error no-print" role="alert">{t(message)}</p>}
-    {page === 'catalog' && <main><Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} /></main>}
+    {loadingPortal && <p className="container" role="status">{t('Loading your account…')}</p>}
+    {message && <div className="design-error no-print" role="alert">{t(message)} {retry && <button className="btn-secondary" onClick={() => run(retry, true)}>{t('Try again')}</button>}</div>}
+    {page === 'catalog' && <main><Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} resumeOrder={resumeOrder && clientOrder(resumeOrder)} onResume={() => run(() => openOrder(resumeOrder.id), true)} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} /></main>}
     {page === 'trial' && <GuestTrial locale={locale} onExit={browse} onRegister={() => { if (me) {browse(); return;} setIntent(null); setRegister(true); navigate('account'); }} />}
     {page === 'portal' && me && <ClientPortal lang={locale} activeTab={portalTab} setActiveTab={setPortalTab}
       enrollments={orders.map(clientOrder)} certificates={orders.filter(item => item.cert).map(item => certificateFromApi(item.cert))}
-      threads={threads} onBrowse={browse} onRefresh={() => run(() => loadPortal(portalTab))}
+      threads={threads} onBrowse={browse} onRefresh={() => run(() => loadPortal(portalTab), true)}
       onResumeCourse={item => run(() => openOrder(item.id))} onPayPending={id => run(() => openOrder(id))}
       onManageCertificate={id => run(() => openOrder(id))}
       onCreateThread={data => updateThread('support', data)}
@@ -588,12 +621,16 @@ function App() {
       </form>
     </main>}
     {page === 'lesson' && order && (!order.paid ? <main className="container design-form"><h1>{t(order.method === 'zelle' && order.zelle ? "Check your email to finish payment" : "Awaiting payment")}</h1><p>{checkoutCourseTitle(order.course, locale)} · {money(order.amount)}</p>
+      <dl className="payment-summary">
+        <div><dt>{t('Order reference')}</dt><dd>{order.reference ?? order.id}</dd></div>
+        <div><dt>{t('Payment status')}</dt><dd>{t('Awaiting payment')}</dd></div>
+      </dl>
       {order.method === 'zelle' ? order.zelle ? <>
         <p>{t("Check {email} for your order email. Select Pay here to review your payment details, then finish the payment in your banking app.")
           .replace('{email}', order.paymentEmail ?? '')}</p>
         <p>{t("Open Zelle in your banking app and send {amount} to {recipient} for Company Pro LLC.")
           .replace('{amount}', money(order.amount)).replace('{recipient}', order.zelle)}</p>
-        <p>{t("Enter this order number in the payment memo or notes.")} <strong>{order.reference ?? order.id}</strong></p>
+        <p>{t("Use the order reference above in the payment memo or notes.")}</p>
         {order.zelleRequestSentAt && <p>{t("If you already paid or are paying an existing Zelle request, avoid sending a second payment.")}</p>}
         <p>{t("Your course will appear in My Classes as awaiting payment until we confirm your payment.")}</p>
         <p><button type="button" className="btn-primary" onClick={() => run(() => loadPortal('classes'))}>{t("Go to my library")}</button></p>
@@ -601,12 +638,20 @@ function App() {
         <p>{t("Waiting for PayPal confirmation.")}</p>
         {order.approvalUrl && <a className="btn-secondary" href={order.approvalUrl}>{t("Continue to PayPal")}</a>}
       </> : <p>{t("Waiting for Stripe confirmation.")}</p>}
-      <button className="btn-secondary" onClick={() => run(async () => {
-        const path = 'order/' + encodeURIComponent(order.id);
-        const next = order.method === 'paypal' ? await api(path + '/paypal-confirm', {}) : await api(path);
-        if (next.paid && next.method === 'zelle') await loadPortal('classes');
-        setOrder(next);
-      })}>{t("Check payment status")}</button>
+      <button className="btn-secondary" disabled={checkingPayment} onClick={() => run(async () => {
+        setCheckingPayment(true);
+        setPaymentChecked(false);
+        try {
+          const path = 'order/' + encodeURIComponent(order.id);
+          const next = order.method === 'paypal' ? await api(path + '/paypal-confirm', {}) : await api(path);
+          setOrder(next);
+          setPaymentChecked(true);
+          if (next.paid && next.method === 'zelle') await loadPortal('classes');
+        } finally {
+          setCheckingPayment(false);
+        }
+      })}>{t(checkingPayment ? 'Checking payment…' : 'Check payment status')}</button>
+      {paymentChecked && <p role="status">{t('Payment has not been confirmed yet.')}</p>}
     </main> : order.cert ? <main className="container design-form"><Certificate locale={locale} cert={order.cert} /><div className="design-actions no-print"><button className="btn-primary" onClick={() => window.print()}>{t("Print / Save PDF")}</button><a className="link-action" href={'/?verify=' + order.cert.id}>{t("Verification link")}</a>
       {!order.cert.demo && (order.refund ? <span>{t('Refund')} · {t(order.refund.status)}</span> : <button className="btn-secondary" onClick={() => {
         const reason = prompt('Describe the court rejection without including sensitive case details.');

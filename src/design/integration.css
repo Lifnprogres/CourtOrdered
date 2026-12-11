@@ -192,3 +192,25 @@ button:focus-visible, a:focus-visible { outline: 2px solid #0d7377; outline-offs
 }
 
 .hourly-quiz-question > legend { width: 100%; }
+
+.duration-track.duration-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  overflow: visible;
+  padding-inline: 0;
+}
+.duration-grid .duration-card { min-width: 0; width: 100%; min-height: 94px; padding: 14px; }
+.enroll-actions p { margin: 0; font-size: .875rem; }
+.hero-art-card .btn-secondary { align-self: flex-start; margin-top: 1rem; }
+.payment-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  padding: 1rem;
+  background: #f1f5f9;
+  border-radius: .75rem;
+  overflow-wrap: anywhere;
+}
+.payment-summary div { min-width: 0; }
+.payment-summary dt { font-weight: 700; }
+.payment-summary dd { margin: .25rem 0 0; }

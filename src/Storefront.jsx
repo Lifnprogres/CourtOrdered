@@ -1,6 +1,6 @@
 import { localizeCourseTitle } from './lesson-language.mjs';
 import { coursePriceCents, ZELLE_DISCOUNT_PERCENT } from './pricing.mjs';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BookIcon, HeadphonesIcon } from './design/shared/Icons.jsx';
 import icons from './design/category-icons.json';
 import { storeText } from './store-language.js';
@@ -42,13 +42,10 @@ function TopicTile({ topic, open, locale }) {
 function DurationPicker({ topic, checkout, locale }) {
   const t = label => storeText(locale, label);
   const [selectedId, setSelectedId] = useState(() => topic.courses.find(course => course.sellable)?.id ?? topic.courses[0].id);
-  const ladder = useRef(null);
+  const [showDurations, setShowDurations] = useState(false);
   const selected = topic.courses.find(course => course.id === selectedId) ?? topic.courses[0];
-
-  function scroll(direction) {
-    const rail = ladder.current;
-    rail.scrollBy({ left: direction * rail.clientWidth * 0.75 });
-  }
+  const common = topic.courses.slice(0, 4);
+  const visible = showDurations ? topic.courses : [...common, ...(!common.includes(selected) ? [selected] : [])];
 
   return <div>
     <section className="cat-hero"><div className="cat-hero-inner"><div>
@@ -57,13 +54,10 @@ function DurationPicker({ topic, checkout, locale }) {
     </div></div></section>
     <div className="duration-header">
       <h2 id="duration-label">{t("Choose your course length")}</h2>
-      <div className="carousel-arrows">
-        <button className="arrow-btn" aria-label={t("Scroll course lengths left")} onClick={() => scroll(-1)}>←</button>
-        <button className="arrow-btn" aria-label={t("Scroll course lengths right")} onClick={() => scroll(1)}>→</button>
-      </div>
+      {topic.courses.length > common.length && <button className="link-action" aria-expanded={showDurations} aria-controls="duration-options" onClick={() => setShowDurations(value => !value)}>{t(showDurations ? 'Show fewer durations' : 'Show all durations')}</button>}
     </div>
-    <div className="duration-track" role="group" aria-labelledby="duration-label" ref={ladder}>
-      {topic.courses.map(course => <button key={course.id} className={'duration-card' + (selected.id === course.id ? ' selected' : '') + (course.sellable ? '' : ' unavailable')} aria-pressed={selected.id === course.id} onClick={() => setSelectedId(course.id)}>
+    <div className="duration-track duration-grid" id="duration-options" role="group" aria-labelledby="duration-label">
+      {visible.map(course => <button key={course.id} className={'duration-card' + (selected.id === course.id ? ' selected' : '') + (course.sellable ? '' : ' unavailable')} aria-pressed={selected.id === course.id} onClick={() => setSelectedId(course.id)}>
         <strong className="dur-hours">{course.demo ? t("Demo") : course.hours ? `${course.hours} ${locale === 'es' ? (course.hours === 1 ? 'hora' : 'horas') : (course.hours === 1 ? 'hour' : 'hours')}` : t("Hours pending")}</strong>
         <small className="dur-meta">{course.sellable ? t("Available") : t("Coming soon")}</small>
       </button>)}
@@ -74,11 +68,12 @@ function DurationPicker({ topic, checkout, locale }) {
       {selected.description && !selected.planned && <p lang="en">{selected.description}</p>}
       {selected.planned && selected.description && selected.priceCents === null && <p>{selected.description}</p>}
       {selected.demo && <p>{t("Free demo · no court credit")}</p>}
-      {selected.sellable && !selected.demo && <p className="enroll-total-price">{price.format(coursePriceCents(selected) / 100)}</p>}
+      {selected.sellable && !selected.demo && <p className="enroll-total-price">{selected.hours} {t(selected.hours === 1 ? "hour" : "hours")} · {price.format(coursePriceCents(selected) / 100)}</p>}
       {selected.sellable && !selected.demo && selected.zelleEnabled && <p>{t('Save {percent}% with Zelle').replace('{percent}', ZELLE_DISCOUNT_PERCENT)} · {price.format(coursePriceCents(selected, 'zelle') / 100)}</p>}
       {!selected.sellable && <p>{t("Enrollment is currently unavailable for this option.")}</p>}
     </div>
     {selected.sellable && <div className="enroll-actions">
+      {!selected.demo && <p>{t("Confirm that your court accepts the specific course before you enroll.")}</p>}
       {(selected.demo || selected.zelleEnabled) && <button className="btn-primary" onClick={() => checkout(selected, selected.demo ? 'demo' : 'zelle')}>{selected.demo ? t("Try demo") : t("Enroll with Zelle")}</button>}
       {!selected.demo && selected.cardEnabled && <button className="btn-primary" onClick={() => checkout(selected, 'stripe')}>{t("Card, Apple Pay or Google Pay")}</button>}
       {!selected.demo && selected.paypalEnabled && <button className="btn-primary" onClick={() => checkout(selected, 'paypal')}>{t("Pay with PayPal")}</button>}
@@ -90,7 +85,7 @@ function readTopic() {
   return new URLSearchParams(location.hash.slice(1)).get('topic');
 }
 
-export default function Storefront({ catalog, checkout, categoryFor, query, clearSearch, locale, previewLesson }) {
+export default function Storefront({ catalog, checkout, categoryFor, query, clearSearch, locale, previewLesson, resumeOrder, onResume }) {
   const t = label => storeText(locale, label);
   const [showAll, setShowAll] = useState(false);
   const [activeTopic, setActiveTopic] = useState(readTopic);
@@ -150,10 +145,17 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
         <div className="hero-ctas"><a className="btn-primary" href="#course-topics">{t("Browse courses")}</a>{previewLesson && <button className="btn-secondary" onClick={previewLesson}>{locale === 'es' ? 'Curso de prueba gratuito · sin cuenta' : 'Free Trial Course · No Account Needed'}</button>}</div>
       </div>
       <div className="hero-art-card">
+        {resumeOrder ? <>
+          <h2 className="hero-art-title">{localizeCourseTitle(resumeOrder.courseTitle, locale, resumeOrder.courseTitleEs)}</h2>
+          <div className="hero-art-meta">{t('Completed instructional time: {time}').replace('{time}', new Intl.NumberFormat(locale, { style: 'unit', unit: 'minute' }).format(resumeOrder.completedMinutes))}</div>
+          <div className="hero-art-meta">{t('Next checkpoint: {lesson}').replace('{lesson}', () => (locale === 'es' && resumeOrder.currentLessonTitleEs) || resumeOrder.currentLessonTitle || '')}</div>
+          <button className="btn-secondary" onClick={onResume}>{t('Resume course')}</button>
+        </> : <>
         <span className="hero-cert-badge">{t("Get your certificate")}</span>
         <div className="hero-art-title">{t("Anger Management")}</div>
         <div className="hero-art-meta">{t("Pick up where you left off.")}</div>
         <div className="hero-mode-pills"><span className="hero-mode-pill"><BookIcon /> {locale === 'es' ? 'Leer' : 'Read Mode'}</span><span className="hero-mode-pill"><HeadphonesIcon /> {locale === 'es' ? 'Escuchar' : 'Audio Mode'}</span></div>
+        </>}
       </div>
     </div></section>}
     {!term && recommendations.length > 0 && <section className="section-block"><div className="container">
