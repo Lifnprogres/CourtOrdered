@@ -1,4 +1,17 @@
 const spanish = {
+  "The service is temporarily unavailable. Please try again.": "El servicio no está disponible temporalmente. Inténtalo de nuevo.",
+  "Loading your account…": "Cargando tu cuenta…",
+  "Try again": "Intentar de nuevo",
+  "Show all durations": "Ver todas las duraciones",
+  "Show fewer durations": "Ver menos duraciones",
+  "Resume course": "Reanudar curso",
+  "Completed instructional time: {time}": "Tiempo de instrucción completado: {time}",
+  "Next checkpoint: {lesson}": "Próxima evaluación: {lesson}",
+  "Payment status": "Estado del pago",
+  "Checking payment…": "Comprobando el pago…",
+  "Payment has not been confirmed yet.": "El pago aún no se ha confirmado.",
+  "Use the order reference above in the payment memo or notes.": "Usa la referencia del pedido que aparece arriba en la nota del pago.",
+
   "Browse": "Explorar",
   "Library": "Biblioteca",
   "Certificates": "Certificados",

@@ -161,7 +161,9 @@ export function ClientPortal({
                             <div className="progress-fill" style={{ width: `${item.progressPercent}%` }} />
                           </div>
                           <div style={{ fontSize: 13, color: 'var(--slate-500)', marginTop: 8 }}>
-                            Next: {item.currentLessonTitle}
+                            {label('Completed instructional time: {time}').replace('{time}', new Intl.NumberFormat(lang, { style: 'unit', unit: 'minute' }).format(item.completedMinutes))}
+                            <br />
+                            {label('Next checkpoint: {lesson}').replace('{lesson}', () => (lang === 'es' && item.currentLessonTitleEs) || item.currentLessonTitle || '')}
                           </div>
                         </div>
                       )}
@@ -182,12 +184,12 @@ export function ClientPortal({
                     <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
                       {item.status === 'in_progress' && (
                         <button className="btn-primary sm" onClick={() => onResumeCourse(item)}>
-                          {t.resume} &rarr;
+                          {label('Resume course')} &rarr;
                         </button>
                       )}
                       {item.status === 'pending_payment' && (
                         <button className="btn-navy" onClick={() => onPayPending(item.id)}>
-                          {t.completePayment} ({item.amountDue})
+                          {label('Check payment status')}
                         </button>
                       )}
                       {item.status === 'completed' && (
