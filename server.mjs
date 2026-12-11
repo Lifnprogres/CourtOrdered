@@ -39,7 +39,18 @@ if (command === 'wavenet') {
   try {
     const cap = Number(process.argv[3] ?? 0);
     if (!Number.isSafeInteger(cap) || cap < 0 || cap > 4000000) throw new Error('Invalid WaveNet character cap');
-    await runWaveNetBatch(storage, course => sellable(course) && !course.demo && course.hours > 0 && course.hours <= 4, cap);
+    const maxHours = Number(process.argv[4] ?? 4);
+    if (!Number.isSafeInteger(maxHours) || maxHours < 1 || maxHours > 8) {
+      throw new Error('WaveNet maximum course hours must be an integer from 1 to 8');
+    }
+    const courseIds = new Set((process.env.WAVENET_COURSE_IDS ?? '')
+      .split(',').map(id => id.trim()).filter(Boolean));
+    if (cap > 0 && maxHours > 4 && !courseIds.size) {
+      throw new Error('Set WAVENET_COURSE_IDS to the validated courses before generating narration for up to 8 hours');
+    }
+    await runWaveNetBatch(storage, course =>
+      sellable(course) && !course.demo && course.hours >= 1 && course.hours <= maxHours &&
+      (!courseIds.size || courseIds.has(course.id)), cap);
   } finally {
     await storage.close?.();
   }
