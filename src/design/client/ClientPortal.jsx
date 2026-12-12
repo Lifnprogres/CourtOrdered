@@ -1,6 +1,7 @@
 import { storeText } from '../../store-language.js';
 import { prepareRefundEvidence } from '../../prepare-refund-file.js';
 import { validateRefundReason, validateRejectionDate } from '../../refund-evidence.mjs';
+import { cycleDialogFocus, dialogFocusable } from '../../dialog-focus.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { OfficialSealSvg } from '../shared/Icons';
 import { EmptyState } from '../shared/StateViews';
@@ -45,6 +46,40 @@ export function ClientPortal({
   const [refundError, setRefundError] = useState('');
   const [refundBusy, setRefundBusy] = useState(false);
   const openedRefund = useRef(null);
+  const refundDialog = useRef(null);
+  const refundTrigger = useRef(null);
+
+  function closeRefund() {
+    setRefundEnrollment(null);
+    setRefundError('');
+  }
+
+  useEffect(() => {
+    if (!refundEnrollment) return undefined;
+    if (!refundTrigger.current || !document.contains(refundTrigger.current)) refundTrigger.current = document.activeElement;
+    const dialog = refundDialog.current;
+    const items = dialogFocusable(dialog);
+    items[0]?.focus();
+    function onKey(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeRefund();
+        return;
+      }
+      if (event.key !== 'Tab' || !dialog) return;
+      const next = cycleDialogFocus(dialogFocusable(dialog), document.activeElement, event.shiftKey);
+      if (!next) return;
+      event.preventDefault();
+      next.focus();
+    }
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      const trigger = refundTrigger.current;
+      refundTrigger.current = null;
+      if (trigger && document.contains(trigger)) trigger.focus();
+    };
+  }, [refundEnrollment]);
 
   useEffect(() => {
     if (!helpApplicationRequest) return;
@@ -279,7 +314,7 @@ export function ClientPortal({
                           {t.viewCertificate}
                         </button>
                       )}
-                      {item.status === 'completed' && !item.demo && item.refundStatus !== 'requested' && item.refundStatus !== 'refunded' && <button className="btn-secondary sm" onClick={() => { setRefundEnrollment(item); setRefundDate(''); setRefundReason(''); setRefundFile(null); setRefundError(''); }}>{label('Apply for Refund')}</button>}
+                      {item.status === 'completed' && !item.demo && item.refundStatus !== 'requested' && item.refundStatus !== 'refunded' && <button className="btn-secondary sm" onClick={event => { refundTrigger.current = event.currentTarget; setRefundEnrollment(item); setRefundDate(''); setRefundReason(''); setRefundFile(null); setRefundError(''); }}>{label('Apply for Refund')}</button>}
                       {item.status === 'completed' && item.refundStatus === 'requested' && <span className="badge badge-amber">{label('Refund request under review')}</span>}
                       {item.status === 'completed' && item.refundStatus === 'refunded' && <span className="badge badge-green">{label('Refunded')}</span>}
                       {item.status === 'completed' && !item.demo && <button className="btn-secondary sm" onClick={() => onResumeCourse(item)}>{label('Rate this course (optional)')}</button>}
@@ -484,9 +519,9 @@ export function ClientPortal({
       )}
       {refundEnrollment && (
         <div className="modal-backdrop" role="presentation">
-          <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="refund-title">
+          <div className="modal-card" ref={refundDialog} role="dialog" aria-modal="true" aria-labelledby="refund-title">
             <h2 id="refund-title" style={{ fontSize: 20, fontWeight: 800, marginBottom: 8 }}>{label('Apply for Refund')}</h2>
-            <p className="page-subtitle">{label('Course')}: {refundEnrollment.courseTitle}. Submit within 30 days of receiving the rejection. Requests are reviewed; approved requests receive a full refund of the course price.</p>
+            <p className="page-subtitle">{label('Course')}: {refundEnrollment.courseTitle}. {label('A refund request is available only after you complete the course.')} {label('Submit within 30 days of receiving the rejection. Requests are reviewed; approved requests receive a full refund of the course price.')}</p>
             <form onSubmit={handleSubmitRefund}>
               <div className="form-field">
                 <label className="form-label" htmlFor="refund-date">{label('Date you received the rejection')}</label>
@@ -503,7 +538,7 @@ export function ClientPortal({
               <p style={{ fontSize: 13, color: 'var(--slate-500)' }}>{label('Photos are resized on this device before upload. We will review your request and contact you through your account. A request is not an automatic refund.')}</p>
               {refundError && <p className="design-error" role="alert">{refundError}</p>}
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-                <button type="button" className="btn-secondary sm" onClick={() => setRefundEnrollment(null)}>{label('Cancel')}</button>
+                <button type="button" className="btn-secondary sm" onClick={closeRefund}>{label('Cancel')}</button>
                 <button type="submit" className="btn-primary sm" disabled={!refundFile || refundBusy}>{label(refundBusy ? 'Preparing upload…' : 'Submit refund request')}</button>
               </div>
             </form>
