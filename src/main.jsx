@@ -19,9 +19,9 @@ const categories = [...new Set(planned.map(course => course.category))];
 const categoryFor = course => course.category || categories.find(name => course.title.toLowerCase().includes(name.toLowerCase())) || 'Life Skills';
 const clock = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
-async function api(path, body) {
+async function api(path, body, signal) {
   const options = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
-  const response = await fetch('/api/' + path, options);
+  const response = await fetch('/api/' + path, { ...options, signal });
   let data;
   try {
     if (!response.headers.get('content-type')?.includes('application/json')) throw new Error();
@@ -239,6 +239,8 @@ function App() {
   const [query, setQuery] = useState('');
   const [me, setMe] = useState(null);
   const [catalog, setCatalog] = useState([]);
+  const [catalogStatus, setCatalogStatus] = useState('loading');
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [orders, setOrders] = useState([]);
   const recordedPlayback = useRef(null);
   const [order, setOrder] = useState(null);
@@ -296,9 +298,7 @@ function App() {
   }
 
   async function initialize() {
-    const [courses, user, providers] = await Promise.all([api('catalog'), api('me'), api('auth/providers').catch(() => ({}))]);
-    setGoogleEnabled(providers.google === true);
-    setCatalog(courses);
+    const user = await api('me');
     setMe(user);
     const params = new URLSearchParams(location.search);
     if (params.has('google')) {
@@ -330,6 +330,45 @@ function App() {
   }
 
   useEffect(() => { run(initialize, true); }, []);
+
+  useEffect(() => {
+    let active = true;
+    api('auth/providers', undefined, AbortSignal.timeout(10000))
+      .then(providers => { if (active) setGoogleEnabled(providers.google === true); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    let retryTimer;
+    const controller = new AbortController();
+    setCatalogStatus('loading');
+
+    async function loadCatalog(attempt = 0) {
+      try {
+        const courses = await api('catalog', undefined, AbortSignal.any([
+          controller.signal, AbortSignal.timeout(12000),
+        ]));
+        if (!Array.isArray(courses)) throw new Error('Invalid catalog response');
+        if (active) {
+          setCatalog(courses);
+          setCatalogStatus('ready');
+        }
+      } catch {
+        if (!active) return;
+        if (attempt < 2) retryTimer = setTimeout(() => loadCatalog(attempt + 1), 800 * 2 ** attempt);
+        else setCatalogStatus('error');
+      }
+    }
+
+    void loadCatalog();
+    return () => {
+      active = false;
+      clearTimeout(retryTimer);
+      controller.abort();
+    };
+  }, [catalogAttempt]);
 
   useEffect(() => {
     if (page !== 'lesson' || !order?.paid || order.cert || order.completed || busy) return undefined;
@@ -543,7 +582,13 @@ function App() {
       onSignOut={() => run(async () => { await api('logout', {}); setMe(null); setOrders([]); setOrder(null); setThreads([]); setStaffThreads([]); setStaff(null); setPending(null); browse(); })} />}
     {loadingPortal && <p className="container" role="status">{t('Loading your account…')}</p>}
     {message && <div className="design-error no-print" role="alert">{t(message)} {retry && <button className="btn-secondary" onClick={() => run(retry, true)}>{t('Try again')}</button>}</div>}
-    {page === 'catalog' && <main><Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} resumeOrder={resumeOrder && clientOrder(resumeOrder)} onResume={() => run(() => openOrder(resumeOrder.id), true)} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} /></main>}
+    {page === 'catalog' && <main>{catalogStatus === 'ready' || catalog.length > 0 ? <Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} resumeOrder={resumeOrder && clientOrder(resumeOrder)} onResume={() => run(() => openOrder(resumeOrder.id), true)} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} /> : <section className="container section-block">
+      <h1>{locale === 'es' ? 'Cursos' : 'Courses'}</h1>
+      {catalogStatus === 'loading' ? <p role="status">{locale === 'es' ? 'Cargando los cursos…' : 'Loading courses…'}</p> : <>
+        <p role="alert">{locale === 'es' ? 'No pudimos cargar los cursos en este momento.' : 'We couldn’t load the courses right now.'}</p>
+        <button className="btn-secondary" onClick={() => setCatalogAttempt(attempt => attempt + 1)}>{t('Try again')}</button>
+      </>}
+    </section>}</main>}
     {page === 'trial' && <GuestTrial locale={locale} onExit={browse} onRegister={() => { if (me) {browse(); return;} setIntent(null); setRegister(true); navigate('account'); }} />}
     {page === 'portal' && me && <ClientPortal lang={locale} activeTab={portalTab} setActiveTab={setPortalTab}
       enrollments={orders.map(clientOrder)} certificates={orders.filter(item => item.cert).map(item => certificateFromApi(item.cert))}
