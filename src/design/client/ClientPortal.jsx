@@ -22,6 +22,7 @@ export function ClientPortal({
   onCreateThread,
   onSendClientReply,
   onRequestRefund,
+  onRefundClosed,
   helpApplicationRequest,
   supportDraft,
   refundRequestId,
@@ -50,8 +51,10 @@ export function ClientPortal({
   const refundTrigger = useRef(null);
 
   function closeRefund() {
+    openedRefund.current = null;
     setRefundEnrollment(null);
     setRefundError('');
+    onRefundClosed?.();
   }
 
   useEffect(() => {
@@ -160,10 +163,10 @@ export function ClientPortal({
         setRefundError(label(result?.error || 'The refund request could not be submitted. Try again.'));
         return;
       }
-      setRefundEnrollment(null);
       setRefundDate('');
       setRefundReason('');
       setRefundFile(null);
+      closeRefund();
     } catch (error) {
       setRefundError(label(error?.message || 'The refund request could not be submitted. Try again.'));
     } finally {

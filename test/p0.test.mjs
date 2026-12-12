@@ -114,7 +114,9 @@ test('public routes, policy copy, Zelle wording, and education notices', () => {
   assert.match(policyCopy.terms.en.paragraphs.join('\n'), /Apply for Refund/);
   assert.match(policyCopy.terms.en.paragraphs.join('\n'), /Company Pro LLC \(Develup Consulting LLC\)/);
   assert.match(policyCopy.terms.en.paragraphs.join('\n'), /10%/);
-  assert.match(policyCopy.accessibility.en.paragraphs.join('\n'), /Call or text 988 — Veterans press 1/);
+  assert.match(policyCopy.accessibility.en.paragraphs.join('\n'), /Call or text 988 — Veterans: call 988 and press 1, or text 838255/);
+  assert.match(policyCopy.privacy.en.paragraphs.join('\n'), /legal name on the certificate/);
+  assert.match(policyCopy.privacy.es.paragraphs.join('\n'), /nombre legal del certificado/);
   assert.match(zelleCopy.en.payee, /Company Pro LLC \(Develup Consulting LLC\)/);
   assert.match(zelleCopy.en.timing, /not instant/);
   assert.match(zelleCopy.en.discount, /\$1 per hour/);
@@ -136,9 +138,11 @@ test('storefront source includes the P0 accessibility and refund fixes', () => {
   const server = fs.readFileSync(path.join(root, 'server.mjs'), 'utf8');
   assert.doesNotMatch(main, /prompt\('Describe the court rejection/);
   assert.match(main, /Apply for Refund/);
-  assert.match(main, /Need to talk to someone now\? Call or text 988 — Veterans press 1/);
+  assert.match(main, /Need to talk to someone now\? Call or text 988 — Veterans: call 988 and press 1, or text 838255/);
   assert.match(main, /href="tel:988"/);
   assert.match(main, /href="sms:988"/);
+  assert.match(main, /href="sms:838255"/);
+  assert.match(main, /Privacy Policy · CourtOrdered\.me|titles\[page\]/);
   assert.match(main, /Time paused — screen off/);
   assert.match(portal, /role="alert"/);
   assert.match(portal, /prepareRefundEvidence/);
@@ -201,7 +205,7 @@ test('policy pages, refund uploads, and password reset work over HTTP', async ()
   const session = 'ab'.repeat(32);
   const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(1024 * 1024, 1)]);
   fs.writeFileSync(dataFile, JSON.stringify({
-    users: { [userId]: { id: userId, name: 'Ada Learner', email: 'ada@example.com', salt, password: hashPassword('correct-horse', salt), admin: false } },
+    users: { [userId]: { id: userId, name: 'Ada Learner', email: 'ada@example.com', salt, password: hashPassword('correct-horse', salt), admin: true } },
     sessions: { [session]: { user: userId, expires: Date.now() + 86400000 } },
     courses: {},
     orders: {
@@ -209,6 +213,10 @@ test('policy pages, refund uploads, and password reset work over HTTP', async ()
         id: 'order1', user: userId, paid: true, method: 'zelle', amount: 720, index: 1, elapsed: 0,
         course: { id: 'anger', title: 'Anger Management', hours: 8, demo: false, category: 'Anger Management', lessons: [{ title: 'Hour', minutes: 60 }] },
         cert: { id: 'cert-1', name: 'Ada Learner', title: 'Anger Management', hours: 8, demo: false, date: '2026-12-01' },
+      },
+      order2: {
+        id: 'order2', user: userId, paid: false, method: 'zelle', amount: 720, index: 0, elapsed: 0,
+        course: { id: 'anger', title: 'Anger Management', hours: 8, demo: false, category: 'Anger Management', lessons: [{ title: 'Hour', minutes: 60 }] },
       },
     },
     supportThreads: {},
@@ -231,6 +239,11 @@ test('policy pages, refund uploads, and password reset work over HTTP', async ()
       assert.match(html, /id="root"/);
     }
     const cookie = 'co=' + session;
+    const skipped = await jsonRequest(base + '/api/order/order2/refund', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie },
+      body: 'not-json',
+    });
+    assert.equal(skipped.data.error, 'Refund request unavailable');
     const missing = await jsonRequest(base + '/api/order/order1/refund', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie },
       body: JSON.stringify({ reason: 'Only a reason, like the old prompt button' }),
@@ -247,6 +260,21 @@ test('policy pages, refund uploads, and password reset work over HTTP', async ()
     assert.equal(uploaded.response.status, 200, uploaded.data.error);
     assert.equal(uploaded.data.refund.status, 'requested');
     assert.equal(uploaded.data.refund.evidenceName, 'letter.jpg');
+    assert.equal(uploaded.data.refund.evidence, undefined);
+    const stored = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
+    const refund = stored.orders.order1.refund;
+    assert.equal(refund.evidence, undefined);
+    assert.equal(refund.evidenceBytes, jpeg.length);
+    assert.equal(JSON.stringify(stored).includes(jpeg.toString('base64')), false);
+    const evidenceFile = fs.readFileSync(path.join(dir, 'refund-evidence', refund.evidenceId + '.bin'));
+    assert.equal(evidenceFile.length, jpeg.length);
+    const download = await fetch(base + '/api/admin/refund/order1/evidence', { headers: { Cookie: cookie } });
+    assert.equal(download.status, 200);
+    assert.equal(download.headers.get('x-content-type-options'), 'nosniff');
+    assert.match(download.headers.get('content-disposition') || '', /filename="rejection-letter\.jpg"/);
+    assert.equal(Buffer.from(await download.arrayBuffer()).length, jpeg.length);
+    const byId = await fetch(base + '/api/admin/refund-evidence/' + refund.evidenceId, { headers: { Cookie: cookie } });
+    assert.equal(byId.status, 200);
     const duplicate = await jsonRequest(base + '/api/order/order1/refund', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie },
       body: JSON.stringify({ rejectionDate: today, reason: 'Again', evidence: { name: 'letter.jpg', type: 'image/jpeg', data: jpeg.toString('base64') } }),
@@ -262,6 +290,9 @@ test('policy pages, refund uploads, and password reset work over HTTP', async ()
     assert.equal(unknown.data.resetPath, undefined);
     assert.match(known.data.resetPath, /^\/reset-password\?token=[a-f0-9]{64}$/);
     const token = new URL('http://localhost' + known.data.resetPath).searchParams.get('token');
+    const persisted = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
+    assert.equal(JSON.stringify(persisted).includes(token), false);
+    assert.equal(persisted.emailOutbox, undefined);
     const weak = await jsonRequest(base + '/api/password/reset', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, password: 'short' }),
     });

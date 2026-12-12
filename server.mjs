@@ -8,8 +8,7 @@ import { validateDraft, insertDrafts, planCourseRevisions, validateHourlyQuiz } 
 import { mountGoogleAuth } from './google-auth.mjs';
 import { checkoutCourseTitle, coursePriceCents } from './src/pricing.mjs';
 import { isSellable, orderCanIssue } from './src/eligibility.mjs';
-import { validateRejectionDate, validateRefundReason } from './src/refund-evidence.mjs';
-import { inspectRefundEvidence } from './refund-bytes.mjs';
+import { prepareRefundUpload } from './refund-upload.mjs';
 import { applyPasswordReset, issuePasswordReset, shouldExposeResetLink } from './password-reset.mjs';
 import { clientAddress, trustProxySetting } from './src/client-address.mjs';
 import { applySecurityHeaders } from './src/security-headers.mjs';
@@ -98,6 +97,19 @@ app.get('/api/catalog', async (req, res, next) => {
     next(error);
   }
 });
+const parseRefundBody = (req, res) => new Promise((resolve, reject) => {
+  express.json({ limit: '16mb' })(req, res, error => error ? reject(error) : resolve(req.body));
+});
+app.use('/api', (req, res, next) => {
+  if (req.method !== 'POST' || !/^\/order\/[^/]+\/refund$/.test(req.path)) return next();
+  prepareRefundUpload({
+    req, res, throttle, err, base, demo,
+    allowedOrigins: (process.env.ALLOWED_ORIGINS || '').split(',').map(item => item.trim()).filter(Boolean),
+    readSnapshot: storage.readUnlocked.bind(storage),
+    saveEvidence: record => storage.putEvidence(record),
+    parseBody: parseRefundBody,
+  }).then(ready => { if (ready && !res.headersSent) next(); }).catch(next);
+});
 if(storage.middleware) app.use('/api',storage.middleware);
 app.post('/api/webhook',(req,res)=>{try{const e=stripe.webhooks.constructEvent(req.body,req.headers['stripe-signature'],process.env.STRIPE_WEBHOOK_SECRET);if(['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(e.type)){const p=e.data.object,o=db.orders[p.metadata?.order];if(o&&o.method==='stripe'&&p.id===o.checkout&&p.payment_status==='paid'&&p.amount_total===o.amount&&p.currency==='usd'){if(!o.paid)mailer.enqueue('payment',db.users[o.user]?.email);o.paid=true;o.paidAt??=new Date().toISOString();save()}}res.sendStatus(200)}catch{res.sendStatus(400)}});app.use('/api',(req,res,next)=>{if(req.method!=='GET'&&req.headers.origin&&![base,...(process.env.ALLOWED_ORIGINS||'').split(',').map(s=>s.trim()).filter(Boolean)].includes(req.headers.origin)&&!(demo&&req.headers.origin==='http://localhost:5173'))return err(res,'Origin not allowed',403);const token=(req.headers.cookie||'').match(/(?:^|; )co=([a-f0-9]{64})(?:;|$)/)?.[1];req.token=token;req.user=db.sessions[token]?.expires>Date.now()?db.users[db.sessions[token].user]:null;next()});
 const login=(req,res,u)=>{const t=crypto.randomBytes(32).toString('hex');db.sessions[t]={user:u.id,expires:Date.now()+604800000};res.cookie('co',t,{httpOnly:true,sameSite:'lax',secure:base.startsWith('https:'),maxAge:604800000});save();res.json({name:u.name,email:u.email,admin:u.admin,googleLinked:!!u.googleSubject})};const attempts=new Map();setInterval(()=>{const cutoff=Date.now()-60000;for(const [key,value] of attempts){if(value.t<cutoff)attempts.delete(key)}},60000).unref();function throttle(req,res,next){const k=clientAddress(req);const a=attempts.get(k)||{n:0,t:Date.now()};if(Date.now()-a.t>60000){a.n=0;a.t=Date.now()}a.n++;attempts.set(k,a);if(a.n>12)return err(res,'Try again in one minute',429);next()}
@@ -115,11 +127,10 @@ app.post('/api/password/forgot', throttle, (req, res) => {
   if (!user) return res.json(response);
   const token = issuePasswordReset(db, user.id);
   const resetUrl = base + '/reset-password?token=' + token;
-  const queued = mailer.enqueue('passwordReset', user.email, { resetUrl });
   save();
-  if (!queued && emailOn) console.error('Password reset email could not be queued');
   if (!emailOn && shouldExposeResetLink()) response.resetPath = '/reset-password?token=' + token;
   res.json(response);
+  if (emailOn) void mailer.sendPasswordReset(user.email, resetUrl);
 });
 app.post('/api/password/reset', throttle, (req, res) => {
   const result = applyPasswordReset(db, req.body?.token, req.body?.password, hash);
@@ -184,7 +195,7 @@ function newOrderReference(orders) {
   throw new Error('Could not allocate a unique order reference');
 }
 
-function publicRefund(refund){if(!refund)return undefined;const {evidence,...safe}=refund;return {...safe,evidenceName:evidence?.name};}
+function publicRefund(refund){if(!refund)return undefined;const {evidence,evidenceId,...safe}=refund;return {...safe,evidenceName:refund.evidenceName||evidence?.name};}
 app.get('/api/orders',(req,res)=>res.json(Object.values(db.orders).filter(o=>o.user===req.user.id).map(o=>({id:o.id,title:o.course.title,hours:o.course.hours,category:o.course.category,demo:o.course.demo,progress:completed(o)?100:Math.min(99,Math.floor(100*(o.index+(o.elapsed/(required(o)||1)))/o.course.lessons.length)),paid:o.paid,method:o.method,amount:o.amount,totalLessons:o.course.lessons.length,completedLessons:o.index,currentLessonTitle:o.paid?o.course.lessons[o.index]?.title:undefined,currentLessonTitleEs:o.paid?o.course.lessons[o.index]?.es?.title:undefined,titleEs:o.course.titleEs,lastActivity:Math.max(o.lastActivity||0,o.last||0),completedMinutes:o.course.lessons.slice(0,o.index).reduce((sum,lesson)=>sum+lesson.minutes,0),refund:publicRefund(o.refund),completed:completed(o),cert:o.cert}))));app.post('/api/buy',async(req,res)=>{try{const c=db.courses[req.body.id],method=req.body.method;if(!c||!sellable(c))return err(res,'Course not available for purchase');const existing=Object.values(db.orders).find(o=>o.user===req.user.id&&o.course.id===c.id&&o.paid);if(existing)return res.json({id:existing.id});if(!c.demo&&!['stripe','zelle','paypal'].includes(method))return err(res,'Choose a payment method');if(!c.demo&&method==='zelle'&&!zelleEnabled)return err(res,'Zelle not configured');if(!c.demo&&(req.body.acceptance?.confirmed!==true||!String(req.body.acceptance?.legalName||'').trim()||!String(req.body.acceptance?.city||'').trim()||!String(req.body.acceptance?.state||'').trim()||!String(req.body.acceptance?.authority||'').trim()||!req.body.acceptance?.date||req.body.acceptance.date>new Date().toISOString().slice(0,10)))return err(res,'Confirm court acceptance before purchase');if(!c.demo&&method==='paypal'&&!paypal)return err(res,'PayPal not configured');if(!c.demo&&method==='stripe'&&!cardEnabled)return err(res,'Stripe not configured');let paymentEmail;
 const queueZelleReceipt=order=>{
   if(order.zelleRequestSentAt||order.zelleReceiptEmail===order.paymentEmail) return;
@@ -295,33 +306,66 @@ app.post('/api/order/:id/paypal-confirm',async(req,res)=>{
     res.json(state(o));
   }catch{err(res,'PayPal confirmation unavailable. Check payment status again.',503)}
 });
-const parseRefund = express.json({ limit: '16mb' });
-app.post('/api/order/:id/refund', (req, res, next) => {
-  parseRefund(req, res, error => {
-    if (!error) return next();
-    const tooLarge = error.status === 413 || error.type === 'entity.too.large';
-    return err(res, tooLarge ? 'This file is larger than 10 MB. Choose a smaller PDF or photo and try again.' : 'Choose a valid refund request.', error.status || 400);
-  });
-}, (req, res) => {
+app.post('/api/order/:id/refund', (req, res) => {
+  const prepared = req.refundPrepared;
   const o = req.order;
-  if (!o.paid || o.course.demo || !completed(o) || o.refund) return err(res, 'Refund request unavailable');
-  const { reason, rejectionDate, evidence } = req.body || {};
-  const dateError = validateRejectionDate(rejectionDate);
-  if (dateError) return err(res, dateError);
-  const reasonError = validateRefundReason(reason);
-  if (reasonError) return err(res, reasonError);
-  const inspected = inspectRefundEvidence(evidence);
-  if (inspected.error) return err(res, inspected.error);
-  o.refund = { status: 'requested', reason: reason.trim(), rejectionDate, requestedAt: new Date().toISOString(), evidence: inspected.evidence };
+  if (!prepared || prepared.orderId !== o.id || prepared.userId !== req.user.id) return err(res, 'Refund request unavailable');
+  if (!o.paid || o.course.demo || !completed(o) || o.refund) {
+    void storage.deleteEvidence(prepared.evidenceId);
+    return err(res, 'Refund request unavailable');
+  }
+  o.refund = {
+    status: 'requested',
+    reason: prepared.reason,
+    rejectionDate: prepared.rejectionDate,
+    requestedAt: new Date().toISOString(),
+    evidenceId: prepared.evidenceId,
+    evidenceName: prepared.evidenceName,
+    evidenceMime: prepared.evidenceMime,
+    evidenceBytes: prepared.evidenceBytes,
+  };
   save();
   res.json(state(o));
 });
 app.use('/api/admin',(req,res,next)=>req.user.admin?next():err(res,'Administrator only',403));
-app.get('/api/admin/refund/:id/evidence',(req,res)=>{
-  const order=db.orders[req.params.id], evidence=order?.refund?.evidence;
-  if(!order||order.refund?.status!=='requested'||!evidence)return err(res,'Rejection letter not found',404);
-  res.set({'Content-Type':evidence.type,'Content-Disposition':`attachment; filename="rejection-letter.${evidence.ext}"`,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
-  res.send(Buffer.from(evidence.data,'base64'));
+function sendEvidence(res, file) {
+  const mime = file.mime === 'image/png' || file.mime === 'application/pdf' ? file.mime : 'image/jpeg';
+  const ext = file.ext === 'png' || file.ext === 'pdf' ? file.ext : 'jpg';
+  res.set({
+    'Content-Type': mime,
+    'Content-Disposition': `attachment; filename="rejection-letter.${ext}"`,
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.send(file.bytes);
+}
+app.get('/api/admin/refund/:id/evidence', async (req, res, next) => {
+  try {
+    const order = db.orders[req.params.id];
+    const refund = order?.refund;
+    if (!order || refund?.status !== 'requested') return err(res, 'Rejection letter not found', 404);
+    if (refund.evidenceId) {
+      const file = await storage.getEvidence(refund.evidenceId);
+      if (!file) return err(res, 'Rejection letter not found', 404);
+      return sendEvidence(res, file);
+    }
+    const legacy = refund.evidence;
+    if (!legacy?.data) return err(res, 'Rejection letter not found', 404);
+    return sendEvidence(res, { mime: legacy.type, ext: legacy.ext, bytes: Buffer.from(legacy.data, 'base64') });
+  } catch (error) {
+    next(error);
+  }
+});
+app.get('/api/admin/refund-evidence/:id', async (req, res, next) => {
+  try {
+    const owned = Object.values(db.orders).some(order => order.refund?.evidenceId === req.params.id && order.refund.status === 'requested');
+    if (!owned) return err(res, 'Rejection letter not found', 404);
+    const file = await storage.getEvidence(req.params.id);
+    if (!file) return err(res, 'Rejection letter not found', 404);
+    return sendEvidence(res, file);
+  } catch (error) {
+    next(error);
+  }
 });
 mountSupport(app,db,save,mailer.enqueue);
 app.get('/api/admin/course-feedback', (req, res) => {

@@ -53,7 +53,9 @@ test('FAQ describes the real timer and the Zelle discount', () => {
   const server = fs.readFileSync(path.join(root, 'server.mjs'), 'utf8');
   assert.match(server, /trustProxySetting\(\)/);
   assert.doesNotMatch(server, /trust proxy', 'loopback'/);
-  assert.match(CONTENT_SECURITY_POLICY, /script-src 'self' blob: 'wasm-unsafe-eval'/);
+  assert.match(CONTENT_SECURITY_POLICY, /script-src 'self' 'wasm-unsafe-eval'/);
+  assert.doesNotMatch(CONTENT_SECURITY_POLICY, /script-src 'self' blob:/);
+  assert.match(CONTENT_SECURITY_POLICY, /worker-src 'self' blob:/);
   assert.match(CONTENT_SECURITY_POLICY, /worker-src 'self' blob:/);
   assert.match(CONTENT_SECURITY_POLICY, /media-src 'self' blob:/);
   assert.match(CONTENT_SECURITY_POLICY, /style-src 'self' 'unsafe-inline'/);

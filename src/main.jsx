@@ -318,6 +318,13 @@ function App() {
     localStorage.setItem('courtordered-store-language', locale);
   }, [locale]);
 
+  useEffect(() => {
+    const titles = locale === 'es'
+      ? { privacy: 'Política de privacidad', terms: 'Términos de uso', accessibility: 'Accesibilidad' }
+      : { privacy: 'Privacy Policy', terms: 'Terms of Use', accessibility: 'Accessibility' };
+    document.title = titles[page] ? titles[page] + ' · CourtOrdered.me' : 'CourtOrdered.me';
+  }, [page, locale]);
+
   async function run(action, canRetry = false) {
     setMessage('');
     setRetry(null);
@@ -692,6 +699,7 @@ function App() {
       helpApplicationRequest={helpApplicationRequest}
       supportDraft={supportDraft}
       refundRequestId={refundRequestId}
+      onRefundClosed={() => setRefundRequestId(null)}
       threads={threads} onBrowse={browse} onRefresh={() => run(() => loadPortal(portalTab), true)}
       onResumeCourse={item => run(() => openOrder(item.id))} onPayPending={id => run(() => openOrder(id))}
       onManageCertificate={id => run(() => openOrder(id))}
@@ -870,10 +878,11 @@ function App() {
       <div className="container footer-inner">
         <p className="footer-crisis">
           {locale === 'es'
-            ? '¿Necesitas hablar con alguien ahora? Llama o envía un mensaje al 988 — Veteranos, marca 1'
-            : 'Need to talk to someone now? Call or text 988 — Veterans press 1'}
+            ? '¿Necesitas hablar con alguien ahora? Llama o envía un mensaje al 988 — Veteranos: llama al 988 y marca 1, o envía un mensaje al 838255'
+            : 'Need to talk to someone now? Call or text 988 — Veterans: call 988 and press 1, or text 838255'}
           {' '}<a href="tel:988">{locale === 'es' ? 'Llamar al 988' : 'Call 988'}</a>
           {' · '}<a href="sms:988">{locale === 'es' ? 'Enviar mensaje al 988' : 'Text 988'}</a>
+          {' · '}<a href="sms:838255">{locale === 'es' ? 'Mensaje para veteranos al 838255' : 'Text 838255'}</a>
         </p>
         {page !== 'admin' && <>
           <span>{t('Independent education provider · Court acceptance varies · Contact your supervising authority before enrolling.')}</span>

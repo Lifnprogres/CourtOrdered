@@ -1,7 +1,7 @@
 # CourtOrdered.me — launch handbook
 
 ## 1. What you have
-React/Vite web client, Node/Express API, account registration and login, catalog, course editor (JSON), $1/hour checkout, Stripe signed webhook, manually verified Zelle orders, server-timed checkpoints, saved progress and printable/verifiable certificates. Demo contains three short lessons and awards zero instructional hours. No real course curriculum is included. This is a pilot, not production-certified software. Native iOS/Android builds, multi-tenant branding, automated email, identity verification, separate final exam, approval database, automatic refunds and password recovery are not implemented.
+React/Vite web client, Node/Express API, account registration and login, catalog, course editor (JSON), $1/hour checkout, Stripe signed webhook, manually verified Zelle orders, server-timed checkpoints, saved progress and printable/verifiable certificates. Demo contains three short lessons and awards zero instructional hours. No real course curriculum is included. This is a pilot, not production-certified software. Native iOS/Android builds, multi-tenant branding, automated email, identity verification, separate final exam, approval database, and automatic refunds are not implemented. Password reset is available from the sign-in page: the link is single-use, expires after one hour, and is stored only as a hash.
 
 ## 2. Run on your computer first
 Install Node.js 22 or later from https://nodejs.org/. Extract the ZIP. Open PowerShell or Terminal inside the extracted folder. Run:
@@ -29,7 +29,7 @@ cp .env.example .env
 chmod 600 .env
 nano .env
 ```
-Set BASE_URL=https://staging.courtordered.me (or your actual chosen host, no trailing slash); leave DEMO=true and ENABLE_SALES=false. Start:
+Set BASE_URL=https://staging.courtordered.me (or your actual chosen host, no trailing slash); leave DEMO=true and ENABLE_SALES=false. Official certificates stay off until you set ENABLE_OFFICIAL_CERTIFICATES=true and APPROVED_CERTIFICATE_COURSES to a comma-separated list of reviewed course ids. A course cannot be sold unless it can issue a certificate, which requires both of those settings plus a reviewed, published course outside a regulated category. Start:
 ```
 docker compose up -d --build
 docker compose logs --tail=50 web

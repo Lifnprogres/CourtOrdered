@@ -80,7 +80,9 @@ function zelleMessage(kind, order, base, recipient) {
 }
 
 export function configureEmail(storage, base = 'https://courtordered.me') {
-  if (process.env.ENABLE_EMAIL !== 'true') return { enqueue() { return false; }, start() {} };
+  if (process.env.ENABLE_EMAIL !== 'true') {
+    return { enqueue() { return false; }, async sendPasswordReset() { return false; }, start() {} };
+  }
 
   const key = process.env.RESEND_API_KEY?.trim();
   const from = process.env.EMAIL_FROM?.trim();
@@ -92,10 +94,9 @@ export function configureEmail(storage, base = 'https://courtordered.me') {
     if (!to) return false;
     const id = randomUUID();
     const recipient = process.env.ZELLE_RECIPIENT?.trim();
-    if (kind !== 'passwordReset' && order && !recipient) return false;
-    const content = kind === 'passwordReset'
-      ? passwordResetMessage(order.resetUrl)
-      : order
+    if (kind === 'passwordReset') return false;
+    if (order && !recipient) return false;
+    const content = order
       ? zelleMessage(kind, order, base, recipient)
       : kind === 'payment' ? enrollmentReady(base) : { subject: messages[kind][0], text: messages[kind][1] };
     storage.db.emailOutbox[id] = { id, from, to, ...content, attempts: 0, next: Date.now() };
@@ -151,8 +152,27 @@ export function configureEmail(storage, base = 'https://courtordered.me') {
     }
   }
 
+  async function sendPasswordReset(to, resetUrl) {
+    if (!to || typeof resetUrl !== 'string' || !resetUrl.startsWith(base)) return false;
+    const content = passwordResetMessage(resetUrl);
+    try {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from, to: [to], subject: content.subject, text: content.text, html: content.html }),
+        signal: AbortSignal.timeout(10000),
+      });
+      await response.body?.cancel();
+      return response.ok;
+    } catch {
+      console.error('Password reset email could not be sent');
+      return false;
+    }
+  }
+
   return {
     enqueue,
+    sendPasswordReset,
     start() {
       setInterval(() => { void deliver(); }, 5000).unref();
     },
