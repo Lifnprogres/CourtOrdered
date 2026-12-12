@@ -394,7 +394,7 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
           <button type="button" key={key} aria-pressed={stored && recording === key}
             onClick={() => select({ recording: key })}>{key === 'googleFemale' ? t('Google voice · Woman') : `${t('Recorded narration')} · ${t(key === 'female' ? 'Woman' : 'Man')}`}</button>)}
       </div>}
-    {stored ? <audio key={file} ref={audio} controls preload="metadata"
+    {stored ? <audio key={file} ref={audio} controls preload={prefs.recording == null ? 'none' : 'metadata'}
       onError={() => {
         setFailedTracks(tracks => ({ ...tracks, [recording]: true }));
         setStatus(t('Recording unavailable. You can use device narration or read the transcript.'));
