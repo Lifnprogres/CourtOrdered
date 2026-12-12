@@ -27,7 +27,9 @@ export async function createStorage(file, initial, command) {
       fs.writeFileSync(file + '.tmp', JSON.stringify(db), { mode: 0o600 });
       fs.renameSync(file + '.tmp', file);
     };
-    return { db, save, readCatalog: async () => db.courses, change: async fn => { fn(db); save(); } };
+    return { db, save, readCatalog: async () => db.courses,
+      readCourses: async ids => ids.map(id => db.courses[id]).filter(Boolean),
+      change: async fn => { fn(db); save(); } };
   }
 
   const { Pool } = await import('pg');
@@ -156,6 +158,17 @@ export async function createStorage(file, initial, command) {
         query_timeout: 7000,
       });
       return Object.fromEntries(result.rows.map(({ key, value }) => [key, value]));
+    },
+    async readCourses(ids) {
+      if (!ids.length) return [];
+      const { rows } = await pool.query({
+        text: `SELECT course.value FROM ${table}
+          CROSS JOIN LATERAL jsonb_each(snapshot -> 'courses') AS course
+          WHERE id = 1 AND course.key = ANY($1::text[])`,
+        values: [ids],
+        query_timeout: 12000,
+      });
+      return rows.map(row => row.value);
     },
     change: fn => withSnapshot(true, () => { if (fn(scope.getStore().snapshot) !== false) save(); }),
     close: () => pool.end(),

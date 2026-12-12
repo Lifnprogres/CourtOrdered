@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { configureChirpAudio } from './chirp-audio.mjs';
 import { narrationSegments } from './src/chirp-narration.mjs';
 
@@ -6,6 +7,20 @@ function track(lesson) {
   const text = lesson.narrationScript?.trim() || lesson.text?.trim() || '';
   const digest = createHash('sha256').update('en-US-Wavenet-F\n' + text).digest('hex');
   return { text, file: 'wavenet-' + digest + '.mp3' };
+}
+
+function waveNetSegments(transcript) {
+  const segments = [];
+  let pending = '';
+  for (const { text } of narrationSegments(transcript)) {
+    if (pending && Buffer.byteLength(pending) + Buffer.byteLength(text) > 4500) {
+      segments.push(pending);
+      pending = '';
+    }
+    pending += text;
+  }
+  if (pending) segments.push(pending);
+  return segments;
 }
 
 export async function availableTrialWaveNet(pool, lessons, index) {
@@ -20,11 +35,7 @@ export async function availableTrialWaveNet(pool, lessons, index) {
 }
 
 export async function runWaveNetBatch(storage, eligible, cap, trial) {
-  const courses = trial ? [trial] : [];
-  if (!trial) await storage.change(snapshot => {
-    courses.push(...Object.values(snapshot.courses).filter(eligible).sort((a, b) => a.hours - b.hours || a.title.localeCompare(b.title)));
-    return false;
-  });
+  const courses = trial ? [trial] : await eligibleCourses(storage, eligible);
   if (cap === 0) {
     for (const course of courses) {
       const unique = [...new Map(course.lessons.map(track).map(item => [item.file, item])).values()];
@@ -49,8 +60,7 @@ export async function runWaveNetBatch(storage, eligible, cap, trial) {
       const tracks = course.lessons.map(track);
       if (!tracks.length || tracks.some(item => !item.text)) continue;
       const missing = [...new Map(tracks.filter(item => !known.has(item.file)).map(item => [item.file, item])).values()];
-      const characters = missing.reduce((sum, item) => sum + narrationSegments(item.text)
-        .reduce((bytes, segment) => bytes + Buffer.byteLength(segment.text), 0), 0);
+      const characters = missing.reduce((sum, item) => sum + Buffer.byteLength(item.text), 0);
       if (used + characters > cap && missing.length) {
         console.log(JSON.stringify({ deferred: course.title, characters, batchUsage: used }));
         break;
@@ -59,7 +69,7 @@ export async function runWaveNetBatch(storage, eligible, cap, trial) {
       for (const item of missing) {
         if (new Date().toISOString().slice(0, 7) !== month) throw new Error('Billing month changed. Recheck the allowance.');
         const chunks = [];
-        for (const { text } of narrationSegments(item.text)) {
+        for (const text of waveNetSegments(item.text)) {
           await client.query(`INSERT INTO wavenet_usage VALUES ($1, $2)
             ON CONFLICT (month) DO UPDATE SET characters = wavenet_usage.characters + EXCLUDED.characters`, [month, Buffer.byteLength(text)]);
           used += Buffer.byteLength(text);
@@ -73,7 +83,8 @@ export async function runWaveNetBatch(storage, eligible, cap, trial) {
         break;
       }
       let published = false;
-      await storage.change(snapshot => {
+      await retryCourseWrite(storage, snapshot => {
+        published = false;
         const current = snapshot.courses[course.id];
         if (!current || !eligible(current) || current.lessons.length !== tracks.length ||
             current.lessons.some((lesson, index) => track(lesson).file !== tracks[index].file)) return false;
@@ -90,6 +101,25 @@ export async function runWaveNetBatch(storage, eligible, cap, trial) {
   } finally {
     await client.query('SELECT pg_advisory_unlock(721514)').catch(() => {});
     client.release();
+  }
+}
+
+async function eligibleCourses(storage, eligible) {
+  const catalog = await storage.readCatalog();
+  const ids = Object.entries(catalog).filter(([, course]) => eligible(course)).map(([id]) => id);
+  const courses = await storage.readCourses(ids);
+  return courses.filter(eligible).sort((a, b) => a.hours - b.hours || a.title.localeCompare(b.title));
+}
+
+async function retryCourseWrite(storage, update) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await storage.change(update);
+      return;
+    } catch (error) {
+      if (error.code !== '55P03' || attempt === 6) throw error;
+      await delay(attempt * 500);
+    }
   }
 }
 
