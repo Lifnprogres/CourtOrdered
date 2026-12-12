@@ -52,10 +52,11 @@ app.use('/api', (req, res, next) => {
   const parse = req.path === '/webhook' ? express.raw({type:'application/json'}) : express.json({limit:'2mb'});
   return parse(req, res, next);
 });
+const publicCatalog = courses => [...Object.values(courses).filter(c=>c.published&&(demo||!c.demo)).map(c=>({id:c.id,title:c.title,titleEs:c.titleEs,hours:c.hours,category:c.category,demo:c.demo,description:c.description,sellable:sellable(c),priceCents:c.priceCents??c.hours*100,icon:c.icon,color:c.color,cardEnabled,zelleEnabled,paypalEnabled:Boolean(paypal)})),...planned.filter(p=>!courses['plan-'+p.id]?.published).map(p=>({id:'plan-'+p.id,title:p.hours?`${p.hours}-Hour ${p.name}`:p.name,category:p.category,hours:p.hours||0,description:p.regulated?`${p.format}. Not yet available; provider authorization and delivery arrangements required.`:p.desc,icon:p.icon,color:p.color,priceCents:regulated.has(p.category)?null:p.price*100,sellable:false,planned:true}))];
 app.get('/api/catalog', async (req, res, next) => {
   try {
     const courses = await storage.readCatalog();
-    res.json([...Object.values(courses).filter(c=>c.published&&(demo||!c.demo)).map(c=>({id:c.id,title:c.title,titleEs:c.titleEs,hours:c.hours,category:c.category,demo:c.demo,description:c.description,sellable:sellable(c),priceCents:c.priceCents??c.hours*100,icon:c.icon,color:c.color,cardEnabled,zelleEnabled,paypalEnabled:Boolean(paypal)})),...planned.filter(p=>!courses['plan-'+p.id]?.published).map(p=>({id:'plan-'+p.id,title:p.hours?`${p.hours}-Hour ${p.name}`:p.name,category:p.category,hours:p.hours||0,description:p.regulated?`${p.format}. Not yet available; provider authorization and delivery arrangements required.`:p.desc,icon:p.icon,color:p.color,priceCents:regulated.has(p.category)?null:p.price*100,sellable:false,planned:true}))]);
+    res.json(publicCatalog(courses));
   } catch (error) {
     next(error);
   }
@@ -331,5 +332,16 @@ app.use('/api',(error,req,res,next)=>{
   if(error.status===400||error.status===413) return err(res,'Invalid request body',error.status);
   console.error('API request failed', { method: req.method, route: req.route?.path, code: error.code });
   return err(res,'Service temporarily unavailable',503);
+});
+app.get('/', async (req, res, next) => {
+  try {
+    const html = await fs.promises.readFile(path.resolve('dist/index.html'), 'utf8');
+    const courses = await storage.readCatalog();
+    const json = JSON.stringify(publicCatalog(courses)).replace(/</g, '\\u003c');
+    res.set('Cache-Control', 'no-store');
+    res.type('html').send(html.replace('</head>', () => '<script id="initial-catalog" type="application/json">' + json + '</script></head>'));
+  } catch {
+    next();
+  }
 });
 app.use(express.static('dist'));app.get('*',(req,res)=>res.sendFile(path.resolve('dist/index.html')));app.listen(process.env.PORT||3001,()=>{mailer.start();console.log('CourtOrdered.me running')});
