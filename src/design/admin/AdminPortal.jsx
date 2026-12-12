@@ -22,6 +22,7 @@ export function AdminPortal({
   onConfirmPayment,
   onMarkZelleRequestSent,
   onRecordRefund,
+  onViewRefundEvidence,
   onRefreshInbox,
   threads,
   onAdminReply,
@@ -350,7 +351,10 @@ export function AdminPortal({
                           {order.zelleRequestSentAt ? <p>{label('Zelle request sent')}</p> : <button className="btn-secondary sm" onClick={() => onMarkZelleRequestSent(order.id)}>{label('Mark Zelle request sent')}</button>}
                         </>}
                         {order.method === 'zelle' && !order.paid && <button className="btn-secondary sm" onClick={() => onConfirmPayment(order.id)}>{label("Confirm Zelle")}</button>}
-                        {order.refund?.status === 'requested' && <button className="btn-secondary sm" onClick={() => onRecordRefund(order.id)}>{label("Record refund")}</button>}
+                        {order.refund?.status === 'requested' && <>
+                          {order.refund.evidenceName && <button className="btn-secondary sm" onClick={() => onViewRefundEvidence(order.id)}>{label('View rejection letter')}</button>}
+                          <button className="btn-secondary sm" onClick={() => onRecordRefund(order.id)}>{label("Record refund")}</button>
+                        </>}
                         {order.refund?.status === 'refunded' && <p>{label("Refunded")}</p>}
                         {order.refund?.reason && <p>{order.refund.reason}</p>}
                         {order.acceptance && <details><summary>{label("Court acceptance")}</summary><p>{order.acceptance.authority} · {order.acceptance.date}</p><p>{order.acceptance.city}, {order.acceptance.state}</p></details>}

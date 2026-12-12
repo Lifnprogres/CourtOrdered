@@ -263,6 +263,7 @@ function App() {
   const [checkingPayment, setCheckingPayment] = useState(false);
   const [paymentChecked, setPaymentChecked] = useState(false);
   const [intent, setIntent] = useState(null);
+  const [helpApplicationRequest, setHelpApplicationRequest] = useState(0);
   const [register, setRegister] = useState(false);
   const [pending, setPending] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -509,6 +510,12 @@ function App() {
     }
   }
 
+  function applyForHelp() {
+    if (!me) { openSignIn({ help: true }); return; }
+    setHelpApplicationRequest(value => value + 1);
+    return run(() => loadPortal('messages'), true);
+  }
+
   async function refreshAdmin() {
     const [data, conversations] = await Promise.all([api('admin'), api('admin/support')]);
     setStaff(data); setStaffThreads(conversations);
@@ -535,6 +542,7 @@ function App() {
       setMe(user);
       setIntent(null);
       if (intent?.course) await checkout(intent.course, intent.method, user);
+      else if (intent?.help) { setHelpApplicationRequest(value => value + 1); await loadPortal('messages'); }
       else if (intent?.tab) await loadPortal(intent.tab);
       else if (intent?.order) await openOrder(intent.order);
       else if (intent?.library) await loadPortal('classes');
@@ -593,7 +601,7 @@ function App() {
       onSignOut={() => run(async () => { await api('logout', {}); setMe(null); setOrders([]); setOrder(null); setThreads([]); setStaffThreads([]); setStaff(null); setPending(null); browse(); })} />}
     {loadingPortal && <p className="container" role="status">{t('Loading your account…')}</p>}
     {message && <div className="design-error no-print" role="alert">{t(message)} {retry && <button className="btn-secondary" onClick={() => run(retry, true)}>{t('Try again')}</button>}</div>}
-    {page === 'catalog' && <main>{catalogStatus === 'ready' || catalog.length > 0 ? <Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} resumeOrder={resumeOrder && clientOrder(resumeOrder)} onResume={() => run(() => openOrder(resumeOrder.id), true)} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} /> : <section className="container section-block">
+    {page === 'catalog' && <main>{catalogStatus === 'ready' || catalog.length > 0 ? <Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} resumeOrder={resumeOrder && clientOrder(resumeOrder)} onResume={() => run(() => openOrder(resumeOrder.id), true)} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} onOpenPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })} onApplyForHelp={applyForHelp} /> : <section className="container section-block">
       <h1>{locale === 'es' ? 'Cursos' : 'Courses'}</h1>
       {catalogStatus === 'loading' ? <p role="status">{locale === 'es' ? 'Cargando los cursos…' : 'Loading courses…'}</p> : <>
         <p role="alert">{locale === 'es' ? 'No pudimos cargar los cursos en este momento.' : 'We couldn’t load the courses right now.'}</p>
@@ -603,9 +611,15 @@ function App() {
     {page === 'trial' && <GuestTrial locale={locale} onExit={browse} onRegister={() => { if (me) {browse(); return;} setIntent(null); setRegister(true); navigate('account'); }} />}
     {page === 'portal' && me && <ClientPortal lang={locale} activeTab={portalTab} setActiveTab={setPortalTab}
       enrollments={orders.map(clientOrder)} certificates={orders.filter(item => item.cert).map(item => certificateFromApi(item.cert))}
+      helpApplicationRequest={helpApplicationRequest}
       threads={threads} onBrowse={browse} onRefresh={() => run(() => loadPortal(portalTab), true)}
       onResumeCourse={item => run(() => openOrder(item.id))} onPayPending={id => run(() => openOrder(id))}
       onManageCertificate={id => run(() => openOrder(id))}
+      onRequestRefund={(id, request) => run(async () => {
+        await api('order/' + encodeURIComponent(id) + '/refund', request);
+        await loadPortal('classes');
+        return true;
+      })}
       onCreateThread={data => updateThread('support', data)}
       onSendClientReply={(id, body) => updateThread('support/' + id + '/reply', { body })} />}
     {page === 'admin' && me?.admin && staff && <AdminPortal lang={locale} onChangeLang={setLocale} courses={staff.courses.filter(course => !course.demo).map(adminCourseFromApi)} categories={categories}
@@ -646,7 +660,8 @@ function App() {
       onRecordRefund={id => {
         const reference = prompt('After sending the refund through the original payment method, enter its transaction reference.');
         if (reference) run(async () => { await api('admin/refund', { id, reference }); await refreshAdmin(); });
-      }} />}
+      }}
+      onViewRefundEvidence={id => window.open('/api/admin/refund/' + encodeURIComponent(id) + '/evidence', '_blank', 'noopener')} />}
     {page === 'account' && <main className="container design-form"><h1>{register ? t("Create account") : t("Sign in")}</h1>
       {googleEnabled && <a className="google-sign-in" href="/api/auth/google">
         <img src="/google-g.svg" width="18" height="18" alt="" />
