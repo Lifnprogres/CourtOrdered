@@ -27,7 +27,7 @@ export async function createStorage(file, initial, command) {
       fs.writeFileSync(file + '.tmp', JSON.stringify(db), { mode: 0o600 });
       fs.renameSync(file + '.tmp', file);
     };
-    return { db, save, change: async fn => { fn(db); save(); } };
+    return { db, save, readCatalog: async () => db.courses, change: async fn => { fn(db); save(); } };
   }
 
   const { Pool } = await import('pg');
@@ -139,6 +139,24 @@ export async function createStorage(file, initial, command) {
   }
   return {
     db, save, middleware, pool,
+    async readCatalog() {
+      const result = await pool.query({
+        text: `SELECT course.key, (
+          SELECT jsonb_object_agg(field, course.value -> field)
+          FROM unnest($1::text[]) AS field
+          WHERE course.value ? field
+        ) AS value
+        FROM ${table}
+        CROSS JOIN LATERAL jsonb_each(snapshot -> 'courses') AS course
+        WHERE id = 1 AND course.value -> 'published' = 'true'::jsonb`,
+        values: [[
+          'id', 'title', 'titleEs', 'hours', 'category', 'demo', 'description',
+          'published', 'reviewed', 'salesPaused', 'priceCents', 'icon', 'color',
+        ]],
+        query_timeout: 7000,
+      });
+      return Object.fromEntries(result.rows.map(({ key, value }) => [key, value]));
+    },
     change: fn => withSnapshot(true, () => { if (fn(scope.getStore().snapshot) !== false) save(); }),
     close: () => pool.end(),
   };
