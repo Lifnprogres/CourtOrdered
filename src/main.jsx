@@ -231,6 +231,15 @@ function GuestTrial({ onExit, onRegister, locale }) {
   </main>;
 }
 
+function readInitialCatalog() {
+  try {
+    const entries = JSON.parse(document.getElementById('initial-catalog')?.textContent ?? 'null');
+    return Array.isArray(entries) ? entries : null;
+  } catch {
+    return null;
+  }
+}
+
 function App() {
   const [locale, setLocale] = useState(() => localStorage.getItem('courtordered-store-language') === 'es' ? 'es' : 'en');
   const [page, setPage] = useState('catalog');
@@ -238,8 +247,9 @@ function App() {
   const [portalTab, setPortalTab] = useState('classes');
   const [query, setQuery] = useState('');
   const [me, setMe] = useState(null);
-  const [catalog, setCatalog] = useState([]);
-  const [catalogStatus, setCatalogStatus] = useState('loading');
+  const [initialCatalog] = useState(readInitialCatalog);
+  const [catalog, setCatalog] = useState(initialCatalog ?? []);
+  const [catalogStatus, setCatalogStatus] = useState(initialCatalog ? 'ready' : 'loading');
   const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [orders, setOrders] = useState([]);
   const recordedPlayback = useRef(null);
@@ -340,6 +350,7 @@ function App() {
   }, []);
 
   useEffect(() => {
+    if (initialCatalog && catalogAttempt === 0) return;
     let active = true;
     let retryTimer;
     const controller = new AbortController();
@@ -368,7 +379,7 @@ function App() {
       clearTimeout(retryTimer);
       controller.abort();
     };
-  }, [catalogAttempt]);
+  }, [catalogAttempt, initialCatalog]);
 
   useEffect(() => {
     if (page !== 'lesson' || !order?.paid || order.cert || order.completed || busy) return undefined;
