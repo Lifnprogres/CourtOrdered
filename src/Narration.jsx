@@ -60,6 +60,7 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
   const cloudAudio = useRef(null);
   const [voices, setVoices] = useState(() => window.speechSynthesis?.getVoices() ?? []);
   const [status, setStatus] = useState('');
+  const [statusRole, setStatusRole] = useState('status');
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
   const [reading, setReading] = useState({ position: 0, word: null });
@@ -228,6 +229,7 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
       clearInterval(highlightTimer.current);
       setPlaying(false);
       setPaused(false);
+      setStatusRole('alert');
       setStatus(t('Narration could not play. Try another voice or read the transcript.'));
     }
 
@@ -283,10 +285,12 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
     if (useChirp) { playChirp(preview); return; }
     const synth = window.speechSynthesis;
     if (!synth || typeof SpeechSynthesisUtterance === 'undefined') {
+      setStatusRole('alert');
       setStatus(t('Device narration is unavailable. Please read the transcript.'));
       return;
     }
     if (!voice) {
+      setStatusRole('alert');
       setStatus(t(noVoiceMessage));
       return;
     }
@@ -357,7 +361,8 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
         clearInterval(highlightTimer.current);
         setPlaying(false);
         setPaused(false);
-        setStatus(t('Narration could not play. Try another voice or read the transcript.'));
+        setStatusRole('alert');
+      setStatus(t('Narration could not play. Try another voice or read the transcript.'));
       };
       synth.speak(speech);
     }
@@ -397,6 +402,7 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
     {stored ? <audio key={file} ref={audio} controls preload={prefs.recording == null ? 'none' : 'metadata'}
       onError={() => {
         setFailedTracks(tracks => ({ ...tracks, [recording]: true }));
+        setStatusRole('alert');
         setStatus(t('Recording unavailable. You can use device narration or read the transcript.'));
       }}
       onLoadedMetadata={event => { event.currentTarget.playbackRate = rate; }}
@@ -430,7 +436,7 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
     </div>}
     <p className="narration-help">{t('Voice settings are saved on this device. Playback speed does not shorten the required instructional timer.')}</p>
     {stored && recordedPlayback && <p className="narration-help">{t("Recorded audio counts while it plays. If you are driving, wait until safely parked to answer the quiz.")}</p>}
-    {status && <p role="status">{status}</p>}
+    {status && <p role={statusRole}>{status}</p>}
     {!stored && paragraph && <section className="narration-read-along" aria-label={t('Follow along')}>
       <h4>{t('Follow along')}</h4>
       <div className="narration-lyrics-viewport" ref={readAlong}>

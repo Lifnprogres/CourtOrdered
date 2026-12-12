@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { checkoutCourseTitle } from './src/pricing.mjs';
+import { zelleCopy } from './src/zelle-copy.mjs';
 
 const messages = {
   welcome: ['Welcome to CourtOrdered.me', 'Your account is ready. Sign in to browse courses and manage your account.'],
@@ -14,6 +15,16 @@ function escapeHtml(value) {
 
 function emailButton(url, label) {
   return '<p><a href="' + escapeHtml(url.href) + '" style="display:inline-block;padding:12px 20px;background:#0b666a;color:#ffffff;border-radius:8px;font-weight:bold;text-decoration:none">' + escapeHtml(label) + '</a></p>';
+}
+
+function passwordResetMessage(url) {
+  const link = new URL(url);
+  const text = 'Use this link to choose a new CourtOrdered.me password. It expires in one hour and works once.\n\n' + link.href + '\n\nIf you did not request this, you can ignore this email.';
+  return {
+    subject: 'Reset your CourtOrdered.me password',
+    text,
+    html: '<p>Use this link to choose a new CourtOrdered.me password. It expires in one hour and works once.</p>' + emailButton(link, 'Choose a new password') + '<p>If you did not request this, you can ignore this email.</p>',
+  };
 }
 
 function enrollmentReady(base) {
@@ -41,15 +52,22 @@ function zelleMessage(kind, order, base, recipient) {
     ? (sent ? 'Tu solicitud de pago por Zelle · CourtOrdered.me' : 'Recibimos tu pedido por Zelle · CourtOrdered.me')
     : (sent ? 'Your Zelle payment request · CourtOrdered.me' : 'We received your Zelle order · CourtOrdered.me');
   const linkLabel = spanish ? 'Paga aquí' : 'Pay here';
+  const copy = spanish ? zelleCopy.es : zelleCopy.en;
   const lines = spanish ? [
     course + ' · ' + amount,
     'Referencia del pedido: ' + reference,
     'Abre Zelle en la aplicación de tu banco. Envía ' + amount + ' a ' + recipient + ' y escribe ' + reference + ' en la nota del pago.',
+    copy.payee,
+    copy.discount,
+    copy.timing,
     'Si ya pagaste o estás pagando una solicitud existente, evita enviar un segundo pago.'
   ] : [
     course + ' · ' + amount,
     'Order number: ' + reference,
     'Open Zelle in your banking app. Send ' + amount + ' to ' + recipient + ' and enter ' + reference + ' in the payment memo or notes.',
+    copy.payee,
+    copy.discount,
+    copy.timing,
     'If you already paid or are paying an existing request, avoid sending a second payment.'
   ];
   const text = [...lines.slice(0, 2), linkLabel + ': ' + url.href, ...lines.slice(2)].join('\n\n');
@@ -74,8 +92,10 @@ export function configureEmail(storage, base = 'https://courtordered.me') {
     if (!to) return false;
     const id = randomUUID();
     const recipient = process.env.ZELLE_RECIPIENT?.trim();
-    if (order && !recipient) return false;
-    const content = order
+    if (kind !== 'passwordReset' && order && !recipient) return false;
+    const content = kind === 'passwordReset'
+      ? passwordResetMessage(order.resetUrl)
+      : order
       ? zelleMessage(kind, order, base, recipient)
       : kind === 'payment' ? enrollmentReady(base) : { subject: messages[kind][0], text: messages[kind][1] };
     storage.db.emailOutbox[id] = { id, from, to, ...content, attempts: 0, next: Date.now() };

@@ -1083,13 +1083,19 @@
       transition: border-color .16s ease, background .16s ease, transform .16s ease, box-shadow .16s ease;
     }
 
-    .payment-method:hover,
-    .payment-method:focus-visible {
+    .payment-method:hover {
       border-color: var(--teal);
       background: #f4fbfb;
       box-shadow: 0 4px 12px rgba(13, 115, 119, .12);
       transform: translateY(-1px);
-      outline: none;
+    }
+
+    .payment-method:focus-visible {
+      border-color: var(--teal);
+      background: #f4fbfb;
+      box-shadow: 0 4px 12px rgba(13, 115, 119, .12);
+      outline: 3px solid var(--teal);
+      outline-offset: 3px;
     }
 
     .pay-mark {
@@ -1256,6 +1262,22 @@
       border-radius: 50%;
       background: var(--teal);
       animation: pulse 1.6s infinite;
+    }
+
+    .timer-pill.is-paused .timer-dot {
+      animation: none;
+      background: #8aa0a8;
+    }
+
+    .timer-paused {
+      margin: 10px 0 0;
+      color: #14343a;
+      background: #e7f4f4;
+      border: 1px solid #bde0e0;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 14px;
+      font-weight: 700;
     }
 
     @keyframes pulse {
@@ -1619,6 +1641,46 @@
       flex-wrap: wrap;
       gap: 16px;
     }
+
+    .footer-crisis {
+      flex: 1 0 100%;
+      margin: 0;
+      color: var(--navy);
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    .footer-crisis a {
+      color: var(--teal);
+      font-weight: 700;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .footer-links a,
+    .policy-links a {
+      color: var(--teal);
+      font-weight: 700;
+    }
+
+    .policy-page h1 { margin-bottom: 8px; }
+    .policy-updated { color: var(--slate-500); margin-top: 0; }
+    .policy-links { display: flex; gap: 16px; margin-top: 16px; }
+
+    .education-notice {
+      margin: 16px 0;
+      padding: 14px 16px;
+      border: 1px solid #e7d7a1;
+      background: #fffbeb;
+      border-radius: 12px;
+      color: #3f3a2a;
+    }
+
+    .education-notice p { margin: 0; }
 
     /* Homepage trust, pricing, course details, FAQ, and community support sections. */
     .store-info-grid {

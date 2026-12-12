@@ -1,5 +1,7 @@
 import { storeText } from '../../store-language.js';
-import React, { useEffect, useState } from 'react';
+import { prepareRefundEvidence } from '../../prepare-refund-file.js';
+import { validateRefundReason, validateRejectionDate } from '../../refund-evidence.mjs';
+import React, { useEffect, useRef, useState } from 'react';
 import { OfficialSealSvg } from '../shared/Icons';
 import { EmptyState } from '../shared/StateViews';
 import { TRANSLATIONS } from '../translations.js';
@@ -20,6 +22,8 @@ export function ClientPortal({
   onSendClientReply,
   onRequestRefund,
   helpApplicationRequest,
+  supportDraft,
+  refundRequestId,
 }) {
   const t = TRANSLATIONS[lang];
   const label = text => storeText(lang, text);
@@ -38,6 +42,9 @@ export function ClientPortal({
   const [refundDate, setRefundDate] = useState('');
   const [refundReason, setRefundReason] = useState('');
   const [refundFile, setRefundFile] = useState(null);
+  const [refundError, setRefundError] = useState('');
+  const [refundBusy, setRefundBusy] = useState(false);
+  const openedRefund = useRef(null);
 
   useEffect(() => {
     if (!helpApplicationRequest) return;
@@ -46,6 +53,27 @@ export function ClientPortal({
     setNewBody('I am requesting help covering the cost of a required course.\n\nCourse and required hours:\n\nBriefly describe your financial hardship:\n\nI have confirmed that my supervising authority accepts this course format:');
     setShowNewMsgModal(true);
   }, [helpApplicationRequest]);
+
+  useEffect(() => {
+    if (!supportDraft?.nonce) return;
+    setActiveTab('messages');
+    setNewSubject(supportDraft.subject);
+    setNewBody(supportDraft.body);
+    setShowNewMsgModal(true);
+  }, [supportDraft]);
+
+  useEffect(() => {
+    if (!refundRequestId || openedRefund.current === refundRequestId) return;
+    const item = enrollments.find(entry => entry.id === refundRequestId);
+    if (!item || item.demo || item.refundStatus) return;
+    openedRefund.current = refundRequestId;
+    setRefundEnrollment(item);
+    setRefundDate('');
+    setRefundReason('');
+    setRefundFile(null);
+    setRefundError('');
+    setActiveTab('classes');
+  }, [refundRequestId, enrollments]);
 
   const filteredEnrollments = enrollments.filter((e) =>
     statusFilter === 'all' ? true : e.status === statusFilter
@@ -77,24 +105,35 @@ export function ClientPortal({
 
   const handleSubmitRefund = async (e) => {
     e.preventDefault();
-    if (!refundEnrollment || !refundFile) return;
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const data = String(reader.result || '').split(',')[1];
-      if (!data) return;
-      const ok = await onRequestRefund(refundEnrollment.id, {
+    if (!refundEnrollment || !refundFile || refundBusy) return;
+    const dateError = validateRejectionDate(refundDate);
+    const reasonError = validateRefundReason(refundReason.trim());
+    if (dateError || reasonError) {
+      setRefundError(label(dateError || reasonError));
+      return;
+    }
+    setRefundError('');
+    setRefundBusy(true);
+    try {
+      const evidence = await prepareRefundEvidence(refundFile);
+      const result = await onRequestRefund(refundEnrollment.id, {
         rejectionDate: refundDate,
         reason: refundReason.trim(),
-        evidence: { name: refundFile.name, type: refundFile.type, data },
+        evidence,
       });
-      if (ok) {
-        setRefundEnrollment(null);
-        setRefundDate('');
-        setRefundReason('');
-        setRefundFile(null);
+      if (!result?.ok) {
+        setRefundError(label(result?.error || 'The refund request could not be submitted. Try again.'));
+        return;
       }
-    };
-    reader.readAsDataURL(refundFile);
+      setRefundEnrollment(null);
+      setRefundDate('');
+      setRefundReason('');
+      setRefundFile(null);
+    } catch (error) {
+      setRefundError(label(error?.message || 'The refund request could not be submitted. Try again.'));
+    } finally {
+      setRefundBusy(false);
+    }
   };
 
   return (
@@ -240,7 +279,7 @@ export function ClientPortal({
                           {t.viewCertificate}
                         </button>
                       )}
-                      {item.status === 'completed' && !item.demo && item.refundStatus !== 'requested' && item.refundStatus !== 'refunded' && <button className="btn-secondary sm" onClick={() => { setRefundEnrollment(item); setRefundDate(''); setRefundReason(''); setRefundFile(null); }}>{label('Apply for Refund')}</button>}
+                      {item.status === 'completed' && !item.demo && item.refundStatus !== 'requested' && item.refundStatus !== 'refunded' && <button className="btn-secondary sm" onClick={() => { setRefundEnrollment(item); setRefundDate(''); setRefundReason(''); setRefundFile(null); setRefundError(''); }}>{label('Apply for Refund')}</button>}
                       {item.status === 'completed' && item.refundStatus === 'requested' && <span className="badge badge-amber">{label('Refund request under review')}</span>}
                       {item.status === 'completed' && item.refundStatus === 'refunded' && <span className="badge badge-green">{label('Refunded')}</span>}
                       {item.status === 'completed' && !item.demo && <button className="btn-secondary sm" onClick={() => onResumeCourse(item)}>{label('Rate this course (optional)')}</button>}
@@ -458,13 +497,14 @@ export function ClientPortal({
                 <textarea className="form-control" id="refund-reason" rows={3} required maxLength={2000} value={refundReason} onChange={e => setRefundReason(e.target.value)} placeholder={label('Include the authority name and a contact method, if available.')} />
               </div>
               <div className="form-field">
-                <label className="form-label" htmlFor="refund-evidence">{label('Upload rejection letter (PDF, JPG, or PNG; up to 1 MB)')}</label>
-                <input className="form-control" id="refund-evidence" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required onChange={e => setRefundFile(e.target.files?.[0] || null)} />
+                <label className="form-label" htmlFor="refund-evidence">{label('Upload rejection letter (PDF, JPG, PNG, or HEIC photo; up to 10 MB)')}</label>
+                <input className="form-control" id="refund-evidence" type="file" accept=".pdf,.jpg,.jpeg,.png,.heic,.heif,application/pdf,image/jpeg,image/png,image/heic,image/heif" required onChange={e => { setRefundFile(e.target.files?.[0] || null); setRefundError(''); }} />
               </div>
-              <p style={{ fontSize: 13, color: 'var(--slate-500)' }}>{label('We will review your request and contact you through your account. A request is not an automatic refund.')}</p>
+              <p style={{ fontSize: 13, color: 'var(--slate-500)' }}>{label('Photos are resized on this device before upload. We will review your request and contact you through your account. A request is not an automatic refund.')}</p>
+              {refundError && <p className="design-error" role="alert">{refundError}</p>}
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
                 <button type="button" className="btn-secondary sm" onClick={() => setRefundEnrollment(null)}>{label('Cancel')}</button>
-                <button type="submit" className="btn-primary sm" disabled={!refundFile}>{label('Submit refund request')}</button>
+                <button type="submit" className="btn-primary sm" disabled={!refundFile || refundBusy}>{label(refundBusy ? 'Preparing upload…' : 'Submit refund request')}</button>
               </div>
             </form>
           </div>

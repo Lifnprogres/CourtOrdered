@@ -5,8 +5,8 @@ import path from 'node:path';
 const table = 'courtordered_state';
 
 function validate(snapshot) {
-  for (const key of ['users', 'sessions', 'courses', 'orders', 'supportThreads', 'emailOutbox']) {
-    if (['supportThreads', 'emailOutbox'].includes(key) && snapshot?.[key] === undefined) continue;
+  for (const key of ['users', 'sessions', 'courses', 'orders', 'supportThreads', 'emailOutbox', 'passwordResets']) {
+    if (['supportThreads', 'emailOutbox', 'passwordResets'].includes(key) && snapshot?.[key] === undefined) continue;
     const value = snapshot?.[key];
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
       throw new Error('Invalid snapshot section: ' + key);
@@ -83,7 +83,7 @@ export async function createStorage(file, initial, command) {
   const db = new Proxy({}, {
     get: (_, key) => {
       const snapshot = scope.getStore().snapshot;
-      if (key === 'supportThreads' || key === 'emailOutbox') return snapshot[key] ??= {};
+      if (key === 'supportThreads' || key === 'emailOutbox' || key === 'passwordResets') return snapshot[key] ??= {};
       return snapshot[key];
     },
   });
