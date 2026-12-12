@@ -15,6 +15,7 @@
       "correct": 1,
       "narration": {
         "female": "demo-1-female.wav",
+        "googleFemale": "wavenet-fbcee83fdf7acfbab19ab1115383da871194696b81649e162e98c3f7ec8a7931.mp3",
         "male": "demo-1-male.wav"
       }
     },
@@ -30,6 +31,7 @@
       "correct": 1,
       "narration": {
         "female": "demo-2-female.wav",
+        "googleFemale": "wavenet-d4563ad3a33855ac8adade079546cc08f41a20782bcb1a8fe2684dbab5e05338.mp3",
         "male": "demo-2-male.wav"
       }
     },
@@ -45,6 +47,7 @@
       "correct": 2,
       "narration": {
         "female": "demo-3-female.wav",
+        "googleFemale": "wavenet-ead33f9ea05f6497c1185a3ef6acc60e370bb6c8c4dbb0b9b093a29141bff021.mp3",
         "male": "demo-3-male.wav"
       }
     }

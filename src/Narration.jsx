@@ -77,7 +77,7 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
   const apple = usesAppleVoices();
   const cloudEligible = !apple && (orderId || trialIndex !== null);
   const savedGoogle = lesson.narration?.provider === 'google' && lesson.narration?.female?.startsWith('wavenet-');
-  const googleFemale = language === 'en' ? (trialIndex === null ? lesson.narration?.googleFemale : trialGoogleFemale) : null;
+  const googleFemale = language === 'en' ? (trialGoogleFemale ?? lesson.narration?.googleFemale) : null;
   const useChirp = Boolean(cloudEligible && hasChirp && !savedGoogle && !(prefs.recording === 'googleFemale' && googleFemale && !failedTracks.googleFemale));
   const cloudVoice = chirpVoices.includes(prefs['chirp-' + language]) ? prefs['chirp-' + language] : chirpVoices[0];
 
