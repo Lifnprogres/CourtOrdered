@@ -721,7 +721,12 @@ function App() {
       event.preventDefault(); setVerified(null);
       run(async () => setVerified(await api('verify/' + encodeURIComponent(verifyId.trim()))));
     }}><label>{t("Certificate ID")}<input className="form-control" required value={verifyId} onChange={event => setVerifyId(event.target.value)} /></label><button className="btn-primary">{t("Verify")}</button></form>{verified && <Certificate locale={locale} cert={verified} />}</main>}
-    {page !== 'admin' && <footer className="site-footer no-print"><div className="container footer-inner">{t('Independent education provider · Court acceptance varies · Contact your supervising authority before enrolling.')}</div></footer>}
+    {page !== 'admin' && <footer className="site-footer no-print">
+      <div className="container footer-inner">
+        <span>{t('Independent education provider · Court acceptance varies · Contact your supervising authority before enrolling.')}</span>
+        <a href="mailto:support@courtordered.me">support@courtordered.me</a>
+      </div>
+    </footer>}
   </>;
 }
 
