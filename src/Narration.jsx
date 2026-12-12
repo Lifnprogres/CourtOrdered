@@ -2,7 +2,7 @@ import { chirpVoices, narrationSegments } from './chirp-narration.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import { storeText } from './store-language.js';
 
-const appleVoiceNames = /^(Samantha|Daniel|Zarvox|Karr?en|Moira)(?: \((?:Enhanced|Premium)\))?$/i;
+const isGoogleVoice = voice => /^Google\b/i.test(voice.name);
 const preferenceKey = 'co-narrator-v1';
 const profiles = [
   { id: 'clear', label: 'Clear', rate: 1, pitch: 1 },
@@ -58,7 +58,7 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
   const [hasChirp, setHasChirp] = useState(false);
   const [trialGoogleFemale, setTrialGoogleFemale] = useState(null);
   const cloudAudio = useRef(null);
-  const [voices, setVoices] = useState([]);
+  const [voices, setVoices] = useState(() => window.speechSynthesis?.getVoices() ?? []);
   const [status, setStatus] = useState('');
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -74,26 +74,32 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
   const offset = useRef(0);
   const rate = Number(prefs.rate) || 1;
   const profile = profiles.find(item => item.id === prefs.profile) || profiles[0];
-  const apple = usesAppleVoices();
+  const matchesLanguage = voice => voice.lang.toLowerCase().split(/[-_]/)[0] === language;
+  const appleDevice = usesAppleVoices();
+  const appleVoices = appleDevice ? voices.filter(voice =>
+    matchesLanguage(voice) && voice.localService && !isGoogleVoice(voice)) : [];
+  const apple = appleVoices.length > 0 || (appleDevice && lesson.narration?.provider === 'apple' &&
+    Boolean((lesson.narration.female && !failedTracks.female) || (lesson.narration.male && !failedTracks.male)));
   const cloudEligible = !apple && (orderId || trialIndex !== null);
-  const savedGoogle = lesson.narration?.provider === 'google' && lesson.narration?.female?.startsWith('wavenet-');
+  const savedGoogle = language === 'en' && lesson.narration?.provider === 'google' && lesson.narration?.female?.startsWith('wavenet-');
   const googleFemale = language === 'en' ? (trialGoogleFemale ?? lesson.narration?.googleFemale) : null;
-  const useChirp = Boolean(cloudEligible && hasChirp && !savedGoogle && !(prefs.recording === 'googleFemale' && googleFemale && !failedTracks.googleFemale));
-  const cloudVoice = chirpVoices.includes(prefs['chirp-' + language]) ? prefs['chirp-' + language] : chirpVoices[0];
+  const preference = language + '-' + profile.id;
+  const chirpPreference = prefs['chirp-' + language];
+  const defaultRecording = googleFemale && !failedTracks.googleFemale ? 'googleFemale'
+    : savedGoogle && !failedTracks.female ? 'female' : '';
+  const preferredRecording = prefs.recording ?? (apple || prefs[preference] || chirpPreference ? '' : defaultRecording);
+  const useChirp = Boolean(cloudEligible && hasChirp && !savedGoogle &&
+    !(preferredRecording === 'googleFemale' && googleFemale && !failedTracks.googleFemale));
+  const cloudVoice = chirpVoices.includes(chirpPreference) ? chirpPreference : chirpVoices[0];
 
-  const matchingVoices = voices.filter(voice => {
-    const matchesLanguage = voice.lang.toLowerCase().split(/[-_]/)[0] === language;
-    const matchesProvider = apple ? voice.localService && (language === 'es' || appleVoiceNames.test(voice.name)) : /^Google\b/i.test(voice.name);
-    return matchesLanguage && matchesProvider;
-  });
+  const matchingVoices = appleVoices.length ? appleVoices : voices.filter(voice => matchesLanguage(voice) && isGoogleVoice(voice));
   const noVoiceMessage = apple
     ? 'No Apple system voice is available for this language on your device.'
     : 'No Google voice is available for this language on your device.';
-  const preference = language + '-' + profile.id;
   const voice = matchingVoices.find(item => item.voiceURI === prefs[preference]) ||
     matchingVoices[profiles.indexOf(profile) % (matchingVoices.length || 1)];
   const canPlay = Boolean(useChirp || voice);
-  const recording = useChirp ? '' : prefs.recording || '';
+  const recording = useChirp ? '' : preferredRecording;
   const existingRecordings = (savedGoogle || lesson.narration?.provider === (apple ? 'apple' : 'google')) ? lesson.narration : undefined;
   const recordings = { ...existingRecordings, googleFemale };
   const availableRecordings = ['female', 'male', 'googleFemale'].filter(key =>
@@ -397,7 +403,7 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
       src={(trialIndex !== null ? '/api/trial/audio/' + trialIndex + '/' + recording
         : '/api/order/' + encodeURIComponent(orderId) + '/audio/' + recording) + recordingLanguage} />
       : !useChirp && <p className="narration-help">{t(voice
-        ? (apple ? 'Choose from the Apple system voices available on your device.' : 'Choose from the Google voices available on your device.')
+        ? (appleVoices.length ? 'Choose from the Apple system voices available on your device.' : 'Choose from the Google voices available on your device.')
         : noVoiceMessage)}</p>}
     <div className="narration-settings">
       {useChirp && <label>{t('Voice')}
