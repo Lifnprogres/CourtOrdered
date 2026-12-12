@@ -53,10 +53,32 @@ app.use('/api', (req, res, next) => {
   return parse(req, res, next);
 });
 const publicCatalog = courses => [...Object.values(courses).filter(c=>c.published&&(demo||!c.demo)).map(c=>({id:c.id,title:c.title,titleEs:c.titleEs,hours:c.hours,category:c.category,demo:c.demo,description:c.description,sellable:sellable(c),priceCents:c.priceCents??c.hours*100,icon:c.icon,color:c.color,cardEnabled,zelleEnabled,paypalEnabled:Boolean(paypal)})),...planned.filter(p=>!courses['plan-'+p.id]?.published).map(p=>({id:'plan-'+p.id,title:p.hours?`${p.hours}-Hour ${p.name}`:p.name,category:p.category,hours:p.hours||0,description:p.regulated?`${p.format}. Not yet available; provider authorization and delivery arrangements required.`:p.desc,icon:p.icon,color:p.color,priceCents:regulated.has(p.category)?null:p.price*100,sellable:false,planned:true}))];
+let cachedCatalog;
+let catalogLoad;
+
+function loadPublicCatalog() {
+  const now = Date.now();
+  if (cachedCatalog && now - cachedCatalog.loadedAt < 10000) {
+    return Promise.resolve(cachedCatalog.entries);
+  }
+  if (!catalogLoad) {
+    catalogLoad = storage.readCatalog().then(courses => {
+      const entries = publicCatalog(courses);
+      cachedCatalog = { entries, loadedAt: Date.now() };
+      return entries;
+    }).catch(error => {
+      if (cachedCatalog && Date.now() - cachedCatalog.loadedAt < 300000) {
+        return cachedCatalog.entries;
+      }
+      throw error;
+    }).finally(() => { catalogLoad = undefined; });
+  }
+  return catalogLoad;
+}
+
 app.get('/api/catalog', async (req, res, next) => {
   try {
-    const courses = await storage.readCatalog();
-    res.json(publicCatalog(courses));
+    res.json(await loadPublicCatalog());;
   } catch (error) {
     next(error);
   }
@@ -336,12 +358,12 @@ app.use('/api',(error,req,res,next)=>{
 app.get('/', async (req, res, next) => {
   try {
     const html = await fs.promises.readFile(path.resolve('dist/index.html'), 'utf8');
-    const courses = await storage.readCatalog();
-    const json = JSON.stringify(publicCatalog(courses)).replace(/</g, '\\u003c');
+    const json = JSON.stringify(await loadPublicCatalog()).replace(/</g, '\\u003c');
     res.set('Cache-Control', 'no-store');
     res.type('html').send(html.replace('</head>', () => '<script id="initial-catalog" type="application/json">' + json + '</script></head>'));
   } catch {
     next();
   }
 });
-app.use(express.static('dist'));app.get('*',(req,res)=>res.sendFile(path.resolve('dist/index.html')));app.listen(process.env.PORT||3001,()=>{mailer.start();console.log('CourtOrdered.me running')});
+app.use(express.static('dist'));app.get('*',(req,res)=>res.sendFile(path.resolve('dist/index.html')));await loadPublicCatalog().catch(()=>console.warn('Catalog warmup unavailable'));
+app.listen(process.env.PORT||3001,()=>{mailer.start();console.log('CourtOrdered.me running')});
