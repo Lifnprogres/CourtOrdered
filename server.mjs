@@ -267,7 +267,7 @@ app.post('/api/order/:id/refund',(req,res)=>{
   const o=req.order;
   if(!o.paid||o.course.demo||!completed(o)||o.refund)return err(res,'Refund request unavailable');
   const { reason, rejectionDate, evidence }=req.body||{};
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(rejectionDate||'')))return err(res,'Enter a valid rejection date');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(rejectionDate||'')))return err(res,'Enter a valid rejection date');
   const received=Date.parse(String(rejectionDate)+'T00:00:00Z');
   const today=Date.parse(new Date().toISOString().slice(0,10)+'T00:00:00Z');
   if(!Number.isFinite(received)||received>today||today-received>30*86400000)return err(res,'Submit within 30 days of receiving the rejection');
