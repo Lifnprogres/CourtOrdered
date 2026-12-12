@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { BookIcon, HeadphonesIcon } from './design/shared/Icons.jsx';
 import icons from './design/category-icons.json';
 import { storeText } from './store-language.js';
+import StorefrontSections from './design/storefront/StorefrontSections.jsx';
 
 const covers = {
   'Anger Management': ['#12263a', '#0d7377', 'Featured', 'Destacado'],
@@ -39,11 +40,26 @@ function TopicTile({ topic, open, locale }) {
   </button>;
 }
 
+function PaymentMark({ method }) {
+  if (method === 'zelle') return <span className="pay-mark pay-mark-zelle" aria-hidden="true"><span>Z</span><b>Zelle</b></span>;
+  if (method === 'paypal') return <span className="pay-mark pay-mark-paypal" aria-hidden="true"><b>PP</b><strong>PayPal</strong></span>;
+  return <span className="pay-mark pay-mark-wallets" aria-hidden="true"><span className="pay-card-glyph">▰</span><span className="pay-brand-visa">VISA</span><span className="pay-brand-apple">Apple Pay</span><span className="pay-brand-google"><b>G</b> Pay</span></span>;
+}
+
 function DurationPicker({ topic, checkout, locale }) {
   const t = label => storeText(locale, label);
   const [selectedId, setSelectedId] = useState(() => topic.courses.find(course => course.sellable)?.id ?? topic.courses[0].id);
   const [showDurations, setShowDurations] = useState(false);
   const selected = topic.courses.find(course => course.id === selectedId) ?? topic.courses[0];
+  const availableCourses = topic.courses.filter(course => course.sellable && !course.demo);
+  const durations = (availableCourses.length ? availableCourses : topic.courses).map(course => course.hours).filter(Number.isFinite);
+  const lowHours = durations.length ? Math.min(...durations) : null;
+  const highHours = durations.length ? Math.max(...durations) : null;
+  const courseOverview = topic.name === 'Anger Management'
+    ? (locale === 'es'
+      ? 'Este curso cubre habilidades prácticas para reconocer desencadenantes, manejar respuestas emocionales y comunicarse mejor bajo presión. Incluye lecturas o audios breves, participación cronometrada y preguntas de conocimiento.'
+      : 'This course covers practical skills for recognizing triggers, managing emotional responses, and communicating more effectively under stress. Lessons include short readings or audio, timed engagement, and brief knowledge checks.')
+    : selected.description;
   const common = topic.courses.slice(0, 4);
   const visible = showDurations ? topic.courses : [...common, ...(!common.includes(selected) ? [selected] : [])];
 
@@ -74,10 +90,28 @@ function DurationPicker({ topic, checkout, locale }) {
     </div>
     {selected.sellable && <div className="enroll-actions">
       {!selected.demo && <p>{t("Confirm that your court accepts the specific course before you enroll.")}</p>}
-      {(selected.demo || selected.zelleEnabled) && <button className="btn-primary" onClick={() => checkout(selected, selected.demo ? 'demo' : 'zelle')}>{selected.demo ? t("Try demo") : t("Enroll with Zelle")}</button>}
-      {!selected.demo && selected.cardEnabled && <button className="btn-primary" onClick={() => checkout(selected, 'stripe')}>{t("Card, Apple Pay or Google Pay")}</button>}
-      {!selected.demo && selected.paypalEnabled && <button className="btn-primary" onClick={() => checkout(selected, 'paypal')}>{t("Pay with PayPal")}</button>}
+      {selected.demo && <button className="btn-primary" onClick={() => checkout(selected, 'demo')}>{t("Try demo")}</button>}
+      {!selected.demo && <div className="payment-methods" role="group" aria-label={locale === 'es' ? 'Métodos de pago' : 'Payment methods'}>
+        {selected.zelleEnabled && <button className="payment-method payment-method-zelle" onClick={() => checkout(selected, 'zelle')} aria-label={t('Enroll with Zelle')}><PaymentMark method="zelle" /><span>{t('Zelle')}</span></button>}
+        {selected.cardEnabled && <button className="payment-method payment-method-wallets" onClick={() => checkout(selected, 'stripe')} aria-label={t('Card, Apple Pay or Google Pay')}><PaymentMark method="wallets" /><span>{locale === 'es' ? 'Tarjeta y billeteras' : 'Card + wallets'}</span></button>}
+        {selected.paypalEnabled && <button className="payment-method payment-method-paypal" onClick={() => checkout(selected, 'paypal')} aria-label={t('Pay with PayPal')}><PaymentMark method="paypal" /><span>{t('Pay with PayPal')}</span></button>}
+      </div>}
     </div>}</div>
+    <section className="duration-details store-course-details" aria-label={t('Course details')}>
+      <p className="store-course-meta">
+        {lowHours !== null && highHours !== null
+          ? `${lowHours}${lowHours === highHours ? '' : `–${highHours}`} ${locale === 'es' ? (highHours === 1 ? 'hora' : 'horas') : (highHours === 1 ? 'hour' : 'hours')}`
+          : t('Hours pending')} · {t('Self-paced')} · {t('Read or listen')} · $1 {locale === 'es' ? 'por hora' : 'per hour'}
+      </p>
+      {courseOverview && <p>{courseOverview}</p>}
+      <p>{locale === 'es' ? 'Elige las horas exactas que requiere tu tribunal u oficial. El progreso se guarda automáticamente para que completes el curso según tu horario.' : 'Choose the exact number of hours your court or probation officer requires. Progress saves automatically so you can complete the course on your schedule.'}</p>
+      <strong>{t('Includes')}:</strong>
+      <ul>
+        <li>{t('Downloadable certificate with verification code')}</li>
+        <li>{t('Ability to reprint the certificate anytime')}</li>
+        <li>{t('Full refund if rejected by your supervising authority')}</li>
+      </ul>
+    </section>
   </div>;
 }
 
@@ -85,7 +119,7 @@ function readTopic() {
   return new URLSearchParams(location.hash.slice(1)).get('topic');
 }
 
-export default function Storefront({ catalog, checkout, categoryFor, query, clearSearch, locale, previewLesson, resumeOrder, onResume }) {
+export default function Storefront({ catalog, checkout, categoryFor, query, clearSearch, locale, previewLesson, resumeOrder, onResume, onOpenPortal, onApplyForHelp }) {
   const t = label => storeText(locale, label);
   const [showAll, setShowAll] = useState(false);
   const [activeTopic, setActiveTopic] = useState(readTopic);
@@ -140,8 +174,8 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
     {!term && <section className="hero-band"><div className="container hero-grid">
       <div>
         <span className="hero-eyebrow">{locale === 'es' ? 'Educación en línea' : 'Online education'}</span>
-        <h1 className="hero-title">{locale === 'es' ? 'Completa tu curso requerido a tu ritmo.' : 'Complete your required course at your own pace.'}</h1>
-        <p className="hero-copy">{locale === 'es' ? 'Lee o escucha desde tu teléfono, tableta o computadora.' : 'Read or listen from any phone, tablet, or computer. Track your instructional hours and access your certificate after completion.'}</p>
+        <h1 className="hero-title">{locale === 'es' ? 'Completa tus cursos ordenados por el tribunal donde quieras y cuando quieras — por $1 por hora.' : 'Complete your court-ordered courses anywhere, anytime — for $1 per hour.'}</h1>
+        <p className="hero-copy">{locale === 'es' ? 'A tu ritmo. Lee o escucha en cualquier dispositivo. Reembolso total si el tribunal rechaza el certificado.' : 'Self-paced. Read or listen on any device. Full refund if your court rejects the certificate.'}</p>
         <div className="hero-ctas"><a className="btn-primary" href="#course-topics">{t("Browse courses")}</a>{previewLesson && <button className="btn-secondary" onClick={previewLesson}>{locale === 'es' ? 'Curso de prueba gratuito · sin cuenta' : 'Free Trial Course · No Account Needed'}</button>}</div>
       </div>
       <div className="hero-art-card">
@@ -172,6 +206,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
         </button>;
       })}</div>
     </div></section>}
+    {!term && <StorefrontSections locale={locale} onOpenPortal={onOpenPortal} onApplyForHelp={onApplyForHelp} />}
     {!term && <section className="benefits-strip"><div className="container benefits-grid">
       {[[t("Read or listen"),t("Choose how you work through each lesson.")],[t("Learn on your schedule"),t("Pick up where you left off.")],[t("Get your certificate"),t("Access and reprint it after completion.")]].map(([title, copy]) => <div className="benefit-block" key={title}><h3 className="benefit-title">{title}</h3><p className="benefit-desc">{copy}</p></div>)}
     </div></section>}
@@ -183,9 +218,5 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
       <div className="category-grid">{(term || showAll ? ordered : ordered.slice(0, 6)).map(topic => <TopicTile key={topic.name} topic={topic} open={openTopic} locale={locale} />)}</div>
       {!ordered.length && <p>{term ? t("No topics match your search.") : t("No course topics are listed yet.")}</p>}
     </div></section>
-    {!term && <section className="benefits-strip"><div className="container benefits-grid">
-      <div><h3 className="benefit-title">{t("Check with your court first")}</h3><p className="benefit-desc">{t("Confirm that your court accepts the specific course before you enroll.")}</p></div>
-      <div><h3 className="benefit-title">{t("Full course-price refund")}</h3><p className="benefit-desc">{t("If your certificate is rejected, you can request a refund.")}</p></div>
-    </div></section>}
   </>;
 }

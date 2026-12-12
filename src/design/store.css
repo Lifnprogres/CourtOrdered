@@ -1040,9 +1040,85 @@
 
     .enroll-actions {
       display: flex;
+      align-items: stretch;
+      flex-direction: column;
+      gap: 12px;
+      width: min(100%, 490px);
+      margin-left: auto;
+    }
+
+    .enroll-actions > p {
+      margin: 0;
+      color: var(--slate-500);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .payment-methods {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      width: 100%;
+    }
+
+    .payment-method {
+      min-width: 0;
+      min-height: 70px;
+      display: flex;
+      flex-direction: column;
       align-items: center;
-      gap: 16px;
-      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 5px;
+      border: 1px solid #d7e1e8;
+      border-radius: 12px;
+      background: #fff;
+      color: var(--navy);
+      font: inherit;
+      font-size: 11px;
+      font-weight: 750;
+      line-height: 1.15;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .16s ease, background .16s ease, transform .16s ease, box-shadow .16s ease;
+    }
+
+    .payment-method:hover,
+    .payment-method:focus-visible {
+      border-color: var(--teal);
+      background: #f4fbfb;
+      box-shadow: 0 4px 12px rgba(13, 115, 119, .12);
+      transform: translateY(-1px);
+      outline: none;
+    }
+
+    .pay-mark {
+      min-height: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      white-space: nowrap;
+    }
+
+    .pay-mark-zelle { color: #6d1ed1; gap: 5px; }
+    .pay-mark-zelle span {
+      width: 21px; height: 21px; display: inline-grid; place-items: center;
+      border-radius: 6px; background: #6d1ed1; color: white; font-size: 13px; font-weight: 900;
+    }
+    .pay-mark-zelle b { font-size: 15px; letter-spacing: -.04em; }
+    .pay-mark-paypal { color: #003087; gap: 5px; }
+    .pay-mark-paypal b { color: #009cde; font-size: 19px; font-style: italic; letter-spacing: -.11em; }
+    .pay-mark-paypal strong { font-size: 15px; letter-spacing: -.04em; }
+    .pay-mark-wallets { gap: 5px; }
+    .pay-card-glyph { color: #0d7377; font-size: 19px; line-height: 1; transform: rotate(180deg); }
+    .pay-brand-visa { color: #1434cb; font-size: 11px; font-weight: 900; font-style: italic; }
+    .pay-brand-apple { color: #18212b; font-size: 9px; font-weight: 800; letter-spacing: -.04em; }
+    .pay-brand-google { color: #4b5563; font-size: 9px; font-weight: 700; }
+    .pay-brand-google b {
+      font-size: 14px; font-weight: 900;
+      background: conic-gradient(from -45deg, #4285f4 0 25%, #34a853 25% 50%, #fbbc05 50% 72%, #ea4335 72% 88%, #4285f4 88%);
+      background-clip: text; -webkit-background-clip: text; color: transparent;
     }
 
     .enroll-total {
@@ -1069,7 +1145,15 @@
       }
       .enroll-actions {
         width: 100%;
-        justify-content: space-between;
+        margin-left: 0;
+      }
+      .payment-methods {
+        gap: 6px;
+      }
+      .payment-method {
+        min-height: 66px;
+        padding-inline: 3px;
+        font-size: 10px;
       }
       .enroll-total {
         text-align: left;
@@ -1526,4 +1610,72 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 16px;
+    }
+
+    /* Homepage trust, pricing, course details, FAQ, and community support sections. */
+    .store-info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+      gap: 14px;
+    }
+    .store-info-card, .store-info-panel {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: #fff;
+      padding: 20px;
+    }
+    .store-info-card h3, .store-info-panel h3 { font-size: 17px; margin: 8px 0; }
+    .store-info-card p, .store-info-panel p { color: var(--slate-700); margin-top: 8px; }
+    .store-info-number {
+      display: inline-grid;
+      width: 30px;
+      height: 30px;
+      place-items: center;
+      border-radius: 50%;
+      color: #fff;
+      background: var(--teal);
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .store-price-examples {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin: 18px 0;
+    }
+    .store-price-example {
+      display: grid;
+      gap: 3px;
+      justify-items: center;
+      padding: 13px 8px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+    }
+    .store-price-example strong { color: var(--teal); font-size: 21px; }
+    .store-price-example span, .store-course-meta { color: var(--slate-500); font-size: 13px; }
+    .store-acceptance-panel, .store-help-panel {
+      display: grid;
+      grid-template-columns: minmax(190px, .7fr) minmax(0, 1.3fr);
+      gap: 24px;
+      align-items: start;
+      padding: clamp(20px, 3vw, 30px);
+      border-radius: var(--radius-lg);
+      background: #f4f7f8;
+    }
+    .store-help-panel { background: #f2f6f4; }
+    .store-acceptance-panel ol, .store-help-panel ul, .store-course-details ul { padding-left: 22px; margin: 10px 0 14px; }
+    .store-acceptance-panel li, .store-help-panel li, .store-course-details li { margin: 5px 0; }
+    .store-faq details { border-top: 1px solid var(--border); padding: 14px 0; }
+    .store-faq details:first-child { border-top: 0; padding-top: 0; }
+    .store-faq summary { cursor: pointer; font-weight: 700; }
+    .store-course-details { margin-top: 22px; }
+    .store-course-details > p:first-child { margin-top: 0; }
+    .store-course-details > strong { display: block; margin-top: 12px; }
+    .store-course-meta { margin: 0 0 12px; font-weight: 700; }
+    .store-info-panel a { color: var(--teal); font-weight: 700; }
+    @media (max-width: 640px) {
+      .store-price-examples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .store-acceptance-panel, .store-help-panel { grid-template-columns: 1fr; gap: 14px; }
+      .store-info-card, .store-info-panel { padding: 16px; }
     }

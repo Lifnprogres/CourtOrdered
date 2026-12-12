@@ -1,5 +1,5 @@
 import { storeText } from '../../store-language.js';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { OfficialSealSvg } from '../shared/Icons';
 import { EmptyState } from '../shared/StateViews';
 import { TRANSLATIONS } from '../translations.js';
@@ -18,6 +18,8 @@ export function ClientPortal({
   onPayPending,
   onCreateThread,
   onSendClientReply,
+  onRequestRefund,
+  helpApplicationRequest,
 }) {
   const t = TRANSLATIONS[lang];
   const label = text => storeText(lang, text);
@@ -32,6 +34,18 @@ export function ClientPortal({
   const [showNewMsgModal, setShowNewMsgModal] = useState(false);
   const [newSubject, setNewSubject] = useState('');
   const [newBody, setNewBody] = useState('');
+  const [refundEnrollment, setRefundEnrollment] = useState(null);
+  const [refundDate, setRefundDate] = useState('');
+  const [refundReason, setRefundReason] = useState('');
+  const [refundFile, setRefundFile] = useState(null);
+
+  useEffect(() => {
+    if (!helpApplicationRequest) return;
+    setActiveTab('messages');
+    setNewSubject('Course assistance application');
+    setNewBody('I am requesting help covering the cost of a required course.\n\nCourse and required hours:\n\nBriefly describe your financial hardship:\n\nI have confirmed that my supervising authority accepts this course format:');
+    setShowNewMsgModal(true);
+  }, [helpApplicationRequest]);
 
   const filteredEnrollments = enrollments.filter((e) =>
     statusFilter === 'all' ? true : e.status === statusFilter
@@ -59,6 +73,28 @@ export function ClientPortal({
     e.preventDefault();
     if (!replyText.trim() || !activeThread) return;
     if (await onSendClientReply(activeThread.id, replyText.trim())) setReplyText('');
+  };
+
+  const handleSubmitRefund = async (e) => {
+    e.preventDefault();
+    if (!refundEnrollment || !refundFile) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const data = String(reader.result || '').split(',')[1];
+      if (!data) return;
+      const ok = await onRequestRefund(refundEnrollment.id, {
+        rejectionDate: refundDate,
+        reason: refundReason.trim(),
+        evidence: { name: refundFile.name, type: refundFile.type, data },
+      });
+      if (ok) {
+        setRefundEnrollment(null);
+        setRefundDate('');
+        setRefundReason('');
+        setRefundFile(null);
+      }
+    };
+    reader.readAsDataURL(refundFile);
   };
 
   return (
@@ -204,8 +240,9 @@ export function ClientPortal({
                           {t.viewCertificate}
                         </button>
                       )}
-                      {item.status === 'completed' && <button className="btn-secondary sm" onClick={() => onManageCertificate(item.id)}>{label("Certificate details &amp; refund")}</button>
-                      }
+                      {item.status === 'completed' && !item.demo && item.refundStatus !== 'requested' && item.refundStatus !== 'refunded' && <button className="btn-secondary sm" onClick={() => { setRefundEnrollment(item); setRefundDate(''); setRefundReason(''); setRefundFile(null); }}>{label('Apply for Refund')}</button>}
+                      {item.status === 'completed' && item.refundStatus === 'requested' && <span className="badge badge-amber">{label('Refund request under review')}</span>}
+                      {item.status === 'completed' && item.refundStatus === 'refunded' && <span className="badge badge-green">{label('Refunded')}</span>}
                       {item.status === 'completed' && !item.demo && <button className="btn-secondary sm" onClick={() => onResumeCourse(item)}>{label('Rate this course (optional)')}</button>}
 
                     </div>
@@ -401,6 +438,33 @@ export function ClientPortal({
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
                 <button type="button" className="btn-secondary sm" onClick={() => setShowNewMsgModal(false)}>{label("Cancel")}</button>
                 <button type="submit" className="btn-primary sm">{label("Send Message")}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {refundEnrollment && (
+        <div className="modal-backdrop" role="presentation">
+          <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="refund-title">
+            <h2 id="refund-title" style={{ fontSize: 20, fontWeight: 800, marginBottom: 8 }}>{label('Apply for Refund')}</h2>
+            <p className="page-subtitle">{label('Course')}: {refundEnrollment.courseTitle}. Submit within 30 days of receiving the rejection. Requests are reviewed; approved requests receive a full refund of the course price.</p>
+            <form onSubmit={handleSubmitRefund}>
+              <div className="form-field">
+                <label className="form-label" htmlFor="refund-date">{label('Date you received the rejection')}</label>
+                <input className="form-control" id="refund-date" type="date" required value={refundDate} onChange={e => setRefundDate(e.target.value)} />
+              </div>
+              <div className="form-field">
+                <label className="form-label" htmlFor="refund-reason">{label('Authority contact information and details')}</label>
+                <textarea className="form-control" id="refund-reason" rows={3} required maxLength={2000} value={refundReason} onChange={e => setRefundReason(e.target.value)} placeholder={label('Include the authority name and a contact method, if available.')} />
+              </div>
+              <div className="form-field">
+                <label className="form-label" htmlFor="refund-evidence">{label('Upload rejection letter (PDF, JPG, or PNG; up to 1 MB)')}</label>
+                <input className="form-control" id="refund-evidence" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required onChange={e => setRefundFile(e.target.files?.[0] || null)} />
+              </div>
+              <p style={{ fontSize: 13, color: 'var(--slate-500)' }}>{label('We will review your request and contact you through your account. A request is not an automatic refund.')}</p>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                <button type="button" className="btn-secondary sm" onClick={() => setRefundEnrollment(null)}>{label('Cancel')}</button>
+                <button type="submit" className="btn-primary sm" disabled={!refundFile}>{label('Submit refund request')}</button>
               </div>
             </form>
           </div>
