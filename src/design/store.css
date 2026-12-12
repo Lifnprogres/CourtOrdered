@@ -1101,20 +1101,18 @@
       white-space: nowrap;
     }
 
-    .pay-mark-zelle { color: #6d1ed1; gap: 5px; }
+    .pay-mark-zelle { color: #6d1ed1; gap: 0; }
     .pay-mark-zelle span {
       width: 21px; height: 21px; display: inline-grid; place-items: center;
       border-radius: 6px; background: #6d1ed1; color: white; font-size: 13px; font-weight: 900;
     }
-    .pay-mark-zelle b { font-size: 15px; letter-spacing: -.04em; }
-    .pay-mark-paypal { color: #003087; gap: 5px; }
+    .pay-mark-paypal { color: #003087; gap: 0; }
     .pay-mark-paypal b { color: #009cde; font-size: 19px; font-style: italic; letter-spacing: -.11em; }
-    .pay-mark-paypal strong { font-size: 15px; letter-spacing: -.04em; }
     .pay-mark-wallets { gap: 5px; }
-    .pay-card-glyph { color: #0d7377; font-size: 19px; line-height: 1; transform: rotate(180deg); }
-    .pay-brand-visa { color: #1434cb; font-size: 11px; font-weight: 900; font-style: italic; }
-    .pay-brand-apple { color: #18212b; font-size: 9px; font-weight: 800; letter-spacing: -.04em; }
-    .pay-brand-google { color: #4b5563; font-size: 9px; font-weight: 700; }
+    .pay-card-glyph { color: #0d7377; display: inline-flex; line-height: 1; }
+    .pay-card-glyph svg { width: 17px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+    .pay-brand-apple { color: #18212b; font-size: 8px; font-weight: 800; letter-spacing: -.04em; }
+    .pay-brand-google { display: inline-flex; align-items: center; gap: 1px; color: #4b5563; font-size: 8px; font-weight: 700; }
     .pay-brand-google b {
       font-size: 14px; font-weight: 900;
       background: conic-gradient(from -45deg, #4285f4 0 25%, #34a853 25% 50%, #fbbc05 50% 72%, #ea4335 72% 88%, #4285f4 88%);
@@ -1153,7 +1151,17 @@
       .payment-method {
         min-height: 66px;
         padding-inline: 3px;
-        font-size: 10px;
+        font-size: 9.5px;
+      }
+      .pay-mark-wallets {
+        gap: 4px;
+      }
+      .pay-card-glyph svg {
+        width: 15px;
+      }
+      .pay-brand-apple,
+      .pay-brand-google {
+        font-size: 7.5px;
       }
       .enroll-total {
         text-align: left;
