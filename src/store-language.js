@@ -241,6 +241,7 @@ const spanish = {
   "Pay by card or wallet": "Pagar con tarjeta o billetera digital",
   "Choose your narrator": "Elige la voz de narración",
   "Woman": "Mujer",
+  "Google voice · Woman": "Voz de Google · Mujer",
   "Man": "Hombre",
   "Recorded narration": "Narración grabada",
   "Device narration · choose a voice that sounds right to you. Voice names and availability depend on your device; browsers do not reliably identify voice gender.": "Narración del dispositivo. Elige la voz que prefieras. Los nombres y la disponibilidad dependen del dispositivo. El navegador no identifica de manera fiable el género de la voz.",

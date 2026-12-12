@@ -56,6 +56,7 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
   const transcript = lesson.narrationScript?.trim() || lesson.text || '';
   const [prefs, setPrefs] = useState(readPreferences);
   const [hasChirp, setHasChirp] = useState(false);
+  const [trialGoogleFemale, setTrialGoogleFemale] = useState(null);
   const cloudAudio = useRef(null);
   const [voices, setVoices] = useState([]);
   const [status, setStatus] = useState('');
@@ -76,7 +77,8 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
   const apple = usesAppleVoices();
   const cloudEligible = !apple && (orderId || trialIndex !== null);
   const savedGoogle = lesson.narration?.provider === 'google' && lesson.narration?.female?.startsWith('wavenet-');
-  const useChirp = Boolean(cloudEligible && hasChirp && !savedGoogle);
+  const googleFemale = language === 'en' ? (trialIndex === null ? lesson.narration?.googleFemale : trialGoogleFemale) : null;
+  const useChirp = Boolean(cloudEligible && hasChirp && !savedGoogle && !(prefs.recording === 'googleFemale' && googleFemale && !failedTracks.googleFemale));
   const cloudVoice = chirpVoices.includes(prefs['chirp-' + language]) ? prefs['chirp-' + language] : chirpVoices[0];
 
   const matchingVoices = voices.filter(voice => {
@@ -92,8 +94,10 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
     matchingVoices[profiles.indexOf(profile) % (matchingVoices.length || 1)];
   const canPlay = Boolean(useChirp || voice);
   const recording = useChirp ? '' : prefs.recording || '';
-  const recordings = (savedGoogle || lesson.narration?.provider === (apple ? 'apple' : 'google')) ? lesson.narration : undefined;
-  const availableRecordings = (useChirp ? [] : ['female', 'male']).filter(key => recordings?.[key] && !failedTracks[key]);
+  const existingRecordings = (savedGoogle || lesson.narration?.provider === (apple ? 'apple' : 'google')) ? lesson.narration : undefined;
+  const recordings = { ...existingRecordings, googleFemale };
+  const availableRecordings = ['female', 'male', 'googleFemale'].filter(key =>
+    (key === 'googleFemale' || !useChirp) && recordings[key] && !failedTracks[key]);
   const file = recording && recordings?.[recording];
   const stored = Boolean(file && !failedTracks[recording]);
   const paragraph = readAlongParagraph(transcript, reading.position);
@@ -102,13 +106,17 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
 
   useEffect(() => {
     let active = true;
-    if (cloudEligible) {
-      fetch('/api/narration/voices').then(response => response.json()).then(data => {
-        if (active) setHasChirp(data.chirp === true);
+    if (cloudEligible || trialIndex !== null) {
+      const url = '/api/narration/voices' + (trialIndex === null ? '' : '?trial=' + trialIndex);
+      fetch(url).then(response => response.json()).then(data => {
+        if (active) {
+          setHasChirp(data.chirp === true);
+          setTrialGoogleFemale(data.googleFemale ?? null);
+        }
       }).catch(() => {});
     }
     return () => { active = false; };
-  }, [cloudEligible]);
+  }, [cloudEligible, trialIndex]);
 
   useEffect(() => () => {
     generation.current++;
@@ -378,7 +386,7 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
       <div className="narration-profiles" role="group" aria-label={t('Recorded narration')}>
         {availableRecordings.map(key =>
           <button type="button" key={key} aria-pressed={stored && recording === key}
-            onClick={() => select({ recording: key })}>{t('Recorded narration')} · {t(key === 'female' ? 'Woman' : 'Man')}</button>)}
+            onClick={() => select({ recording: key })}>{key === 'googleFemale' ? t('Google voice · Woman') : `${t('Recorded narration')} · ${t(key === 'female' ? 'Woman' : 'Man')}`}</button>)}
       </div>}
     {stored ? <audio key={file} ref={audio} controls preload="metadata"
       onError={() => {

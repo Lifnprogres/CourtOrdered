@@ -1,5 +1,5 @@
 import { creditRecordedListening } from './recorded-timing.mjs';
-import { runWaveNetBatch, sendWaveNetTrack } from './wavenet-batch.mjs';
+import { availableTrialWaveNet, runWaveNetBatch, sendWaveNetTrack } from './wavenet-batch.mjs';
 import { configureChirpAudio } from './chirp-audio.mjs';
 import { chirpPreview, chirpVoices, narrationSegments } from './src/chirp-narration.mjs';
 import { localizeLesson } from './src/lesson-language.mjs';
@@ -39,7 +39,14 @@ if (command === 'wavenet') {
   try {
     const cap = Number(process.argv[3] ?? 0);
     if (!Number.isSafeInteger(cap) || cap < 0 || cap > 4000000) throw new Error('Invalid WaveNet character cap');
-    await runWaveNetBatch(storage, course => sellable(course) && !course.demo && course.hours > 0 && course.hours <= 4, cap);
+    const [target = 'courses', ...courseIds] = process.argv.slice(4);
+    if (!['demo', 'courses'].includes(target) || (target === 'demo' && courseIds.length) ||
+        (target === 'courses' && cap > 0 && !courseIds.length)) {
+      throw new Error('Select the demo or specify the completed course IDs');
+    }
+    await runWaveNetBatch(storage, course => sellable(course) && !course.demo &&
+      course.hours >= 1 && course.hours <= 4 && (!courseIds.length || courseIds.includes(course.id)),
+    cap, target === 'demo' ? seed : undefined);
   } finally {
     await storage.close?.();
   }
@@ -87,7 +94,16 @@ if(storage.middleware) app.use('/api',storage.middleware);
 app.post('/api/webhook',(req,res)=>{try{const e=stripe.webhooks.constructEvent(req.body,req.headers['stripe-signature'],process.env.STRIPE_WEBHOOK_SECRET);if(['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(e.type)){const p=e.data.object,o=db.orders[p.metadata?.order];if(o&&o.method==='stripe'&&p.id===o.checkout&&p.payment_status==='paid'&&p.amount_total===o.amount&&p.currency==='usd'){if(!o.paid)mailer.enqueue('payment',db.users[o.user]?.email);o.paid=true;o.paidAt??=new Date().toISOString();save()}}res.sendStatus(200)}catch{res.sendStatus(400)}});app.use('/api',(req,res,next)=>{if(req.method!=='GET'&&req.headers.origin&&![base,...(process.env.ALLOWED_ORIGINS||'').split(',').map(s=>s.trim()).filter(Boolean)].includes(req.headers.origin)&&!(demo&&req.headers.origin==='http://localhost:5173'))return err(res,'Origin not allowed',403);const token=(req.headers.cookie||'').match(/(?:^|; )co=([a-f0-9]{64})(?:;|$)/)?.[1];req.token=token;req.user=db.sessions[token]?.expires>Date.now()?db.users[db.sessions[token].user]:null;next()});
 const login=(req,res,u)=>{const t=crypto.randomBytes(32).toString('hex');db.sessions[t]={user:u.id,expires:Date.now()+604800000};res.cookie('co',t,{httpOnly:true,sameSite:'lax',secure:base.startsWith('https:'),maxAge:604800000});save();res.json({name:u.name,email:u.email,admin:u.admin,googleLinked:!!u.googleSubject})};const attempts=new Map();setInterval(()=>{const cutoff=Date.now()-60000;for(const [key,value] of attempts){if(value.t<cutoff)attempts.delete(key)}},60000).unref();function throttle(req,res,next){const k=req.ip;const a=attempts.get(k)||{n:0,t:Date.now()};if(Date.now()-a.t>60000){a.n=0;a.t=Date.now()}a.n++;attempts.set(k,a);if(a.n>12)return err(res,'Try again in one minute',429);next()}
 mountGoogleAuth(app, { base, storage, throttle });
-app.post('/api/register',throttle,(req,res)=>{const {name,email,password}=req.body;const e=String(email||'').trim().toLowerCase();if(!String(name||'').trim()||!/^\S+@\S+\.\S+$/.test(e)||typeof password!=='string'||password.length<8||password.length>200)return err(res,'Name, valid email and password of 8–200 characters required');if(Object.values(db.users).some(u=>u.email===e))return err(res,'Account already exists');const salt=crypto.randomBytes(16).toString('hex'),u={id:uid(),name:String(name).trim().slice(0,120),email:e,salt,password:hash(password,salt),admin:false};db.users[u.id]=u;mailer.enqueue('welcome',u.email);login(req,res,u)});app.post('/api/login',throttle,(req,res)=>{const u=Object.values(db.users).find(u=>u.email===String(req.body.email||'').trim().toLowerCase());const p=req.body.password;if(!u?.password||!u.salt||typeof p!=='string'||p.length>200||!crypto.timingSafeEqual(Buffer.from(hash(p,u.salt),'hex'),Buffer.from(u.password,'hex')))return err(res,'Invalid login',401);login(req,res,u)});app.post('/api/logout',(req,res)=>{delete db.sessions[req.token];save();res.clearCookie('co');res.json({ok:true})});app.get('/api/me',(req,res)=>res.json(req.user?{name:req.user.name,email:req.user.email,admin:req.user.admin,googleLinked:!!req.user.googleSubject}:null));app.get('/api/verify/:id',(req,res)=>{const o=Object.values(db.orders).find(o=>o.cert?.id===req.params.id);if(!o)return err(res,'Certificate not found',404);res.json(o.cert)});app.get('/api/narration/voices',(req,res)=>res.json({chirp:Boolean(chirp)}));
+app.post('/api/register',throttle,(req,res)=>{const {name,email,password}=req.body;const e=String(email||'').trim().toLowerCase();if(!String(name||'').trim()||!/^\S+@\S+\.\S+$/.test(e)||typeof password!=='string'||password.length<8||password.length>200)return err(res,'Name, valid email and password of 8–200 characters required');if(Object.values(db.users).some(u=>u.email===e))return err(res,'Account already exists');const salt=crypto.randomBytes(16).toString('hex'),u={id:uid(),name:String(name).trim().slice(0,120),email:e,salt,password:hash(password,salt),admin:false};db.users[u.id]=u;mailer.enqueue('welcome',u.email);login(req,res,u)});app.post('/api/login',throttle,(req,res)=>{const u=Object.values(db.users).find(u=>u.email===String(req.body.email||'').trim().toLowerCase());const p=req.body.password;if(!u?.password||!u.salt||typeof p!=='string'||p.length>200||!crypto.timingSafeEqual(Buffer.from(hash(p,u.salt),'hex'),Buffer.from(u.password,'hex')))return err(res,'Invalid login',401);login(req,res,u)});app.post('/api/logout',(req,res)=>{delete db.sessions[req.token];save();res.clearCookie('co');res.json({ok:true})});app.get('/api/me',(req,res)=>res.json(req.user?{name:req.user.name,email:req.user.email,admin:req.user.admin,googleLinked:!!req.user.googleSubject}:null));app.get('/api/verify/:id',(req,res)=>{const o=Object.values(db.orders).find(o=>o.cert?.id===req.params.id);if(!o)return err(res,'Certificate not found',404);res.json(o.cert)});app.get('/api/narration/voices', async (req, res, next) => {
+  const index = req.query.trial === undefined ? -1 : Number(req.query.trial);
+  if (!Number.isInteger(index) || index < 0 || !seed.lessons[index]) return res.json({ chirp: Boolean(chirp) });
+  try {
+    const googleFemale = await availableTrialWaveNet(storage.pool, seed.lessons, index);
+    return res.json({ chirp: Boolean(chirp), googleFemale });
+  } catch (error) {
+    next(error);
+  }
+});
 
 async function serveChirp(req,res,source){
   const language=req.query.lang==='es'?'es':'en';
@@ -113,6 +129,17 @@ app.get('/api/trial/chirp/:index/:voice/:segment',(req,res)=>{
   const index=Number(req.params.index);
   const lesson=Number.isInteger(index)&&index>=0?seed.lessons[index]:null;
   return serveChirp(req,res,lesson);
+});
+app.get('/api/trial/audio/:index/googleFemale', async (req, res, next) => {
+  const index = Number(req.params.index);
+  if (!Number.isInteger(index) || index < 0 || req.query.lang === 'es') return err(res, 'Audio unavailable', 404);
+  try {
+    const file = await availableTrialWaveNet(storage.pool, seed.lessons, index);
+    if (!file) return err(res, 'Audio unavailable', 404);
+    await sendWaveNetTrack(storage.pool, file, req, res);
+  } catch (error) {
+    next(error);
+  }
 });
 app.get('/api/trial/audio/:index/:voice',(req,res)=>{const i=Number(req.params.index),g=req.params.voice;if(!Number.isInteger(i)||i<0||!['female','male'].includes(g))return err(res,'Audio unavailable',404);const lesson=seed.lessons[i];const f=(req.query.lang==='es'?lesson?.es:lesson)?.narration?.[g];if(typeof f!=='string'||!/^[a-zA-Z0-9_-]+\.(mp3|m4a|wav)$/.test(f))return err(res,'Audio unavailable',404);const root=path.resolve('demo-audio');if(!fs.existsSync(path.join(root,f)))return err(res,'Audio file missing',404);res.sendFile(f,{root});});app.use('/api',(req,res,next)=>req.user?next():err(res,'Sign in first',401));
 function newOrderReference(orders) {
@@ -160,14 +187,14 @@ const required=o=>o.course.demo?15:o.course.lessons[o.index]?.minutes*60||0;cons
   if(!order.paid)return err(res,'Narration unavailable',404);
   return serveChirp(req,res,order.course.lessons[order.index]);
 });
-app.get('/api/order/:id/audio/:voice',async(req,res,next)=>{const o=req.order,g=req.params.voice;if(!o.paid||!['female','male'].includes(g))return err(res,'Audio unavailable',404);const lesson=o.course.lessons[o.index];const f=(req.query.lang==='es'?lesson?.es:lesson)?.narration?.[g];if(typeof f!=='string'||!/^[a-zA-Z0-9_-]+\.(mp3|m4a|wav)$/.test(f))return err(res,'Audio unavailable',404);if(storage.pool&&/^wavenet-[a-f0-9]{64}\.mp3$/.test(f))return sendWaveNetTrack(storage.pool,f,req,res).catch(next);const root=o.course.demo?path.resolve('demo-audio'):path.resolve(path.dirname(file),'audio');if(!fs.existsSync(path.join(root,f)))return err(res,'Audio file missing',404);res.sendFile(f,{root});});app.post('/api/order/:id/tick',(req,res)=>{
+app.get('/api/order/:id/audio/:voice',async(req,res,next)=>{const o=req.order,g=req.params.voice;if(!o.paid||!['female','male','googleFemale'].includes(g))return err(res,'Audio unavailable',404);const lesson=o.course.lessons[o.index];const f=(req.query.lang==='es'?lesson?.es:lesson)?.narration?.[g];if(typeof f!=='string'||!/^[a-zA-Z0-9_-]+\.(mp3|m4a|wav)$/.test(f))return err(res,'Audio unavailable',404);if(storage.pool&&/^wavenet-[a-f0-9]{64}\.mp3$/.test(f))return sendWaveNetTrack(storage.pool,f,req,res).catch(next);const root=o.course.demo?path.resolve('demo-audio'):path.resolve(path.dirname(file),'audio');if(!fs.existsSync(path.join(root,f)))return err(res,'Audio file missing',404);res.sendFile(f,{root});});app.post('/api/order/:id/tick',(req,res)=>{
   const o=req.order;
   if(!o.paid||o.cert||completed(o))return res.json(state(o));
   const report=req.body?.recorded;
   if(report){
     const lesson=o.course.lessons[o.index];
     const tracks=report.language==='es'?lesson?.es?.narration:lesson?.narration;
-    if(!o.course.demo&&['female','male'].includes(report.voice)&&typeof tracks?.[report.voice]==='string'&&
+    if(!o.course.demo&&['female','male','googleFemale'].includes(report.voice)&&typeof tracks?.[report.voice]==='string'&&
         creditRecordedListening(o,report,required(o)))save();
     return res.json(state(o));
   }
