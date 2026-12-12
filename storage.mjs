@@ -73,7 +73,12 @@ export async function createStorage(file, initial, command) {
     return validate(result.rows[0].snapshot);
   }
 
-  await read(pool);
+  if (command === 'wavenet') {
+    const { rowCount } = await pool.query(`SELECT 1 FROM ${table} WHERE id = 1`);
+    if (!rowCount) throw new Error('Initialize or import PostgreSQL before starting CourtOrdered');
+  } else {
+    await read(pool);
+  }
   const scope = new AsyncLocalStorage();
   const db = new Proxy({}, {
     get: (_, key) => {
@@ -169,6 +174,48 @@ export async function createStorage(file, initial, command) {
         query_timeout: 12000,
       });
       return rows.map(row => row.value);
+    },
+    async attachGoogleNarration(course, files) {
+      const tracks = course.lessons.map((lesson, index) => ({
+        script: lesson.narrationScript ?? null, lesson_text: lesson.text ?? null, file: files[index],
+      }));
+      const lessons = course.lessons.map((lesson, index) => ({
+        ...lesson, narration: { ...lesson.narration, googleFemale: files[index] },
+      }));
+      const { rowCount } = await pool.query({
+        text: `UPDATE ${table} AS state
+          SET snapshot = jsonb_set(
+            jsonb_set(state.snapshot, ARRAY['courses', $1::text, 'lessons'], $3::jsonb, false),
+            '{orders}', state.snapshot -> 'orders' || COALESCE((
+              SELECT jsonb_object_agg(purchase.key, jsonb_set(purchase.value, '{course,lessons}', revised.lessons, false))
+              FROM jsonb_each(state.snapshot -> 'orders') AS purchase
+              CROSS JOIN LATERAL (
+                SELECT jsonb_agg(CASE WHEN track.file IS NULL THEN lesson.value ELSE jsonb_set(
+                  lesson.value, '{narration}', CASE WHEN jsonb_typeof(lesson.value -> 'narration') = 'object'
+                    THEN lesson.value -> 'narration' ELSE '{}'::jsonb END
+                  || jsonb_build_object('googleFemale', track.file)
+                ) END ORDER BY lesson.position) AS lessons
+                FROM jsonb_array_elements(purchase.value #> '{course,lessons}') WITH ORDINALITY AS lesson(value, position)
+                LEFT JOIN LATERAL (
+                  SELECT file FROM jsonb_to_recordset($4::jsonb) AS track(script text, lesson_text text, file text)
+                  WHERE track.script IS NOT DISTINCT FROM lesson.value ->> 'narrationScript'
+                    AND track.lesson_text IS NOT DISTINCT FROM lesson.value ->> 'text'
+                  LIMIT 1
+                ) AS track ON true
+                HAVING bool_or(track.file IS NOT NULL)
+              ) AS revised
+              WHERE purchase.value #>> '{course,id}' = $1
+                AND revised.lessons IS DISTINCT FROM purchase.value #> '{course,lessons}'
+            ), '{}'::jsonb), false)
+          WHERE id = 1
+            AND state.snapshot #> ARRAY['courses', $1, 'lessons'] = $2::jsonb
+            AND state.snapshot #> ARRAY['courses', $1, 'published'] = 'true'::jsonb
+            AND state.snapshot #> ARRAY['courses', $1, 'reviewed'] = 'true'::jsonb
+            AND state.snapshot #> ARRAY['courses', $1, 'salesPaused'] IS DISTINCT FROM 'true'::jsonb`,
+        values: [course.id, JSON.stringify(course.lessons), JSON.stringify(lessons), JSON.stringify(tracks)],
+        query_timeout: 20000,
+      });
+      return rowCount === 1;
     },
     change: fn => withSnapshot(true, () => { if (fn(scope.getStore().snapshot) !== false) save(); }),
     close: () => pool.end(),

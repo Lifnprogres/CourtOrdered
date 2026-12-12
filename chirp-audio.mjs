@@ -25,7 +25,7 @@ export function configureChirpAudio(env, { waveNet = false } = {}) {
   let access;
   let tokenRequest;
   const dailyLimit = Number(env.GOOGLE_TTS_DAILY_CHARACTER_LIMIT ?? 100000);
-  const cacheLimit = 48 * 1024 * 1024;
+  const cacheLimit = waveNet ? 0 : 48 * 1024 * 1024;
   if (!Number.isSafeInteger(dailyLimit) || dailyLimit < 3000) {
     throw new Error('Google narration character limit must be an integer of at least 3000');
   }

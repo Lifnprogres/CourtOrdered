@@ -82,21 +82,9 @@ export async function runWaveNetBatch(storage, eligible, cap, trial) {
         console.log(JSON.stringify({ published: trial.title, characters, batchUsage: used }));
         break;
       }
-      let published = false;
-      await retryCourseWrite(storage, snapshot => {
-        published = false;
-        const current = snapshot.courses[course.id];
-        if (!current || !eligible(current) || current.lessons.length !== tracks.length ||
-            current.lessons.some((lesson, index) => track(lesson).file !== tracks[index].file)) return false;
-        for (const copy of [current, ...Object.values(snapshot.orders).filter(order => order.course?.id === course.id).map(order => order.course)]) {
-          copy.lessons.forEach(lesson => {
-            const { file } = track(lesson);
-            if (tracks.some(item => item.file === file)) lesson.narration = { ...lesson.narration, googleFemale: file };
-          });
-        }
-        published = true;
-      });
+      const published = await retryCourseWrite(() => storage.attachGoogleNarration(course, tracks.map(item => item.file)));
       if (published) console.log(JSON.stringify({ published: course.title, characters, batchUsage: used }));
+      else console.log(JSON.stringify({ changedDuringGeneration: course.title, batchUsage: used }));
     }
   } finally {
     await client.query('SELECT pg_advisory_unlock(721514)').catch(() => {});
@@ -111,11 +99,10 @@ async function eligibleCourses(storage, eligible) {
   return courses.filter(eligible).sort((a, b) => a.hours - b.hours || a.title.localeCompare(b.title));
 }
 
-async function retryCourseWrite(storage, update) {
+async function retryCourseWrite(update) {
   for (let attempt = 1; ; attempt++) {
     try {
-      await storage.change(update);
-      return;
+      return await update();
     } catch (error) {
       if (error.code !== '55P03' || attempt === 6) throw error;
       await delay(attempt * 500);
