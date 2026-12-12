@@ -41,9 +41,13 @@ function TopicTile({ topic, open, locale }) {
 }
 
 function PaymentMark({ method }) {
-  if (method === 'zelle') return <span className="pay-mark pay-mark-zelle" aria-hidden="true"><span>Z</span><b>Zelle</b></span>;
-  if (method === 'paypal') return <span className="pay-mark pay-mark-paypal" aria-hidden="true"><b>PP</b><strong>PayPal</strong></span>;
-  return <span className="pay-mark pay-mark-wallets" aria-hidden="true"><span className="pay-card-glyph">▰</span><span className="pay-brand-visa">VISA</span><span className="pay-brand-apple">Apple Pay</span><span className="pay-brand-google"><b>G</b> Pay</span></span>;
+  if (method === 'zelle') return <span className="pay-mark pay-mark-zelle" aria-hidden="true"><span>Z</span></span>;
+  if (method === 'paypal') return <span className="pay-mark pay-mark-paypal" aria-hidden="true"><b>PP</b></span>;
+  return <span className="pay-mark pay-mark-wallets" aria-hidden="true">
+    <span className="pay-card-glyph"><svg viewBox="0 0 24 18" focusable="false"><rect x="1" y="1" width="22" height="16" rx="3" /><path d="M2 6h20" /></svg></span>
+    <span className="pay-brand-apple">Apple Pay</span>
+    <span className="pay-brand-google"><b>G</b><span>Pay</span></span>
+  </span>;
 }
 
 function DurationPicker({ topic, checkout, locale }) {
@@ -94,7 +98,7 @@ function DurationPicker({ topic, checkout, locale }) {
       {!selected.demo && <div className="payment-methods" role="group" aria-label={locale === 'es' ? 'Métodos de pago' : 'Payment methods'}>
         {selected.zelleEnabled && <button className="payment-method payment-method-zelle" onClick={() => checkout(selected, 'zelle')} aria-label={t('Enroll with Zelle')}><PaymentMark method="zelle" /><span>{t('Zelle')}</span></button>}
         {selected.cardEnabled && <button className="payment-method payment-method-wallets" onClick={() => checkout(selected, 'stripe')} aria-label={t('Card, Apple Pay or Google Pay')}><PaymentMark method="wallets" /><span>{locale === 'es' ? 'Tarjeta y billeteras' : 'Card + wallets'}</span></button>}
-        {selected.paypalEnabled && <button className="payment-method payment-method-paypal" onClick={() => checkout(selected, 'paypal')} aria-label={t('Pay with PayPal')}><PaymentMark method="paypal" /><span>{t('Pay with PayPal')}</span></button>}
+        {selected.paypalEnabled && <button className="payment-method payment-method-paypal" onClick={() => checkout(selected, 'paypal')} aria-label={t('Pay with PayPal')}><PaymentMark method="paypal" /><span>PayPal</span></button>}
       </div>}
     </div>}</div>
     <section className="duration-details store-course-details" aria-label={t('Course details')}>
