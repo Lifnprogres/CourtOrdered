@@ -181,14 +181,15 @@
       background: var(--bg-subtle);
       font-size: 14px;
       color: var(--navy);
-      transition: all 0.15s ease;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
 
-    .search-input:focus {
-      outline: none;
+    .search-input:focus-visible {
+      outline: 2px solid #0d7377;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 2px #0d7377;
       background: #ffffff;
       border-color: var(--teal);
-      box-shadow: 0 0 0 3px rgba(13, 115, 119, 0.12);
     }
 
     .header-actions {

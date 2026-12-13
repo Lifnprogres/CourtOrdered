@@ -21,6 +21,7 @@ import { ClientPortal } from './design/client/ClientPortal.jsx';
 import { AdminPortal } from './design/admin/AdminPortal.jsx';
 import { BrandLogoIcon, SearchIcon, BookIcon, HeadphonesIcon, OfficialSealSvg } from './design/shared/Icons.jsx';
 import { adminCourseFromApi, adminCourseToApi, clientOrder, certificateFromApi, money } from './design/adapters.js';
+import { certificateDisplayLocale, verifyCertificateLocale } from './certificate-public.mjs';
 import './design/portals.css';
 import './design/store.css';
 import './design/integration.css';
@@ -148,13 +149,16 @@ function Header({ locale, setLocale, enHref, esHref, query, onSearch, me, google
   </header>;
 }
 
-function Certificate({ cert, locale }) {
+function Certificate({ cert, locale, caseNumber }) {
   const t = label => storeText(locale, label);
-  return <div className="certificate-printable">
-    <div className="certificate-inner-frame"><OfficialSealSvg /><h2>{cert.demo ? t("Sample Certificate") : t("Certificate of Completion")}</h2>
-      <p>{cert.demo ? t("Demonstration only · no instructional credit") : t("Issued by CourtOrdered.me Online Education")}</p>
-      <h1>{cert.name}</h1><p>{cert.title}</p>
-      {!cert.demo && <p>{cert.hours} {t('instructional hours')}</p>}<p>{cert.date}</p><p>{t('Certificate ID')} · {cert.id}</p>
+  const gloss = text => locale === 'es' ? <span className="cert-gloss">{text}</span> : null;
+  return <div className={'certificate-printable' + (locale === 'es' ? ' certificate-bilingual' : '')}>
+    <div className="certificate-inner-frame"><OfficialSealSvg /><h2>{cert.demo ? t("Sample Certificate") : t("Certificate of Completion")}{gloss(cert.demo ? 'Sample Certificate' : 'Certificate of Completion')}</h2>
+      <p>{cert.demo ? t("Demonstration only · no instructional credit") : t("Issued by CourtOrdered.me Online Education")}{gloss(cert.demo ? 'Demonstration only · no instructional credit' : 'Issued by CourtOrdered.me Online Education')}</p>
+      <h1>{cert.name}</h1><p>{locale === 'es' ? <>{cert.titleEs || t(cert.title)}{gloss(cert.title)}</> : cert.title}</p>
+      {!cert.demo && <p>{cert.hours} {t('instructional hours')}{gloss(cert.hours + ' instructional hours')}</p>}<p>{cert.date}</p>
+      {caseNumber ? <p>{t('Case number')}: {caseNumber}{gloss('Case number')}</p> : null}
+      <p>{t('Certificate ID')} · {cert.id}{gloss('Certificate ID')}</p>
     </div>
   </div>;
 }
@@ -934,7 +938,7 @@ function App() {
     {!showNotFound && page === 'refunds' && <RefundPage locale={locale} />}
     {page === 'trial' && <GuestTrial locale={locale} onExit={browse} onRegister={() => { if (me) {browse(); return;} setIntent(null); setRegister(true); navigate('account'); }} />}
     {page === 'portal' && me && <ClientPortal lang={locale} activeTab={portalTab} setActiveTab={setPortalTab}
-      enrollments={orders.map(clientOrder)} certificates={orders.filter(item => item.cert).map(item => certificateFromApi(item.cert))}
+      enrollments={orders.map(clientOrder)} certificates={orders.filter(item => item.cert).map(item => certificateFromApi(item.cert, { caseNumber: item.caseNumber, titleEs: item.titleEs, orderId: item.id }))}
       helpApplicationRequest={helpApplicationRequest}
       supportDraft={supportDraft}
       refundRequestId={refundRequestId}
@@ -942,6 +946,12 @@ function App() {
       threads={threads} onBrowse={browse} onRefresh={() => run(() => loadPortal(portalTab), true)}
       onResumeCourse={item => run(() => openOrder(item.id))} onPayPending={id => run(() => openOrder(id))}
       onManageCertificate={id => run(() => openOrder(id))}
+      onSaveCaseNumber={async (orderId, caseNumber) => {
+        const result = await api('order/' + encodeURIComponent(orderId) + '/case-number', { caseNumber });
+        setOrders(current => current.map(item => item.id === orderId ? { ...item, caseNumber: result.caseNumber } : item));
+        if (order?.id === orderId) setOrder(current => current ? { ...current, caseNumber: result.caseNumber } : current);
+        return result;
+      }}
       onRequestRefund={async (id, request) => {
         try {
           await api('order/' + encodeURIComponent(id) + '/refund', request);
@@ -1060,7 +1070,7 @@ function App() {
         }
       })}>{t(checkingPayment ? 'Checking payment…' : 'Check payment status')}</button>
       {paymentChecked && <p role="status">{t('Payment has not been confirmed yet.')}</p>}
-    </main> : order.cert ? <main className="container design-form"><Certificate locale={locale} cert={order.cert} /><div className="design-actions no-print"><button className="btn-primary" onClick={() => window.print()}>{t("Print / Save PDF")}</button><a className="link-action" href={'/?verify=' + order.cert.id}>{t("Verification link")}</a>
+    </main> : order.cert ? <main className="container design-form"><Certificate locale={certificateDisplayLocale(order.cert, locale)} cert={order.cert} caseNumber={order.caseNumber} /><div className="design-actions no-print"><button className="btn-primary" onClick={() => window.print()}>{t("Print / Save PDF")}</button><a className="link-action" href={'/?verify=' + order.cert.id}>{t("Verification link")}</a>
       {!order.cert.demo && (order.refund ? <span>{t('Refund')} · {t(order.refund.status)}</span> : <button className="btn-secondary" onClick={() => run(() => openRefund(order.id))}>{t('Apply for Refund')}</button>)}</div>
       {!order.course.demo && <CourseFeedback key={order.id} orderId={order.id} locale={locale} />}
     </main> : order.completed ? <main className="container design-form"><h1>{t("Course completed")}</h1><p>{t("Your progress is recorded. No certificate was issued for this enrollment.")}</p>
@@ -1114,7 +1124,7 @@ function App() {
     {page === 'verify' && <main className="container design-form"><h1>{t("Verify certificate")}</h1><form className="card no-print" onSubmit={event => {
       event.preventDefault(); setVerified(null);
       run(async () => setVerified(await api('verify/' + encodeURIComponent(verifyId.trim()))));
-    }}><label>{t("Certificate ID")}<input className="form-control" required value={verifyId} onChange={event => setVerifyId(event.target.value)} /></label><button className="btn-primary">{t("Verify")}</button></form>{verified && <Certificate locale={locale} cert={verified} />}</main>}
+    }}><label>{t("Certificate ID")}<input className="form-control" required value={verifyId} onChange={event => setVerifyId(event.target.value)} /></label><button className="btn-primary">{t("Verify")}</button></form>{verified && <Certificate locale={verifyCertificateLocale(verified)} cert={verified} />}</main>}
     <footer className="site-footer no-print">
       <div className="container footer-inner">
         <p className="footer-crisis">

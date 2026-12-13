@@ -577,3 +577,65 @@ test('oops, maintenance, and bilingual 404 pages', async ({ page }) => {
     child.kill('SIGTERM');
   }
 });
+
+test('bilingual certificates, case numbers, and focus rings', async ({ page }) => {
+  await page.goto('/');
+  const search = page.locator('input.search-input').first();
+  await search.evaluate(el => el.focus({ focusVisible: true }));
+  const ring = await search.evaluate(el => {
+    const style = getComputedStyle(el);
+    return { focusVisible: el.matches(':focus-visible'), shadow: style.boxShadow, outline: style.outlineStyle };
+  });
+  expect(ring.focusVisible).toBe(true);
+  expect(ring.outline).not.toBe('none');
+  expect(ring.shadow.replaceAll(' ', '')).toContain('rgb(13,115,119)');
+
+  const email = 'learner@example.com';
+  await signIn(page, email);
+  await page.getByRole('button', { name: 'Certificates', exact: true }).click();
+  const sheet = page.locator('.certificate-printable');
+  await expect(sheet.getByText('Certificate of Completion', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('Certificado de finalización')).toHaveCount(0);
+  await expect(sheet.getByText('Case number')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Anger Management (4h)' })).toBeVisible();
+
+  await page.getByLabel('Case number').fill('<script>');
+  await page.getByRole('button', { name: 'Save case number' }).click();
+  await expect(page.getByRole('alert')).toContainText('Use only letters, digits, spaces');
+  await page.getByLabel('Case number').fill('SAMPLE-2026-0001');
+  await page.getByRole('button', { name: 'Save case number' }).click();
+  await expect(sheet.getByText('Case number: SAMPLE-2026-0001')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Español' }).click();
+  await page.getByRole('button', { name: 'Certificados', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Manejo de la ira (4 h)' })).toBeVisible();
+  await expect(sheet.getByText('Certificado de finalización')).toBeVisible();
+  await expect(sheet.getByText('Certificate of Completion')).toBeVisible();
+  await expect(sheet.getByText('Número de caso: SAMPLE-2026-0001')).toBeVisible();
+  await expect(sheet.getByText('Se certifica que')).toBeVisible();
+  await expect(page.getByText('Consulta, imprime o guarda tus certificados de finalización.')).toBeVisible();
+  await expect(page.getByText(/court-ready|court-approved/i)).toHaveCount(0);
+
+  const spanishPdf = await page.pdf({ format: 'Letter', printBackground: true });
+  expect(spanishPdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g)).toHaveLength(1);
+
+  await page.getByRole('link', { name: 'English' }).click();
+  await page.getByRole('button', { name: 'Certificates', exact: true }).click();
+  await expect(sheet.getByText('Certificate of Completion', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('Certificado de finalización')).toHaveCount(0);
+  await expect(sheet.getByText('Case number: SAMPLE-2026-0001')).toBeVisible();
+  const englishPdf = await page.pdf({ format: 'Letter', printBackground: true });
+  expect(englishPdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g)).toHaveLength(1);
+
+  await page.getByRole('link', { name: 'Verify', exact: true }).click();
+  await page.getByLabel('Certificate ID').fill('cert-refund');
+  await page.getByRole('button', { name: 'Verify', exact: true }).click();
+  await expect(page.locator('.certificate-printable').getByText('Ada Learner')).toBeVisible();
+  await expect(page.getByText('SAMPLE-2026-0001')).toHaveCount(0);
+  await expect(page.getByText('Case number')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Certificates', exact: true }).click();
+  await page.getByLabel('Case number').fill('   ');
+  await page.getByRole('button', { name: 'Save case number' }).click();
+  await expect(sheet.getByText('Case number:')).toHaveCount(0);
+});
