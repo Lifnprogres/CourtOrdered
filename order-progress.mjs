@@ -1,4 +1,5 @@
 import { creditRecordedListening } from './recorded-timing.mjs';
+import { publicCertificate, storedCaseNumber } from './src/certificate-public.mjs';
 
 export function publicRefund(refund) {
   if (!refund) return undefined;
@@ -36,7 +37,8 @@ export function publicOrderSummary(order) {
     completedMinutes: lessons.slice(0, order.index).reduce((sum, lesson) => sum + lesson.minutes, 0),
     refund: publicRefund(order.refund),
     completed: orderCompleted(order),
-    cert: order.cert,
+    cert: publicCertificate(order.cert),
+    caseNumber: storedCaseNumber(order.caseNumber),
   };
 }
 

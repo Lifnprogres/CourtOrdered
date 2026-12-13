@@ -6,7 +6,9 @@ import { configurePayPal } from './paypal-checkout.mjs';
 import { validateDraft, insertDrafts, planCourseRevisions, validateHourlyQuiz } from './course-drafts.mjs';
 import { googleAuthEnabled, googleRequestSkipsState, mountGoogleAuth } from './google-auth.mjs';
 import { checkoutCourseTitle, coursePriceCents } from './src/pricing.mjs';
-import { isSellable, orderCanIssue } from './src/eligibility.mjs';
+import { isSellable, orderCanIssue, regulatedTopicSet } from './src/eligibility.mjs';
+import { buildCertificate, publicCertificate, storedCaseNumber } from './src/certificate-public.mjs';
+import { normalizeCaseNumber } from './src/case-number.mjs';
 import { prepareRefundUpload } from './refund-upload.mjs';
 import { completePasswordReset, issuePasswordReset, shouldExposeResetLink } from './password-reset.mjs';
 import { mountLockFreeAuth, originRejected } from './session-auth.mjs';
@@ -79,7 +81,7 @@ function queueErrorAlert(message) {
 const errorAlerter = createErrorAlerter({ send: queueErrorAlert, enabled: () => errorAlertsEnabled() });
 setErrorAlerter(errorAlerter);
 const uid=()=>crypto.randomUUID();const hash=(p,s)=>crypto.scryptSync(p,s,64).toString('hex');const err=(res,msg,status=400)=>res.status(status).json({error:msg});const publicQuiz=quiz=>quiz?.map(({question,options})=>({question,options}));const publicCourse=c=>({id:c.id,title:c.title,titleEs:c.titleEs,hours:c.hours,category:c.category,demo:c.demo,description:c.description||'Read or listen, then complete knowledge checkpoints.',lessons:c.lessons.map(({correct,es,quiz,...l})=>({...l,quiz:publicQuiz(quiz),es:es?{title:es.title,text:es.text,narrationScript:es.narrationScript,question:es.question,options:es.options,quiz:publicQuiz(es.quiz)}:undefined}))});/* ENABLE_ZELLE=true with ZELLE_RECIPIENT keeps existing Zelle orders, the 10% discount on those orders, and admin confirmation. ENABLE_ZELLE_CHECKOUT=true is also required to show Zelle checkout, discount copy, and to create new Zelle orders. Unset or any value other than 'true' hides new Zelle checkout. */
-const zelleEnabled=process.env.ENABLE_ZELLE==='true'&&Boolean(process.env.ZELLE_RECIPIENT?.trim());const zelleCheckoutEnabled=zelleEnabled&&process.env.ENABLE_ZELLE_CHECKOUT==='true';const cardEnabled=Boolean(stripe&&process.env.STRIPE_WEBHOOK_SECRET?.trim())&&process.env.ENABLE_STRIPE==='true';const policy='2026-11-29-v2';const planned=JSON.parse(fs.readFileSync('src/catalog.json'));const regulated=new Set(planned.slice(-7).map(c=>c.category));
+const zelleEnabled=process.env.ENABLE_ZELLE==='true'&&Boolean(process.env.ZELLE_RECIPIENT?.trim());const zelleCheckoutEnabled=zelleEnabled&&process.env.ENABLE_ZELLE_CHECKOUT==='true';const cardEnabled=Boolean(stripe&&process.env.STRIPE_WEBHOOK_SECRET?.trim())&&process.env.ENABLE_STRIPE==='true';const policy='2026-11-29-v2';const planned=JSON.parse(fs.readFileSync('src/catalog.json'));const regulated=regulatedTopicSet(planned);
 const certificateOptions=()=>({certificatesEnabled:process.env.ENABLE_OFFICIAL_CERTIFICATES==='true',approvedIds:new Set((process.env.APPROVED_CERTIFICATE_COURSES||'').split(',').map(id=>id.trim()).filter(Boolean)),regulated,demo});
 const sellable=c=>isSellable(c,{...certificateOptions(),salesEnabled:process.env.ENABLE_SALES==='true',paymentReady:Boolean(zelleCheckoutEnabled||cardEnabled||paypal)});
 if (command === 'wavenet') {
@@ -209,7 +211,7 @@ app.get('/api/me', async (req, res, next) => {
     next(error);
   }
 });
-const attempts=new Map();setInterval(()=>{const cutoff=Date.now()-60000;for(const [key,value] of attempts){if(value.t<cutoff)attempts.delete(key)}},60000).unref();function throttle(req,res,next){const k=clientAddress(req);const a=attempts.get(k)||{n:0,t:Date.now()};if(Date.now()-a.t>60000){a.n=0;a.t=Date.now()}a.n++;attempts.set(k,a);if(a.n>12)return err(res,'Try again in one minute',429);next()}
+const attempts=new Map();const caseAttempts=new Map();setInterval(()=>{const cutoff=Date.now()-60000;for(const bucket of [attempts,caseAttempts]){for(const [key,value] of bucket){if(value.t<cutoff)bucket.delete(key)}}},60000).unref();function limitWrites(bucket,req,res,next){const k=clientAddress(req);const a=bucket.get(k)||{n:0,t:Date.now()};if(Date.now()-a.t>60000){a.n=0;a.t=Date.now()}a.n++;bucket.set(k,a);if(a.n>12)return err(res,'Try again in one minute',429);next()}function throttle(req,res,next){limitWrites(attempts,req,res,next)}function caseThrottle(req,res,next){limitWrites(caseAttempts,req,res,next)}
 const parseRefundBody = (req, res) => new Promise((resolve, reject) => {
   express.json({ limit: '16mb' })(req, res, error => error ? reject(error) : resolve(req.body));
 });
@@ -316,7 +318,7 @@ app.post('/api/password/reset', throttle, async (req, res, next) => {
     if (!res.headersSent) next(error);
   }
 });
-app.get('/api/verify/:id',(req,res)=>{const o=Object.values(db.orders).find(o=>o.cert?.id===req.params.id);if(!o)return err(res,'Certificate not found',404);res.json(o.cert)});app.get('/api/narration/voices', async (req, res, next) => {
+app.get('/api/verify/:id',(req,res)=>{const o=Object.values(db.orders).find(o=>o.cert?.id===req.params.id);if(!o)return err(res,'Certificate not found',404);res.json(publicCertificate(o.cert))});app.get('/api/narration/voices', async (req, res, next) => {
   const index = req.query.trial === undefined ? -1 : Number(req.query.trial);
   if (!Number.isInteger(index) || index < 0 || !seed.lessons[index]) return res.json({ chirp: Boolean(chirp) });
   try {
@@ -394,7 +396,7 @@ if(!c.demo&&method==='zelle'){
     await queueZelleReceipt(pending);
     return res.json({id:pending.id});
   }
-}if(!c.demo&&method==='zelle'&&!zelleCheckoutEnabled)return err(res,'Zelle not configured');const o={id:uid(),user:req.user.id,course:structuredClone(c),amount:coursePriceCents(c,c.demo?'demo':method),method:c.demo?'demo':method,paid:c.demo,index:0,elapsed:0,last:0,acceptance:c.demo?null:{legalName:String(req.body.acceptance.legalName).trim().slice(0,120),city:String(req.body.acceptance.city).trim().slice(0,120),state:String(req.body.acceptance.state).trim().slice(0,40),authority:String(req.body.acceptance.authority).slice(0,200),date:String(req.body.acceptance.date).slice(0,10),confirmed:true,policy,recordedAt:new Date().toISOString()},created:new Date().toISOString()};if(o.method==='zelle'){o.paymentCode=newOrderReference(db.orders);o.paymentEmail=paymentEmail;}db.orders[o.id]=o;save();if(o.method==='zelle')await queueZelleReceipt(o);if(o.method==='paypal'){
+}if(!c.demo&&method==='zelle'&&!zelleCheckoutEnabled)return err(res,'Zelle not configured');const o={id:uid(),user:req.user.id,course:structuredClone(c),amount:coursePriceCents(c,c.demo?'demo':method),method:c.demo?'demo':method,paid:c.demo,index:0,elapsed:0,last:0,acceptance:c.demo?null:{legalName:String(req.body.acceptance.legalName).trim().slice(0,120),city:String(req.body.acceptance.city).trim().slice(0,120),state:String(req.body.acceptance.state).trim().slice(0,40),authority:String(req.body.acceptance.authority).slice(0,200),date:String(req.body.acceptance.date).slice(0,10),confirmed:true,policy,recordedAt:new Date().toISOString()},created:new Date().toISOString()};o.locale=req.body.locale==='es'?'es':'en';if(o.method==='zelle'){o.paymentCode=newOrderReference(db.orders);o.paymentEmail=paymentEmail;}db.orders[o.id]=o;save();if(o.method==='zelle')await queueZelleReceipt(o);if(o.method==='paypal'){
   const session=await paypal.create(o,base,req.body.locale);
   o.checkout=session.id;
   o.approvalUrl=session.url;
@@ -402,7 +404,7 @@ if(!c.demo&&method==='zelle'){
   return res.json({url:session.url});
 }if(o.method==='stripe'){const s=await stripe.checkout.sessions.create({mode:'payment',line_items:[{price_data:{currency:'usd',product_data:{name:checkoutCourseTitle(c,req.body.locale)},unit_amount:o.amount},quantity:1}],metadata:{order:o.id},success_url:stripeReturnUrls(base,req.body.locale,{orderId:o.id,courseId:c.id}).success_url,cancel_url:stripeReturnUrls(base,req.body.locale,{orderId:o.id,courseId:c.id}).cancel_url});o.checkout=s.id;save();return res.json({url:s.url})}res.json({id:o.id,zelle:o.method==='zelle'?process.env.ZELLE_RECIPIENT:null})}catch{err(res,'Payment setup failed',503)}});
 const canIssue=o=>orderCanIssue(o,certificateOptions());
-const state=(o,viewer)=>({id:o.id,reference:o.paymentCode??(!o.paid?o.reference:undefined)??o.id,zelleRequestSentAt:o.zelleRequestSentAt,paid:o.paid,method:o.method,amount:o.amount,approvalUrl:o.method==='paypal'&&!o.paid?o.approvalUrl:undefined,refund:publicRefund(o.refund),index:o.index,elapsed:o.elapsed,required:required(o),cert:o.cert,completed:completed(o),course:o.paid?publicCourse(o.course):{title:o.course.title,titleEs:o.course.titleEs,hours:o.course.hours,lessons:[]},paymentEmail:o.method==='zelle'&&!o.paid?o.paymentEmail??(viewer?viewer.email:db.users[o.user]?.email):undefined,zelle:o.method==='zelle'&&!o.paid&&zelleEnabled?process.env.ZELLE_RECIPIENT:null});app.use('/api/order/:id',(req,res,next)=>{const o=db.orders[req.params.id];if(!o||o.user!==req.user.id)return err(res,'Order not found',404);req.order=o;next()});app.get('/api/order/:id/chirp/:voice/:segment',(req,res)=>{
+const state=(o,viewer)=>({id:o.id,reference:o.paymentCode??(!o.paid?o.reference:undefined)??o.id,zelleRequestSentAt:o.zelleRequestSentAt,paid:o.paid,method:o.method,amount:o.amount,approvalUrl:o.method==='paypal'&&!o.paid?o.approvalUrl:undefined,refund:publicRefund(o.refund),index:o.index,elapsed:o.elapsed,required:required(o),cert:publicCertificate(o.cert),caseNumber:storedCaseNumber(o.caseNumber),completed:completed(o),course:o.paid?publicCourse(o.course):{title:o.course.title,titleEs:o.course.titleEs,hours:o.course.hours,lessons:[]},paymentEmail:o.method==='zelle'&&!o.paid?o.paymentEmail??(viewer?viewer.email:db.users[o.user]?.email):undefined,zelle:o.method==='zelle'&&!o.paid&&zelleEnabled?process.env.ZELLE_RECIPIENT:null});app.use('/api/order/:id',(req,res,next)=>{const o=db.orders[req.params.id];if(!o||o.user!==req.user.id)return err(res,'Order not found',404);req.order=o;next()});app.get('/api/order/:id/chirp/:voice/:segment',(req,res)=>{
   const order=req.order;
   if(!order.paid)return err(res,'Narration unavailable',404);
   return serveChirp(req,res,order.course.lessons[order.index]);
@@ -412,7 +414,7 @@ const answers=req.body?.choices;
 const correct=lesson.quiz
   ? Array.isArray(answers)&&answers.length===lesson.quiz.length&&lesson.quiz.every((item,i)=>answers[i]===item.correct)
   : req.body?.choice===lesson.correct;
-if(!correct)return err(res,'Review the lesson and try again');o.index++;o.elapsed=0;o.lastActivity=Date.now();o.last=0;delete o.recordedTiming;if(completed(o)&&canIssue(o))o.cert={id:uid(),name:o.acceptance?.legalName||req.user.name,title:o.course.title,hours:o.course.demo?0:o.course.hours,demo:o.course.demo,date:new Date().toISOString().slice(0,10)};save();res.json(state(o))});
+if(!correct)return err(res,'Review the lesson and try again');o.index++;o.elapsed=0;o.lastActivity=Date.now();o.last=0;delete o.recordedTiming;if(completed(o)&&canIssue(o))o.cert=buildCertificate(o,{id:uid(),date:new Date().toISOString().slice(0,10),holderName:req.user.name});save();res.json(state(o))});app.post('/api/order/:id/case-number',caseThrottle,(req,res)=>{const parsed=normalizeCaseNumber(req.body?.caseNumber);if(!parsed.ok)return err(res,parsed.error);const o=req.order;if(!o.cert?.id)return err(res,'No certificate was issued for this enrollment',404);if(parsed.value==null)delete o.caseNumber;else o.caseNumber=parsed.value;save();res.json({caseNumber:storedCaseNumber(o.caseNumber)})});
 app.get('/api/order/:id/feedback', (req, res) => {
   if (!req.order.paid || req.order.course.demo) return err(res, 'Course feedback is unavailable', 403);
   return res.json(req.order.feedback ?? {});

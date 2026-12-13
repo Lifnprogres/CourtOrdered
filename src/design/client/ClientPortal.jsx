@@ -3,9 +3,11 @@ import { prepareRefundEvidence } from '../../prepare-refund-file.js';
 import { validateRefundReason, validateRejectionDate } from '../../refund-evidence.mjs';
 import { cycleDialogFocus, dialogFocusable } from '../../dialog-focus.js';
 import React, { useEffect, useRef, useState } from 'react';
-import { OfficialSealSvg } from '../shared/Icons';
 import { EmptyState } from '../shared/StateViews';
 import { TRANSLATIONS } from '../translations.js';
+import { normalizeCaseNumber } from '../../case-number.mjs';
+import { certificateDisplayLocale } from '../../certificate-public.mjs';
+import { PortalCertificate, certificateChipLabel } from './CertificateSheet.jsx';
 
 export function ClientPortal({
   lang,
@@ -23,6 +25,7 @@ export function ClientPortal({
   onSendClientReply,
   onRequestRefund,
   onRefundClosed,
+  onSaveCaseNumber,
   helpApplicationRequest,
   supportDraft,
   refundRequestId,
@@ -46,6 +49,9 @@ export function ClientPortal({
   const [refundFile, setRefundFile] = useState(null);
   const [refundError, setRefundError] = useState('');
   const [refundBusy, setRefundBusy] = useState(false);
+  const [caseDraft, setCaseDraft] = useState('');
+  const [caseError, setCaseError] = useState('');
+  const [caseBusy, setCaseBusy] = useState(false);
   const openedRefund = useRef(null);
   const refundDialog = useRef(null);
   const refundTrigger = useRef(null);
@@ -118,6 +124,31 @@ export function ClientPortal({
   );
 
   const activeThread = threads.find((th) => th.id === activeThreadId) || threads[0];
+
+  useEffect(() => {
+    setCaseDraft(selectedCert?.caseNumber || '');
+    setCaseError('');
+  }, [selectedCert?.id, selectedCert?.caseNumber]);
+
+  const saveCaseNumber = async event => {
+    event.preventDefault();
+    if (!selectedCert?.orderId || caseBusy) return;
+    const parsed = normalizeCaseNumber(caseDraft);
+    if (!parsed.ok) {
+      setCaseError(parsed.error);
+      return;
+    }
+    setCaseError('');
+    setCaseBusy(true);
+    try {
+      const result = await onSaveCaseNumber(selectedCert.orderId, parsed.value);
+      setCaseDraft(result?.caseNumber || '');
+    } catch (error) {
+      setCaseError(error?.message || 'The connection failed. Check your network and try again.');
+    } finally {
+      setCaseBusy(false);
+    }
+  };
 
   const handleTriggerPrintPdf = (cert) => {
     setSelectedCert(cert);
@@ -340,8 +371,8 @@ export function ClientPortal({
 
             {certificates.length === 0 ? (
               <EmptyState
-                title="No certificates issued yet"
-                description="Once you finish 100% of your required instructional hours and checkpoints, your certificate will appear here."
+                title={label('No certificates issued yet')}
+                description={label('Once you finish 100% of your required instructional hours and checkpoints, your certificate will appear here.')}
               />
             ) : (
               <div style={{ display: 'grid', gap: 24 }}>
@@ -352,7 +383,7 @@ export function ClientPortal({
                       className={`filter-pill ${selectedCert?.id === cert.id ? 'active' : ''}`}
                       onClick={() => setSelectedCert(cert)}
                     >
-                      {cert.courseTitle} ({cert.hoursCompleted}h)
+                      {certificateChipLabel(cert, lang)}
                     </button>
                   ))}
                 </div>
@@ -368,36 +399,15 @@ export function ClientPortal({
                       </button>
                     </div>
 
-                    <div className="certificate-printable">
-                      <div className="certificate-inner-frame">
-                        <OfficialSealSvg size={76} />
-                        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--teal)', marginTop: 12 }}>
-                          {selectedCert.demo ? 'Sample Certificate' : 'Certificate of Completion'}
-                        </div>
-                        <div style={{ fontSize: 14, color: 'var(--slate-500)', margin: '8px 0 18px' }}>
-                          {selectedCert.demo ? 'Demonstration only · no instructional credit' : 'Issued by CourtOrdered.me Online Education'}
-                        </div>
-                        <div style={{ fontSize: 14, color: 'var(--slate-700)' }}>{label("This certifies that")}</div>
-                        <div style={{ fontSize: 32, fontWeight: 800, color: 'var(--navy)', margin: '8px 0' }}>
-                          {selectedCert.clientName}
-                        </div>
-                        <div style={{ fontSize: 15, color: 'var(--slate-700)', maxWidth: 520, margin: '0 auto 22px' }}>
-                          has successfully completed all required coursework, instructional hours, and knowledge checkpoints for
-                        </div>
-                        <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--teal)', marginBottom: 6 }}>
-                          {selectedCert.courseTitle}
-                        </div>
-                        <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--navy)', marginBottom: 28 }}>
-                          {selectedCert.demo ? 'No instructional credit' : selectedCert.hoursCompleted + ' Instructional Hours Completed'}
-                        </div>
+                    <form className="no-print card" onSubmit={saveCaseNumber} style={{ padding: 16 }}>
+                      <label htmlFor="case-number">{label('Case number')}</label>
+                      <input className="form-control" id="case-number" value={caseDraft} maxLength={40} autoComplete="off" aria-invalid={caseError ? 'true' : undefined} aria-describedby={caseError ? 'case-number-help case-number-error' : 'case-number-help'} onChange={event => { setCaseDraft(event.target.value); setCaseError(''); }} />
+                      <p id="case-number-help" style={{ marginTop: 8, fontSize: 13, color: 'var(--slate-500)' }}>{label('Optional. If you enter one, it is printed on your certificate. Use letters (including accented letters), digits, spaces, and - / . # ( ) :.')}</p>
+                      {caseError && <p id="case-number-error" role="alert" style={{ color: 'var(--red)', fontSize: 13, marginTop: 8 }}>{label(caseError)}</p>}
+                      <button className="btn-primary sm" type="submit" disabled={caseBusy} style={{ marginTop: 12 }}>{label('Save case number')}</button>
+                    </form>
 
-                        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, borderTop: '1px solid var(--border)', paddingTop: 18, fontSize: 13, color: 'var(--slate-500)' }}>
-                          <span>Completion Date: <strong style={{ color: 'var(--navy)' }}>{selectedCert.completionDate}</strong></span>
-                          <span>Certificate ID: <strong style={{ color: 'var(--navy)' }}>{selectedCert.id}</strong></span>
-                          <a href={'/?verify=' + selectedCert.id}>{label("Verify this certificate")}</a>
-                        </div>
-                      </div>
-                    </div>
+                    <PortalCertificate cert={selectedCert} locale={certificateDisplayLocale(selectedCert, lang)} pageLang={lang} />
                   </>
                 )}
               </div>

@@ -13,10 +13,12 @@ export function clientOrder(order) {
   };
 }
 
-export function certificateFromApi(cert) {
+export function certificateFromApi(cert, extra = {}) {
   return {
     id: cert.id, courseTitle: cert.title, clientName: cert.name, hoursCompleted: cert.hours,
     completionDate: cert.date, verificationCode: cert.id, demo: cert.demo,
+    courseTitleEs: cert.titleEs || extra.titleEs, language: cert.language,
+    category: extra.category, caseNumber: extra.caseNumber || null, orderId: extra.orderId,
   };
 }
 

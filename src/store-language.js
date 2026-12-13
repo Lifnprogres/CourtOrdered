@@ -184,9 +184,21 @@ const spanish = {
   "Refresh": "Actualizar",
   "Certificate details &amp; refund": "Detalles del certificado y reembolso",
   "This certifies that": "Se certifica que",
+  "has successfully completed all required coursework, instructional hours, and knowledge checkpoints for": "ha completado satisfactoriamente todo el trabajo requerido del curso, las horas lectivas y los controles de conocimientos de",
+  "{count} Instructional Hours Completed": "{count} horas lectivas completadas",
+  "No instructional credit": "Sin crédito lectivo",
   "Completion Date:": "Fecha de finalización:",
   "Certificate ID:": "ID del certificado:",
   "Verify this certificate": "Verificar este certificado",
+  "Case number": "Número de caso",
+  "Optional. If you enter one, it is printed on your certificate. Use letters (including accented letters), digits, spaces, and - / . # ( ) :.": "Opcional. Si lo escribes, se imprime en tu certificado. Usa letras (incluidas las acentuadas), dígitos, espacios y - / . # ( ) :.",
+  "Save case number": "Guardar número de caso",
+  "Case number must be 40 characters or fewer.": "El número de caso debe tener 40 caracteres o menos.",
+  "Use only letters (including accented letters), digits, spaces, and - / . # ( ) :": "Usa solo letras (incluidas las acentuadas), dígitos, espacios y - / . # ( ) :",
+  "Try again in one minute": "Hay demasiadas solicitudes. Espera un minuto e inténtalo de nuevo.",
+  "No certificate was issued for this enrollment.": "No se emitió un certificado para esta inscripción.",
+  "No certificates issued yet": "Todavía no hay certificados",
+  "Once you finish 100% of your required instructional hours and checkpoints, your certificate will appear here.": "Cuando completes el 100 % de las horas lectivas y los controles requeridos, tu certificado aparecerá aquí.",
   "Contact CourtOrdered.me support and track replies.": "Contacta al equipo de soporte de CourtOrdered.me y consulta las respuestas.",
   "Subject": "Asunto",
   "Message": "Mensaje",
@@ -381,6 +393,27 @@ const spanish = {
   "The server could not accept this upload. Check your connection and try a PDF, JPG, or PNG under 10 MB.": "El servidor no pudo aceptar este archivo. Revisa tu conexión y prueba con un PDF, JPG o PNG de menos de 10 MB.",
   "Choose a valid refund request.": "Elige una solicitud de reembolso válida.",
 };
+
+function foldSlug(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/&/g, ' and ')
+    .replace(/['’]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function spanishLabelForSlug(slug) {
+  const key = foldSlug(slug);
+  if (!key) return '';
+  for (const [english, translated] of Object.entries(spanish)) {
+    if (!translated || translated === english || /[.?!{]/.test(english)) continue;
+    if (foldSlug(english) === key) return translated;
+  }
+  return '';
+}
 
 export function storeText(locale, label) {
   return locale === 'es' && Object.hasOwn(spanish, label) ? spanish[label] : label;
