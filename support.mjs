@@ -1,5 +1,15 @@
 import { randomUUID } from 'node:crypto';
 
+export function publicSupportList(threads) {
+  return [...threads].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))).map(thread => ({
+    id: thread.id,
+    subject: thread.subject,
+    status: thread.status,
+    updatedAt: thread.updatedAt,
+    messages: thread.messages,
+  }));
+}
+
 export function mountSupport(app, db, save, notify) {
   const threads = () => db.supportThreads ??= {};
   const timestamp = () => new Date().toISOString();
@@ -14,10 +24,11 @@ export function mountSupport(app, db, save, notify) {
       clientEmail: db.users[thread.owner]?.email,
     }),
   });
-  const list = (req, staff) => Object.values(threads())
-    .filter(thread => staff || thread.owner === req.user.id)
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .map(thread => view(thread, staff));
+  const list = (req, staff) => {
+    const visible = Object.values(threads()).filter(thread => staff || thread.owner === req.user.id);
+    if (!staff) return publicSupportList(visible);
+    return visible.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map(thread => view(thread, true));
+  };
   const message = (req, body, staff) => ({
     id: randomUUID(), time: timestamp(), body,
     sender: staff ? 'support' : 'client',

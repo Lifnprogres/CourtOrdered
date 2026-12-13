@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { apiErrorLogFields } from './api-error.mjs';
 import { googleRequestSkipsState } from './google-auth.mjs';
+import { applyOrderTick } from './order-progress.mjs';
 
 const table = 'courtordered_state';
 const catalogFields = [
@@ -219,6 +220,68 @@ const emailOutboxDueSql = `SELECT id, attempts, first_attempt AS "firstAttempt"
   WHERE failed_at IS NULL AND next_at IS NOT NULL AND next_at <= $1
   ORDER BY next_at
   LIMIT 1`;
+export const failedEmailCleanupIntervalMs = 60 * 60 * 1000;
+export const failedEmailCleanupSql = `DELETE FROM email_outbox
+  WHERE failed_at IS NOT NULL
+    AND failed_at < (EXTRACT(EPOCH FROM now() - interval '30 days') * 1000)::bigint`;
+
+function accountFromSession(userId, user) {
+  if (!userId || !user?.email) return null;
+  return { id: user.id || userId, name: user.name, email: user.email, admin: user.admin === true };
+}
+
+function progressDelta(before, after) {
+  const patch = {};
+  const remove = [];
+  if (before.elapsed !== after.elapsed) patch.elapsed = after.elapsed;
+  if (before.last !== after.last) patch.last = after.last;
+  if (JSON.stringify(before.recordedTiming ?? null) !== JSON.stringify(after.recordedTiming ?? null)) {
+    if (after.recordedTiming === undefined) remove.push('recordedTiming');
+    else patch.recordedTiming = after.recordedTiming;
+  }
+  return { patch, remove };
+}
+
+function jsonbParam(value) {
+  return value === undefined ? null : JSON.stringify(value);
+}
+
+function watchCheckedOutClient(client) {
+  if (!client || typeof client.release !== 'function' || client.release.__coWatch) return client;
+  const onError = error => {
+    client.__coConnectionError = error;
+    console.error('PostgreSQL client connection failed', apiErrorLogFields(error));
+  };
+  if (typeof client.on === 'function') client.on('error', onError);
+  const release = client.release.bind(client);
+  const wrapped = err => {
+    if (typeof client.removeListener === 'function') client.removeListener('error', onError);
+    return release(err);
+  };
+  wrapped.__coWatch = true;
+  client.release = wrapped;
+  return client;
+}
+
+function guardCheckedOutClients(pool) {
+  if (!pool || pool.__coGuarded || typeof pool.connect !== 'function') return pool;
+  const connect = pool.connect.bind(pool);
+  pool.connect = function guardedConnect(callback) {
+    if (typeof callback === 'function') {
+      return connect((error, client) => {
+        if (error) return callback(error);
+        watchCheckedOutClient(client);
+        return callback(null, client, client.release);
+      });
+    }
+    return Promise.resolve(connect()).then(client => {
+      watchCheckedOutClient(client);
+      return client;
+    });
+  };
+  pool.__coGuarded = true;
+  return pool;
+}
 
 const evidenceTableSql = `CREATE TABLE IF NOT EXISTS refund_evidence (
   id text PRIMARY KEY CHECK (id ~ '^[0-9a-f-]{36}$'),
@@ -317,6 +380,33 @@ export async function createStorage(file, initial, command, options = {}) {
     return { db, save, readCatalog: async () => db.courses,
       readCourses: async ids => ids.map(id => db.courses[id]).filter(Boolean),
       readIdentity: async token => publicIdentity(db, token),
+      async readAccount(token) {
+        const session = legacySession(db, token);
+        return accountFromSession(session?.user, session ? db.users?.[session.user] : null);
+      },
+      async readOrdersForUser(userId) {
+        return Object.values(db.orders || {}).filter(order => order?.user === userId);
+      },
+      async readOrderForUser(orderId, userId) {
+        const order = db.orders?.[orderId];
+        return order?.user === userId ? order : null;
+      },
+      async readSupportForUser(userId) {
+        return Object.values(db.supportThreads || {}).filter(thread => thread?.owner === userId);
+      },
+      async tickOrder(orderId, userId, body, now = Date.now()) {
+        const current = db.orders?.[orderId];
+        if (!current || current.user !== userId) return null;
+        const { order: next, changed } = applyOrderTick(current, body, now);
+        if (!changed) return current;
+        if (next.recordedTiming === undefined) delete current.recordedTiming;
+        else current.recordedTiming = next.recordedTiming;
+        current.elapsed = next.elapsed;
+        current.last = next.last;
+        save();
+        return current;
+      },
+      async purgeFailedEmails() { return 0; },
       readUnlocked: async fn => fn(db),
       change: async fn => { if (await fn(db) !== false) save(); },
       readPool: null,
@@ -382,7 +472,7 @@ export async function createStorage(file, initial, command, options = {}) {
       application_name: applicationName,
     });
     created.on('error', () => console.error('Idle PostgreSQL connection failed'));
-    return created;
+    return guardCheckedOutClients(created);
   }
   // Writers hold a connection for the whole mutation. Readers use a different pool
   // so a FOR UPDATE transaction cannot consume every connection a GET needs.
@@ -688,6 +778,108 @@ export async function createStorage(file, initial, command, options = {}) {
     const user = users?.[session.user];
     return user && typeof user === 'object' ? user : null;
   }
+
+  async function readAccount(token) {
+    const session = await getSession(token);
+    if (!session?.user) return null;
+    const profileResult = await readTimed(readPool, `SELECT name, email, admin
+      FROM user_profiles WHERE user_id = $1 AND email IS NOT NULL`, [session.user]);
+    const row = profileResult.rows[0];
+    if (row?.email) return { id: session.user, name: row.name, email: row.email, admin: row.admin === true };
+    const user = await readUserById(session.user);
+    if (!user?.email) return null;
+    await upsertProfile(user);
+    return accountFromSession(user.id, user);
+  }
+
+  async function readOrdersForUser(userId) {
+    if (typeof userId !== 'string' || !userId) return [];
+    const result = await readTimed(readPool, `SELECT purchase.value
+      FROM ${table}
+      CROSS JOIN LATERAL jsonb_each(COALESCE(snapshot -> 'orders', '{}'::jsonb)) AS purchase
+      WHERE id = 1 AND purchase.value ->> 'user' = $1`, [userId]);
+    return result.rows.map(row => row.value).filter(order => order && typeof order === 'object');
+  }
+
+  async function readOrderForUser(orderId, userId) {
+    if (typeof orderId !== 'string' || !orderId || typeof userId !== 'string' || !userId) return null;
+    const result = await readTimed(readPool, `SELECT snapshot #> ARRAY['orders', $1::text] AS value
+      FROM ${table}
+      WHERE id = 1 AND snapshot #>> ARRAY['orders', $1::text, 'user'] = $2`, [orderId, userId]);
+    return result.rows[0]?.value ?? null;
+  }
+
+  async function readSupportForUser(userId) {
+    if (typeof userId !== 'string' || !userId) return [];
+    const result = await readTimed(readPool, `SELECT thread.value
+      FROM ${table}
+      CROSS JOIN LATERAL jsonb_each(COALESCE(snapshot -> 'supportThreads', '{}'::jsonb)) AS thread
+      WHERE id = 1 AND thread.value ->> 'owner' = $1`, [userId]);
+    return result.rows.map(row => row.value).filter(thread => thread && typeof thread === 'object');
+  }
+
+  const orderProgressSql = `UPDATE ${table}
+    SET snapshot = jsonb_set(
+      snapshot,
+      ARRAY['orders', $1::text],
+      ((snapshot #> ARRAY['orders', $1::text]) - COALESCE($4::text[], ARRAY[]::text[])) || $5::jsonb,
+      false
+    )
+    WHERE id = 1
+      AND snapshot #>> ARRAY['orders', $1::text, 'user'] = $2
+      AND snapshot #> ARRAY['orders', $1::text, 'elapsed'] IS NOT DISTINCT FROM $3::jsonb
+      AND snapshot #> ARRAY['orders', $1::text, 'last'] IS NOT DISTINCT FROM $6::jsonb
+      AND snapshot #> ARRAY['orders', $1::text, 'recordedTiming'] IS NOT DISTINCT FROM $7::jsonb
+      AND snapshot #> ARRAY['orders', $1::text, 'index'] IS NOT DISTINCT FROM $8::jsonb
+      AND snapshot #> ARRAY['orders', $1::text, 'paid'] IS NOT DISTINCT FROM $9::jsonb
+      AND snapshot #> ARRAY['orders', $1::text, 'cert'] IS NOT DISTINCT FROM $10::jsonb`;
+
+  async function writeOrderProgress(orderId, userId, before, after) {
+    const { patch, remove } = progressDelta(before, after);
+    const result = await readTimed(pool, orderProgressSql, [
+      orderId,
+      userId,
+      jsonbParam(before.elapsed),
+      remove.length ? remove : null,
+      JSON.stringify(patch),
+      jsonbParam(before.last),
+      jsonbParam(before.recordedTiming),
+      jsonbParam(before.index),
+      jsonbParam(before.paid),
+      jsonbParam(before.cert),
+    ]);
+    return result.rowCount > 0;
+  }
+
+  async function tickOrder(orderId, userId, body, now = Date.now()) {
+    if (typeof orderId !== 'string' || !orderId || typeof userId !== 'string' || !userId) return null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const current = await readOrderForUser(orderId, userId);
+      if (!current) return null;
+      const { order: next, changed } = applyOrderTick(current, body, now);
+      if (!changed) return current;
+      if (await writeOrderProgress(orderId, userId, current, next)) return next;
+    }
+    return readOrderForUser(orderId, userId);
+  }
+
+  async function purgeFailedEmails() {
+    const result = await readTimed(pool, failedEmailCleanupSql, []);
+    return result.rowCount || 0;
+  }
+
+  let failedEmailTimer;
+  function scheduleFailedEmailCleanup() {
+    if (failedEmailTimer) return;
+    failedEmailTimer = setInterval(() => {
+      void purgeFailedEmails().catch(error => {
+        console.error('Failed email cleanup failed', apiErrorLogFields(error));
+      });
+    }, failedEmailCleanupIntervalMs);
+    failedEmailTimer.unref?.();
+  }
+  scheduleFailedEmailCleanup();
+
   const scope = new AsyncLocalStorage();
   const db = new Proxy({}, {
     get: (_, key) => {
@@ -771,6 +963,12 @@ export async function createStorage(file, initial, command, options = {}) {
       return Object.fromEntries(result.rows.map(({ key, value }) => [key, value]));
     },
     readIdentity,
+    readAccount,
+    readOrdersForUser,
+    readOrderForUser,
+    readSupportForUser,
+    tickOrder,
+    purgeFailedEmails,
     createSession,
     getSession,
     deleteSession,
@@ -841,7 +1039,10 @@ export async function createStorage(file, initial, command, options = {}) {
     },
     readUnlocked: fn => withSnapshot(false, () => fn(scope.getStore().snapshot)),
     change: fn => withSnapshot(true, async () => { if (await fn(scope.getStore().snapshot) !== false) save(); }),
-    close: () => Promise.all([pool.end(), readPool.end()]),
+    close: () => {
+      if (failedEmailTimer) clearInterval(failedEmailTimer);
+      return Promise.all([pool.end(), readPool.end()]);
+    },
     ...postgresEvidenceApi(pool, readPool),
   };
 }
