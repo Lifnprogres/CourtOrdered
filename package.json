@@ -8,7 +8,7 @@
     "server": "node server.mjs",
     "start": "node server.mjs",
     "check": "node --check server.mjs && node scripts/check.mjs",
-    "test": "node --test test && node scripts/check.mjs"
+    "test": "node --test test/*.test.mjs && node scripts/check.mjs"
   },
   "dependencies": {
     "express": "^4.21.2",

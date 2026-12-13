@@ -5,16 +5,19 @@ const flowLifetime = 10 * 60 * 1000;
 const sessionLifetime = 7 * 24 * 60 * 60 * 1000;
 const random = () => crypto.randomBytes(32).toString('base64url');
 
+export function googleAuthEnabled(base, env = process.env) {
+  return Boolean(env.GOOGLE_CLIENT_ID?.trim() && env.GOOGLE_CLIENT_SECRET?.trim() && String(base || '').startsWith('https:'));
+}
+
 export function mountGoogleAuth(app, { base, storage, throttle }) {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
-  const enabled = Boolean(clientId && clientSecret && base.startsWith('https:'));
+  const enabled = googleAuthEnabled(base);
   const callback = base.replace(/\/$/, '') + '/api/auth/google/callback';
   const cookieOptions = { path: '/api/auth/google', httpOnly: true, secure: true, sameSite: 'lax' };
   const sign = value => crypto.createHmac('sha256', clientSecret).update(value).digest('base64url');
   const finish = (res, status) => res.redirect(303, '/?google=' + status);
 
-  app.get('/api/auth/providers', (_req, res) => res.json({ google: enabled }));
   app.get('/api/auth/google', throttle, (req, res) => {
     if (!enabled) return finish(res, 'unavailable');
     const linking = req.query.link === '1';
