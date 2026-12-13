@@ -36,6 +36,7 @@ export async function prepareRefundUpload({
   base,
   demo,
   allowedOrigins = [],
+  getSession,
 }) {
   const allowed = await new Promise(resolve => {
     throttle(req, res, () => resolve(true));
@@ -48,7 +49,14 @@ export async function prepareRefundUpload({
   }
   const orderId = String(req.path || '').match(/^\/order\/([^/]+)\/refund$/)?.[1];
   const snapshot = await readSnapshot(value => value);
-  const user = sessionUser(snapshot, req.headers?.cookie);
+  let user = sessionUser(snapshot, req.headers?.cookie);
+  if (!user && typeof getSession === 'function') {
+    const token = String(req.headers?.cookie || '').match(/(?:^|; )co=([a-f0-9]{64})(?:;|$)/)?.[1];
+    if (token) {
+      const session = await getSession(token);
+      if (session && Number(session.expires) > Date.now()) user = snapshot.users?.[session.user] || null;
+    }
+  }
   if (!user) {
     err(res, 'Sign in first', 401);
     return false;

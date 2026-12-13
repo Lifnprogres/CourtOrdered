@@ -9,6 +9,13 @@ export function googleAuthEnabled(base, env = process.env) {
   return Boolean(env.GOOGLE_CLIENT_ID?.trim() && env.GOOGLE_CLIENT_SECRET?.trim() && String(base || '').startsWith('https:'));
 }
 
+export function googleRequestSkipsState(req) {
+  if (!req || req.method !== 'GET') return false;
+  const path = req.path || '';
+  if (path === '/auth/google/callback') return true;
+  return path === '/auth/google' && req.query?.link !== '1';
+}
+
 export function mountGoogleAuth(app, { base, storage, throttle }) {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
@@ -17,6 +24,14 @@ export function mountGoogleAuth(app, { base, storage, throttle }) {
   const cookieOptions = { path: '/api/auth/google', httpOnly: true, secure: true, sameSite: 'lax' };
   const sign = value => crypto.createHmac('sha256', clientSecret).update(value).digest('base64url');
   const finish = (res, status) => res.redirect(303, '/?google=' + status);
+  const sessionCookie = { httpOnly: true, secure: true, sameSite: 'lax', maxAge: sessionLifetime };
+
+  async function openSession(res, user) {
+    const sessionToken = crypto.randomBytes(32).toString('hex');
+    await storage.createSession(sessionToken, user.id, Date.now() + sessionLifetime);
+    await storage.upsertProfile(user);
+    res.cookie('co', sessionToken, sessionCookie);
+  }
 
   app.get('/api/auth/google', throttle, (req, res) => {
     if (!enabled) return finish(res, 'unavailable');
@@ -70,18 +85,20 @@ export function mountGoogleAuth(app, { base, storage, throttle }) {
       if (profile.email_verified !== true || typeof profile.sub !== 'string' || !profile.sub ||
           profile.sub.length > 255 || email.length > 254 || !/^\S+@\S+\.\S+$/.test(email)) return finish(res, 'failed');
 
-      let status = 'failed';
-      let sessionToken;
-      await storage.change(snapshot => {
-        const users = Object.values(snapshot.users);
-        const linked = users.find(user => user.googleSubject === profile.sub);
-        if (flow.linkUser) {
-          const session = snapshot.sessions[req.token];
+      if (flow.linkUser) {
+        const token = (req.headers.cookie || '').match(/(?:^|; )co=([a-f0-9]{64})(?:;|$)/)?.[1];
+        const session = await storage.getSession(token);
+        let status = 'failed';
+        await storage.change(async snapshot => {
+          const legacy = token ? snapshot.sessions?.[token] : null;
+          const legacyOk = legacy?.user === flow.linkUser && Number(legacy.expires) > Date.now();
+          const tableOk = session?.user === flow.linkUser;
           const user = snapshot.users[flow.linkUser];
-          if (session?.user !== flow.linkUser || session.expires <= Date.now() || !user) {
+          if ((!legacyOk && !tableOk) || !user) {
             status = 'sign-in-first';
             return false;
           }
+          const linked = Object.values(snapshot.users).find(item => item.googleSubject === profile.sub);
           if (user.email !== email || (linked && linked.id !== user.id) ||
               (user.googleSubject && user.googleSubject !== profile.sub)) {
             status = 'link-mismatch';
@@ -89,27 +106,50 @@ export function mountGoogleAuth(app, { base, storage, throttle }) {
           }
           user.googleSubject = profile.sub;
           status = 'linked';
-          return;
+          await storage.upsertProfile(user);
+        });
+        return finish(res, status);
+      }
+
+      const linked = await storage.readUserByGoogleSubject(profile.sub);
+      if (linked) {
+        await openSession(res, linked);
+        return finish(res, 'success');
+      }
+      const existingEmail = await storage.readUserByEmail(email);
+      if (existingEmail) return finish(res, 'existing');
+
+      let created = null;
+      let status = 'failed';
+      let sessionToken;
+      await storage.change(async snapshot => {
+        const users = Object.values(snapshot.users);
+        const already = users.find(user => user.googleSubject === profile.sub);
+        if (already) {
+          created = already;
+          status = 'success';
+          return false;
         }
-        let user = linked;
-        if (!user) {
-          if (users.some(user => user.email === email)) {
-            status = 'existing';
-            return false;
-          }
-          user = {
-            id: crypto.randomUUID(), email, name: String(profile.name || email.split('@')[0]).trim().slice(0, 120),
-            googleSubject: profile.sub, admin: false
-          };
-          snapshot.users[user.id] = user;
+        if (users.some(user => user.email === email)) {
+          status = 'existing';
+          return false;
         }
-        sessionToken = crypto.randomBytes(32).toString('hex');
-        snapshot.sessions[sessionToken] = { user: user.id, expires: Date.now() + sessionLifetime };
+        created = {
+          id: crypto.randomUUID(),
+          email,
+          name: String(profile.name || email.split('@')[0]).trim().slice(0, 120),
+          googleSubject: profile.sub,
+          admin: false,
+        };
+        snapshot.users[created.id] = created;
         status = 'success';
+        const token = crypto.randomBytes(32).toString('hex');
+        await storage.createSession(token, created.id, Date.now() + sessionLifetime);
+        await storage.upsertProfile(created);
+        sessionToken = token;
       });
-      if (sessionToken) res.cookie('co', sessionToken, {
-        httpOnly: true, secure: true, sameSite: 'lax', maxAge: sessionLifetime
-      });
+      if (sessionToken) res.cookie('co', sessionToken, sessionCookie);
+      else if (status === 'success' && created) await openSession(res, created);
       return finish(res, status);
     } catch {
       return finish(res, 'failed');

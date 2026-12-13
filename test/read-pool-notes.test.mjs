@@ -21,7 +21,7 @@ test('evidence downloads and trial narration reads use the read pool', async () 
   function answer(poolName, config) {
     const text = queryText(config);
     calls.push({ pool: poolName, text });
-    if (/CREATE TABLE/.test(text)) return { rowCount: 0, rows: [] };
+    if (/CREATE TABLE|CREATE INDEX|INSERT INTO user_profiles/.test(text)) return { rowCount: 0, rows: [] };
     if (/jsonb_typeof\(snapshot/.test(text)) {
       return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
     }

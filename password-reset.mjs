@@ -42,3 +42,11 @@ export function applyPasswordReset(db, token, password, hashPassword, now = Date
   }
   return { ok: true, user };
 }
+
+export async function completePasswordReset(db, storage, token, password, hashPassword, now = Date.now()) {
+  const result = applyPasswordReset(db, token, password, hashPassword, now);
+  if (!result.ok) return result;
+  await storage.deleteUserSessions(result.user.id);
+  await storage.upsertProfile(result.user);
+  return result;
+}

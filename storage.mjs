@@ -2,13 +2,14 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import fs from 'node:fs';
 import path from 'node:path';
 import { apiErrorLogFields } from './api-error.mjs';
+import { googleRequestSkipsState } from './google-auth.mjs';
 
 const table = 'courtordered_state';
 const catalogFields = [
   'id', 'title', 'titleEs', 'hours', 'category', 'demo', 'description',
   'published', 'reviewed', 'salesPaused', 'priceCents', 'icon', 'color',
 ];
-const identityQueryTimeoutMs = 2500;
+export const identityQueryTimeoutMs = 8000;
 const snapshotReadTimeoutMs = 8000;
 
 export const identityReadSql = `SELECT profile.name, profile.email, profile.admin, profile.google_linked
@@ -25,7 +26,8 @@ export const identityReadSql = `SELECT profile.name, profile.email, profile.admi
   ) AS profile
   WHERE id = 1
     AND session.user_id IS NOT NULL
-    AND session.expires > $2::numeric`;
+    AND session.expires > $2::numeric
+    AND profile.email IS NOT NULL`;
 
 export function catalogReadQuery() {
   return {
@@ -47,7 +49,7 @@ export function publicIdentity(snapshot, token, now = Date.now()) {
   const session = snapshot?.sessions?.[token];
   if (!session || !(Number(session.expires) > now)) return null;
   const user = snapshot?.users?.[session.user];
-  if (!user || typeof user !== 'object') return null;
+  if (!user || typeof user !== 'object' || !user.email) return null;
   return {
     name: user.name,
     email: user.email,
@@ -72,6 +74,129 @@ export function readsWithoutState(req) {
   const path = req.path || '';
   return path === '/auth/providers' || path === '/narration/voices' || path.startsWith('/trial/');
 }
+const sessionsTableSql = `CREATE TABLE IF NOT EXISTS user_sessions (
+  token text PRIMARY KEY,
+  user_id text NOT NULL,
+  expires_at bigint NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+)`;
+const profilesTableSql = `CREATE TABLE IF NOT EXISTS user_profiles (
+  user_id text PRIMARY KEY,
+  name text,
+  email text,
+  password text,
+  salt text,
+  admin boolean NOT NULL DEFAULT false,
+  google_subject text,
+  updated_at timestamptz NOT NULL DEFAULT now()
+)`;
+const sessionIndexSql = [
+  'CREATE INDEX IF NOT EXISTS user_sessions_user_id_idx ON user_sessions (user_id)',
+  'CREATE INDEX IF NOT EXISTS user_sessions_expires_at_idx ON user_sessions (expires_at)',
+  'CREATE INDEX IF NOT EXISTS user_profiles_email_idx ON user_profiles (email)',
+  'CREATE INDEX IF NOT EXISTS user_profiles_google_subject_idx ON user_profiles (google_subject)',
+];
+const profileUpsertSql = `INSERT INTO user_profiles
+  (user_id, name, email, password, salt, admin, google_subject)
+  VALUES ($1, $2, $3, $4, $5, $6, $7)
+  ON CONFLICT (user_id) DO UPDATE SET
+    name = EXCLUDED.name,
+    email = EXCLUDED.email,
+    password = EXCLUDED.password,
+    salt = EXCLUDED.salt,
+    admin = EXCLUDED.admin,
+    google_subject = EXCLUDED.google_subject,
+    updated_at = now()`;
+const profileByEmailSql = `SELECT user_id, name, email, password, salt, admin, google_subject
+  FROM user_profiles WHERE email = $1
+  ORDER BY updated_at DESC
+  LIMIT 1`;
+const profileBackfillSql = `INSERT INTO user_profiles
+  (user_id, name, email, password, salt, admin, google_subject)
+  SELECT user_entry.key,
+         user_entry.value->>'name',
+         user_entry.value->>'email',
+         user_entry.value->>'password',
+         user_entry.value->>'salt',
+         CASE WHEN user_entry.value->>'admin' = 'true' THEN true ELSE false END,
+         NULLIF(user_entry.value->>'googleSubject', '')
+  FROM ${table}
+  CROSS JOIN LATERAL jsonb_each(snapshot -> 'users') AS user_entry
+  WHERE id = 1
+  ON CONFLICT (user_id) DO UPDATE SET
+    name = EXCLUDED.name,
+    email = EXCLUDED.email,
+    password = EXCLUDED.password,
+    salt = EXCLUDED.salt,
+    admin = EXCLUDED.admin,
+    google_subject = EXCLUDED.google_subject,
+    updated_at = now()`;
+
+function validToken(token) {
+  return typeof token === 'string' && /^[a-f0-9]{64}$/.test(token);
+}
+
+function userByEmail(users, email) {
+  if (typeof email !== 'string' || !email) return null;
+  return Object.values(users || {}).find(user => user?.email === email) || null;
+}
+
+function userByGoogleSubject(users, subject) {
+  if (typeof subject !== 'string' || !subject) return null;
+  return Object.values(users || {}).find(user => user?.googleSubject === subject) || null;
+}
+
+function legacySession(snapshot, token, now = Date.now()) {
+  if (!validToken(token)) return null;
+  const session = snapshot?.sessions?.[token];
+  if (!session || !(Number(session.expires) > now)) return null;
+  return { user: session.user, expires: Number(session.expires) };
+}
+
+function profileValues(user) {
+  return [
+    user.id,
+    user.name ?? null,
+    user.email ?? null,
+    user.password || null,
+    user.salt || null,
+    user.admin === true,
+    typeof user.googleSubject === 'string' && user.googleSubject ? user.googleSubject : null,
+  ];
+}
+
+function userFromProfile(row) {
+  if (!row?.user_id) return null;
+  const user = { id: row.user_id, name: row.name, email: row.email, admin: row.admin === true };
+  if (row.password) user.password = row.password;
+  if (row.salt) user.salt = row.salt;
+  if (row.google_subject) user.googleSubject = row.google_subject;
+  return user;
+}
+
+function userFromLookup(row) {
+  if (!row?.id) return null;
+  const user = { id: row.id, name: row.name, email: row.email, admin: row.admin === true };
+  if (row.password) user.password = row.password;
+  if (row.salt) user.salt = row.salt;
+  if (row.google_subject) user.googleSubject = row.google_subject;
+  return user;
+}
+
+function lookupUserSql(where) {
+  return `SELECT user_entry.key AS id,
+    user_entry.value->>'name' AS name,
+    user_entry.value->>'email' AS email,
+    user_entry.value->>'password' AS password,
+    user_entry.value->>'salt' AS salt,
+    CASE WHEN user_entry.value->>'admin' = 'true' THEN true ELSE false END AS admin,
+    NULLIF(user_entry.value->>'googleSubject', '') AS google_subject
+    FROM ${table}
+    CROSS JOIN LATERAL jsonb_each(snapshot -> 'users') AS user_entry
+    WHERE id = 1 AND ${where}
+    LIMIT 1`;
+}
+
 const evidenceTableSql = `CREATE TABLE IF NOT EXISTS refund_evidence (
   id text PRIMARY KEY CHECK (id ~ '^[0-9a-f-]{36}$'),
   mime text NOT NULL,
@@ -170,8 +295,51 @@ export async function createStorage(file, initial, command, options = {}) {
       readCourses: async ids => ids.map(id => db.courses[id]).filter(Boolean),
       readIdentity: async token => publicIdentity(db, token),
       readUnlocked: async fn => fn(db),
-      change: async fn => { fn(db); save(); },
+      change: async fn => { if (await fn(db) !== false) save(); },
       readPool: null,
+      async createSession(token, userId, expires) {
+        if (!validToken(token) || !userId) throw new Error('Invalid session');
+        db.sessions[token] = { user: userId, expires };
+        save();
+      },
+      async getSession(token) {
+        return legacySession(db, token);
+      },
+      async deleteSession(token) {
+        if (!validToken(token) || !db.sessions?.[token]) return false;
+        delete db.sessions[token];
+        save();
+        return true;
+      },
+      async deleteUserSessions(userId) {
+        let removed = 0;
+        for (const [token, session] of Object.entries(db.sessions || {})) {
+          if (session?.user === userId) {
+            delete db.sessions[token];
+            removed += 1;
+          }
+        }
+        if (removed) save();
+        return removed;
+      },
+      async deleteLegacySession(token) {
+        if (!validToken(token) || !db.sessions?.[token]) return false;
+        delete db.sessions[token];
+        save();
+        return true;
+      },
+      async readUserByEmail(email) {
+        return userByEmail(db.users, email);
+      },
+      async readUserByGoogleSubject(subject) {
+        return userByGoogleSubject(db.users, subject);
+      },
+      async upsertProfile() {},
+      async resolveUser(token) {
+        const session = legacySession(db, token);
+        const user = session ? db.users?.[session.user] : null;
+        return user && typeof user === 'object' ? user : null;
+      },
       ...evidence };
   }
 
@@ -205,6 +373,9 @@ export async function createStorage(file, initial, command, options = {}) {
       await pool.query(`CREATE TABLE IF NOT EXISTS ${table}
         (id integer PRIMARY KEY CHECK (id = 1), snapshot jsonb NOT NULL)`);
       await pool.query(evidenceTableSql);
+      await pool.query(sessionsTableSql);
+      await pool.query(profilesTableSql);
+      for (const indexSql of sessionIndexSql) await pool.query(indexSql);
       const result = await pool.query(
         `INSERT INTO ${table} (id, snapshot) VALUES (1, $1) ON CONFLICT DO NOTHING`, [snapshot],
       );
@@ -242,22 +413,158 @@ export async function createStorage(file, initial, command, options = {}) {
     }
   }
 
+  let profilesBackfilled = false;
   if (command === 'wavenet') {
     const { rowCount } = await readPool.query(`SELECT 1 FROM ${table} WHERE id = 1`);
     if (!rowCount) throw new Error('Initialize or import PostgreSQL before starting CourtOrdered');
   } else {
     await pool.query(evidenceTableSql);
+    await pool.query(sessionsTableSql);
+    await pool.query(profilesTableSql);
+    for (const indexSql of sessionIndexSql) await pool.query(indexSql);
     await assertReady();
+    try {
+      await pool.query({ text: profileBackfillSql, query_timeout: 20000 });
+      profilesBackfilled = true;
+    } catch (error) {
+      console.error('User profile refresh failed', error?.code || 'unknown');
+    }
+  }
+
+  function sessionWriter() {
+    return scope.getStore()?.client || pool;
+  }
+
+  async function readTimed(target, text, values, timeout = identityQueryTimeoutMs) {
+    return target.query({ text, values, query_timeout: timeout });
+  }
+
+  async function createSession(token, userId, expires) {
+    if (!validToken(token) || typeof userId !== 'string' || !userId || !Number.isFinite(expires)) {
+      throw new Error('Invalid session');
+    }
+    await readTimed(sessionWriter(), 'INSERT INTO user_sessions (token, user_id, expires_at) VALUES ($1, $2, $3)', [token, userId, expires]);
+  }
+
+  async function getSession(token) {
+    if (!validToken(token)) return null;
+    const result = await readTimed(readPool, 'SELECT user_id, expires_at FROM user_sessions WHERE token = $1', [token]);
+    const row = result.rows[0];
+    if (row) return Number(row.expires_at) > Date.now() ? { user: row.user_id, expires: Number(row.expires_at) } : null;
+    const stored = scope.getStore()?.snapshot;
+    if (stored) return legacySession(stored, token);
+    const legacy = await readTimed(readPool, `SELECT snapshot #>> ARRAY['sessions', $1::text, 'user'] AS user_id,
+      (snapshot #>> ARRAY['sessions', $1::text, 'expires'])::numeric AS expires
+      FROM ${table}
+      WHERE id = 1
+        AND snapshot #>> ARRAY['sessions', $1::text, 'user'] IS NOT NULL
+        AND (snapshot #>> ARRAY['sessions', $1::text, 'expires'])::numeric > $2::numeric`, [token, Date.now()]);
+    const found = legacy.rows[0];
+    if (!found?.user_id) return null;
+    return { user: found.user_id, expires: Number(found.expires) };
+  }
+
+  async function deleteSession(token) {
+    if (!validToken(token)) return false;
+    const result = await readTimed(sessionWriter(), 'DELETE FROM user_sessions WHERE token = $1', [token]);
+    return result.rowCount > 0;
+  }
+
+  async function deleteUserSessions(userId) {
+    if (typeof userId !== 'string' || !userId) return 0;
+    const result = await readTimed(sessionWriter(), 'DELETE FROM user_sessions WHERE user_id = $1', [userId]);
+    return result.rowCount || 0;
+  }
+
+  async function deleteLegacySession(token) {
+    if (!validToken(token)) return false;
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("SET LOCAL lock_timeout = '5s'");
+      const result = await client.query({
+        text: `UPDATE ${table}
+          SET snapshot = snapshot #- ARRAY['sessions', $1::text]
+          WHERE id = 1 AND snapshot #> ARRAY['sessions', $1::text] IS NOT NULL`,
+        values: [token],
+        query_timeout: identityQueryTimeoutMs,
+      });
+      await client.query('COMMIT');
+      return result.rowCount > 0;
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      console.error('Legacy session cleanup failed', error?.code || 'unknown');
+      return false;
+    } finally {
+      client.release();
+    }
+  }
+
+  async function upsertProfile(user) {
+    if (!user?.id) return;
+    await readTimed(sessionWriter(), profileUpsertSql, profileValues(user));
+  }
+
+  async function lookupUser(where, value) {
+    if (value === undefined || value === null || value === '') return null;
+    const result = await readTimed(readPool, lookupUserSql(where), [value]);
+    return userFromLookup(result.rows[0]);
+  }
+
+  async function readUserByEmail(email) {
+    if (typeof email !== 'string' || !email) return null;
+    const cached = await readTimed(readPool, profileByEmailSql, [email]);
+    const profile = userFromProfile(cached.rows[0]);
+    if (profile) return profile;
+    if (profilesBackfilled) return null;
+    return lookupUser(`user_entry.value->>'email' = $1`, email);
+  }
+
+  async function readUserByGoogleSubject(subject) {
+    if (typeof subject !== 'string' || !subject) return null;
+    const cached = await readTimed(readPool,
+      'SELECT user_id, name, email, password, salt, admin, google_subject FROM user_profiles WHERE google_subject = $1 LIMIT 1',
+      [subject]);
+    const profile = userFromProfile(cached.rows[0]);
+    if (profile) return profile;
+    return lookupUser(`user_entry.value->>'googleSubject' = $1`, subject);
+  }
+
+  async function readUserById(userId) {
+    return lookupUser('user_entry.key = $1', userId);
   }
 
   async function readIdentity(token) {
-    if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return null;
-    const result = await readPool.query({
-      text: identityReadSql,
-      values: [token, Date.now()],
-      query_timeout: identityQueryTimeoutMs,
-    });
+    if (!validToken(token)) return null;
+    const sessionResult = await readTimed(readPool, 'SELECT user_id, expires_at FROM user_sessions WHERE token = $1', [token]);
+    const sessionRow = sessionResult.rows[0];
+    if (sessionRow) {
+      if (!(Number(sessionRow.expires_at) > Date.now())) return null;
+      const profileResult = await readTimed(readPool, `SELECT name, email, admin,
+        (COALESCE(google_subject, '') <> '') AS google_linked
+        FROM user_profiles WHERE user_id = $1 AND email IS NOT NULL`, [sessionRow.user_id]);
+      const cached = accountFromRow(profileResult.rows[0]);
+      if (cached?.email) return cached;
+      const user = await readUserById(sessionRow.user_id);
+      if (!user?.email) return null;
+      await upsertProfile(user);
+      return {
+        name: user.name,
+        email: user.email,
+        admin: user.admin === true,
+        googleLinked: typeof user.googleSubject === 'string' && user.googleSubject.length > 0,
+      };
+    }
+    const result = await readTimed(readPool, identityReadSql, [token, Date.now()]);
     return accountFromRow(result.rows[0]);
+  }
+
+  async function resolveUser(token) {
+    const session = await getSession(token);
+    if (!session) return null;
+    const users = scope.getStore()?.snapshot?.users;
+    const user = users?.[session.user];
+    return user && typeof user === 'object' ? user : null;
   }
   const scope = new AsyncLocalStorage();
   const db = new Proxy({}, {
@@ -274,8 +581,12 @@ export async function createStorage(file, initial, command, options = {}) {
     try {
       await client.query('BEGIN');
       await client.query("SET LOCAL lock_timeout = '5s'");
-      const context = { snapshot: await read(client, true), dirty: false };
+      const context = { snapshot: await read(client, true), dirty: false, failed: false, client };
       await scope.run(context, work);
+      if (context.failed) {
+        await client.query('ROLLBACK');
+        return;
+      }
       if (context.dirty) {
         await client.query(`UPDATE ${table} SET snapshot = $1 WHERE id = 1`, [context.snapshot]);
       }
@@ -289,7 +600,7 @@ export async function createStorage(file, initial, command, options = {}) {
   }
 
   function middleware(req, res, next) {
-    if (readsWithoutState(req)) return next();
+    if (readsWithoutState(req) || googleRequestSkipsState(req)) return next();
     const write = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
     if (!write) {
       void withSnapshot(false, next).catch(next);
@@ -309,7 +620,13 @@ export async function createStorage(file, initial, command, options = {}) {
       if (res.destroyed) return finish();
       res.end = function (...args) {
         response = args;
-        if (res.statusCode >= 500) scope.getStore().dirty = false;
+        if (res.statusCode >= 500) {
+          const store = scope.getStore();
+          if (store) {
+            store.dirty = false;
+            store.failed = true;
+          }
+        }
         finish();
         return res;
       };
@@ -332,6 +649,15 @@ export async function createStorage(file, initial, command, options = {}) {
       return Object.fromEntries(result.rows.map(({ key, value }) => [key, value]));
     },
     readIdentity,
+    createSession,
+    getSession,
+    deleteSession,
+    deleteUserSessions,
+    deleteLegacySession,
+    readUserByEmail,
+    readUserByGoogleSubject,
+    upsertProfile,
+    resolveUser,
     async readCourses(ids) {
       if (!ids.length) return [];
       const { rows } = await readPool.query({
@@ -386,7 +712,7 @@ export async function createStorage(file, initial, command, options = {}) {
       return rowCount === 1;
     },
     readUnlocked: fn => withSnapshot(false, () => fn(scope.getStore().snapshot)),
-    change: fn => withSnapshot(true, () => { if (fn(scope.getStore().snapshot) !== false) save(); }),
+    change: fn => withSnapshot(true, async () => { if (await fn(scope.getStore().snapshot) !== false) save(); }),
     close: () => Promise.all([pool.end(), readPool.end()]),
     ...postgresEvidenceApi(pool, readPool),
   };

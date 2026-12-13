@@ -5,11 +5,12 @@ import { chirpPreview, chirpVoices, narrationSegments } from './src/chirp-narrat
 import { localizeLesson } from './src/lesson-language.mjs';
 import { configurePayPal } from './paypal-checkout.mjs';
 import { validateDraft, insertDrafts, planCourseRevisions, validateHourlyQuiz } from './course-drafts.mjs';
-import { googleAuthEnabled, mountGoogleAuth } from './google-auth.mjs';
+import { googleAuthEnabled, googleRequestSkipsState, mountGoogleAuth } from './google-auth.mjs';
 import { checkoutCourseTitle, coursePriceCents } from './src/pricing.mjs';
 import { isSellable, orderCanIssue } from './src/eligibility.mjs';
 import { prepareRefundUpload } from './refund-upload.mjs';
-import { applyPasswordReset, issuePasswordReset, shouldExposeResetLink } from './password-reset.mjs';
+import { completePasswordReset, issuePasswordReset, shouldExposeResetLink } from './password-reset.mjs';
+import { mountLockFreeAuth, originRejected } from './session-auth.mjs';
 import { clientAddress, trustProxySetting } from './src/client-address.mjs';
 import { applySecurityHeaders } from './src/security-headers.mjs';
 import { configureEmail } from './email.mjs';
@@ -28,10 +29,13 @@ const {db,save}=storage;
 if(command==='admin'){
   const email=String(process.env.ADMIN_EMAIL||'').trim().toLowerCase();
   try {
-    await storage.change(snapshot=>{
+    let granted;
+    await storage.change(async snapshot=>{
       const user=Object.values(snapshot.users).find(user=>user.email===email);
       if(!email||!user) throw new Error('Register the administrator account first');
       user.admin=true;
+      granted=user;
+      await storage.upsertProfile(granted);
     });
     console.log('Administrator granted');
   } finally {
@@ -109,6 +113,7 @@ app.get('/api/me', async (req, res, next) => {
     next(error);
   }
 });
+const attempts=new Map();setInterval(()=>{const cutoff=Date.now()-60000;for(const [key,value] of attempts){if(value.t<cutoff)attempts.delete(key)}},60000).unref();function throttle(req,res,next){const k=clientAddress(req);const a=attempts.get(k)||{n:0,t:Date.now()};if(Date.now()-a.t>60000){a.n=0;a.t=Date.now()}a.n++;attempts.set(k,a);if(a.n>12)return err(res,'Try again in one minute',429);next()}
 const parseRefundBody = (req, res) => new Promise((resolve, reject) => {
   express.json({ limit: '16mb' })(req, res, error => error ? reject(error) : resolve(req.body));
 });
@@ -119,14 +124,18 @@ app.use('/api', (req, res, next) => {
     allowedOrigins: (process.env.ALLOWED_ORIGINS || '').split(',').map(item => item.trim()).filter(Boolean),
     readSnapshot: storage.readUnlocked.bind(storage),
     saveEvidence: record => storage.putEvidence(record),
+    getSession: token => storage.getSession(token),
     parseBody: parseRefundBody,
   }).then(ready => { if (ready && !res.headersSent) next(); }).catch(next);
 });
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || '').split(',').map(item => item.trim()).filter(Boolean);
+const { issueLogin } = mountLockFreeAuth(app, {
+  storage, throttle, err, base, demo, hashPassword: hash, allowedOrigins,
+});
 if(storage.middleware) app.use('/api',storage.middleware);
-app.post('/api/webhook',(req,res)=>{try{const e=stripe.webhooks.constructEvent(req.body,req.headers['stripe-signature'],process.env.STRIPE_WEBHOOK_SECRET);if(['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(e.type)){const p=e.data.object,o=db.orders[p.metadata?.order];if(o&&o.method==='stripe'&&p.id===o.checkout&&p.payment_status==='paid'&&p.amount_total===o.amount&&p.currency==='usd'){if(!o.paid)mailer.enqueue('payment',db.users[o.user]?.email);o.paid=true;o.paidAt??=new Date().toISOString();save()}}res.sendStatus(200)}catch{res.sendStatus(400)}});app.use('/api',(req,res,next)=>{if(req.method!=='GET'&&req.headers.origin&&![base,...(process.env.ALLOWED_ORIGINS||'').split(',').map(s=>s.trim()).filter(Boolean)].includes(req.headers.origin)&&!(demo&&req.headers.origin==='http://localhost:5173'))return err(res,'Origin not allowed',403);const token=(req.headers.cookie||'').match(/(?:^|; )co=([a-f0-9]{64})(?:;|$)/)?.[1];req.token=token;if(readsWithoutState(req)){req.user=null;return next()}req.user=db.sessions[token]?.expires>Date.now()?db.users[db.sessions[token].user]:null;next()});
-const login=(req,res,u)=>{const t=crypto.randomBytes(32).toString('hex');db.sessions[t]={user:u.id,expires:Date.now()+604800000};res.cookie('co',t,{httpOnly:true,sameSite:'lax',secure:base.startsWith('https:'),maxAge:604800000});save();res.json({name:u.name,email:u.email,admin:u.admin,googleLinked:!!u.googleSubject})};const attempts=new Map();setInterval(()=>{const cutoff=Date.now()-60000;for(const [key,value] of attempts){if(value.t<cutoff)attempts.delete(key)}},60000).unref();function throttle(req,res,next){const k=clientAddress(req);const a=attempts.get(k)||{n:0,t:Date.now()};if(Date.now()-a.t>60000){a.n=0;a.t=Date.now()}a.n++;attempts.set(k,a);if(a.n>12)return err(res,'Try again in one minute',429);next()}
+app.post('/api/webhook',(req,res)=>{try{const e=stripe.webhooks.constructEvent(req.body,req.headers['stripe-signature'],process.env.STRIPE_WEBHOOK_SECRET);if(['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(e.type)){const p=e.data.object,o=db.orders[p.metadata?.order];if(o&&o.method==='stripe'&&p.id===o.checkout&&p.payment_status==='paid'&&p.amount_total===o.amount&&p.currency==='usd'){if(!o.paid)mailer.enqueue('payment',db.users[o.user]?.email);o.paid=true;o.paidAt??=new Date().toISOString();save()}}res.sendStatus(200)}catch{res.sendStatus(400)}});app.use('/api',async(req,res,next)=>{if(originRejected(req,{base,demo,allowedOrigins}))return err(res,'Origin not allowed',403);const token=(req.headers.cookie||'').match(/(?:^|; )co=([a-f0-9]{64})(?:;|$)/)?.[1];req.token=token;if(readsWithoutState(req)||googleRequestSkipsState(req)){req.user=null;return next()}try{req.user=await storage.resolveUser(token);next()}catch(error){next(error)}});
 mountGoogleAuth(app, { base, storage, throttle });
-app.post('/api/register',throttle,(req,res)=>{const {name,email,password}=req.body;const e=String(email||'').trim().toLowerCase();if(!String(name||'').trim()||!/^\S+@\S+\.\S+$/.test(e)||typeof password!=='string'||password.length<8||password.length>200)return err(res,'Name, valid email and password of 8–200 characters required');if(Object.values(db.users).some(u=>u.email===e))return err(res,'Account already exists');const salt=crypto.randomBytes(16).toString('hex'),u={id:uid(),name:String(name).trim().slice(0,120),email:e,salt,password:hash(password,salt),admin:false};db.users[u.id]=u;mailer.enqueue('welcome',u.email);login(req,res,u)});app.post('/api/login',throttle,(req,res)=>{const u=Object.values(db.users).find(u=>u.email===String(req.body.email||'').trim().toLowerCase());const p=req.body.password;if(!u?.password||!u.salt||typeof p!=='string'||p.length>200||!crypto.timingSafeEqual(Buffer.from(hash(p,u.salt),'hex'),Buffer.from(u.password,'hex')))return err(res,'Invalid login',401);login(req,res,u)});app.post('/api/logout',(req,res)=>{delete db.sessions[req.token];save();res.clearCookie('co');res.json({ok:true})});const resetMessage = emailOn => emailOn
+app.post('/api/register',throttle,async(req,res,next)=>{try{const {name,email,password}=req.body;const e=String(email||'').trim().toLowerCase();if(!String(name||'').trim()||!/^\S+@\S+\.\S+$/.test(e)||typeof password!=='string'||password.length<8||password.length>200)return err(res,'Name, valid email and password of 8–200 characters required');if(Object.values(db.users).some(u=>u.email===e))return err(res,'Account already exists');const salt=crypto.randomBytes(16).toString('hex'),u={id:uid(),name:String(name).trim().slice(0,120),email:e,salt,password:hash(password,salt),admin:false};db.users[u.id]=u;mailer.enqueue('welcome',u.email);save();await issueLogin(req,res,u)}catch(error){if(!res.headersSent)next(error)}});const resetMessage = emailOn => emailOn
   ? 'If an account exists for that email, we sent password reset instructions. The link expires in one hour and can be used once.'
   : 'If an account exists for that email, password reset email is not configured on this server, so no message was sent. Contact support@courtordered.me if you need help signing in.';
 app.post('/api/password/forgot', throttle, (req, res) => {
@@ -143,11 +152,15 @@ app.post('/api/password/forgot', throttle, (req, res) => {
   res.json(response);
   if (emailOn) void mailer.sendPasswordReset(user.email, resetUrl);
 });
-app.post('/api/password/reset', throttle, (req, res) => {
-  const result = applyPasswordReset(db, req.body?.token, req.body?.password, hash);
-  if (!result.ok) return err(res, result.error);
-  save();
-  res.json({ ok: true, message: 'Your password was updated. Sign in with your new password.' });
+app.post('/api/password/reset', throttle, async (req, res, next) => {
+  try {
+    const result = await completePasswordReset(db, storage, req.body?.token, req.body?.password, hash);
+    if (!result.ok) return err(res, result.error);
+    save();
+    res.json({ ok: true, message: 'Your password was updated. Sign in with your new password.' });
+  } catch (error) {
+    if (!res.headersSent) next(error);
+  }
 });
 app.get('/api/verify/:id',(req,res)=>{const o=Object.values(db.orders).find(o=>o.cert?.id===req.params.id);if(!o)return err(res,'Certificate not found',404);res.json(o.cert)});app.get('/api/narration/voices', async (req, res, next) => {
   const index = req.query.trial === undefined ? -1 : Number(req.query.trial);
