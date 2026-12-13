@@ -1,5 +1,10 @@
 import { localizeLesson, localizeCourseTitle } from './lesson-language.mjs';
 import { checkoutCourseTitle, coursePriceCents } from './pricing.mjs';
+import { pageFromLocation } from './public-routes.js';
+import { zelleLocale } from './zelle-copy.mjs';
+import { customHourDraft } from './hour-copy.mjs';
+import { clarifyRefundError } from './refund-evidence.mjs';
+import Policies from './Policies.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import planned from './catalog.json';
@@ -20,14 +25,20 @@ const categoryFor = course => course.category || categories.find(name => course.
 const clock = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 async function api(path, body, signal) {
-  const options = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
-  const response = await fetch('/api/' + path, { ...options, signal });
+  let response;
+  try {
+    const options = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+    response = await fetch('/api/' + path, { ...options, signal });
+  } catch {
+    throw new Error('The connection failed. Check your network and try again.');
+  }
   let data;
   try {
-    if (!response.headers.get('content-type')?.includes('application/json')) throw new Error();
+    if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('not-json');
     data = await response.json();
   } catch {
     console.error('Invalid API response', { endpoint: path.split('/')[0].split('?')[0], status: response.status });
+    if (response.status === 413) throw new Error('This file is larger than 10 MB. Choose a smaller PDF or photo and try again.');
     throw new Error('The service is temporarily unavailable. Please try again.');
   }
   if (!response.ok) throw new Error(data.error || 'Request failed');
@@ -147,7 +158,7 @@ function CourseFeedback({ orderId, locale, lessonIndex }) {
         <textarea rows={3} maxLength={survey ? 1500 : 1000} value={text} onChange={event => setText(event.target.value)} />
       </label>
       <button type="submit" className="btn-secondary sm" disabled={!loaded || saving || (!text.trim() && (!survey || rating === ''))}>{t('Save feedback')}</button>
-      {status && <p role="status">{t(status)}</p>}
+      {status && <p role={status === 'Feedback saved.' ? 'status' : 'alert'}>{t(status)}</p>}
     </form>
   </details>;
 }
@@ -156,6 +167,34 @@ function Lesson({ order, onSubmit, busy, trial = false, locale, recordedPlayback
   const t = label => storeText(locale, label);
   const [mode, setMode] = useState('read');
   const [choices, setChoices] = useState([]);
+  const [screenPaused, setScreenPaused] = useState(false);
+  const screenPausedRef = useRef(false);
+  useEffect(() => {
+    let linger;
+    const setPaused = value => { screenPausedRef.current = value; setScreenPaused(value); };
+    const recordedPlaying = () => {
+      const media = recordedPlayback?.current?.media;
+      return Boolean(media && !media.paused && !media.ended && recordedPlayback.current.index === order.index);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        clearTimeout(linger);
+        if (!recordedPlaying()) setPaused(true);
+      } else if (screenPausedRef.current) {
+        linger = setTimeout(() => setPaused(false), 4000);
+      }
+    };
+    const onMediaPause = event => {
+      if (document.visibilityState === 'hidden' && event.target === recordedPlayback?.current?.media) setPaused(true);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    document.addEventListener('pause', onMediaPause, true);
+    return () => {
+      clearTimeout(linger);
+      document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener('pause', onMediaPause, true);
+    };
+  }, [order.index, recordedPlayback]);
   const originalLesson = order.course.lessons[order.index];
   const lesson = originalLesson && localizeLesson(originalLesson, locale);
   const questions = lesson.quiz ?? [lesson];
@@ -166,7 +205,8 @@ function Lesson({ order, onSubmit, busy, trial = false, locale, recordedPlayback
     <div className="lesson-top-bar">
       <div className="lesson-progress-row"><span className="lesson-course-label">{localizeCourseTitle(order.course.title, locale, order.course.titleEs)} · {t('Lesson')} {order.index + 1} {t('of')} {order.course.lessons.length}</span><span className="lesson-pct">{progress}% {t('Course Complete')}</span></div>
       <progress className="course-progress" max={100} value={progress} aria-label={t('Course completion')} />
-      <div className="lesson-title-row"><h1 className="lesson-heading">{lesson.title}</h1><div className="timer-pill"><span className="timer-dot" /><div className="timer-text-wrap"><div className="timer-label">{t("Required Lesson Timer")}</div><div className="timer-clock">{clock(order.elapsed)} / {clock(order.required)}</div></div></div></div>
+      <div className="lesson-title-row"><h1 className="lesson-heading">{lesson.title}</h1><div className={'timer-pill' + (screenPaused ? ' is-paused' : '')}><span className="timer-dot" /><div className="timer-text-wrap"><div className="timer-label">{t("Required Lesson Timer")}</div><div className="timer-clock">{clock(order.elapsed)} / {clock(order.required)}</div></div></div></div>
+      {screenPaused && <p className="timer-paused" role="status">{t('Time paused — screen off')}</p>}
     </div>
     <div className="mode-tabs-wrap"><div className="mode-tabs" role="group" aria-label="Learning mode">
       <button className={'mode-tab' + (mode === 'read' ? ' active' : '')} aria-pressed={mode === 'read'} onClick={() => setMode('read')}><BookIcon /> {t('Read')}</button>
@@ -242,7 +282,7 @@ function readInitialCatalog() {
 
 function App() {
   const [locale, setLocale] = useState(() => localStorage.getItem('courtordered-store-language') === 'es' ? 'es' : 'en');
-  const [page, setPage] = useState('catalog');
+  const [page, setPage] = useState(() => pageFromLocation(window.location) || 'catalog');
   const [googleEnabled, setGoogleEnabled] = useState(false);
   const [portalTab, setPortalTab] = useState('classes');
   const [query, setQuery] = useState('');
@@ -264,6 +304,9 @@ function App() {
   const [paymentChecked, setPaymentChecked] = useState(false);
   const [intent, setIntent] = useState(null);
   const [helpApplicationRequest, setHelpApplicationRequest] = useState(0);
+  const [supportDraft, setSupportDraft] = useState(null);
+  const [refundRequestId, setRefundRequestId] = useState(null);
+  const [resetNotice, setResetNotice] = useState('');
   const [register, setRegister] = useState(false);
   const [pending, setPending] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -274,6 +317,13 @@ function App() {
     document.documentElement.lang = locale;
     localStorage.setItem('courtordered-store-language', locale);
   }, [locale]);
+
+  useEffect(() => {
+    const titles = locale === 'es'
+      ? { privacy: 'Política de privacidad', terms: 'Términos de uso', accessibility: 'Accesibilidad' }
+      : { privacy: 'Privacy Policy', terms: 'Terms of Use', accessibility: 'Accessibility' };
+    document.title = titles[page] ? titles[page] + ' · CourtOrdered.me' : 'CourtOrdered.me';
+  }, [page, locale]);
 
   async function run(action, canRetry = false) {
     setMessage('');
@@ -291,11 +341,30 @@ function App() {
 
   function browse() {
     const params = new URLSearchParams(location.search); params.delete('trial');
-    history.replaceState(null, '', location.pathname + (params.size ? '?' + params.toString() : ''));
+    history.replaceState({ page: 'catalog' }, '', '/' + (params.size ? '?' + params.toString() : ''));
     window.dispatchEvent(new Event('hashchange'));
     setQuery('');
     navigate('catalog');
   }
+
+  function openPublic(path) {
+    const next = pageFromLocation({ pathname: path });
+    if (!next) return;
+    if (location.pathname !== path) history.pushState({ page: next }, '', path);
+    navigate(next);
+  }
+
+  useEffect(() => {
+    const sync = () => {
+      const next = pageFromLocation(location);
+      if (next) setPage(next);
+      else setPage(current => (
+        ['privacy', 'terms', 'accessibility', 'forgot-password', 'reset-password', 'account'].includes(current) ? 'catalog' : current
+      ));
+    };
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, []);
 
   async function openOrder(id) {
     const path = 'order/' + encodeURIComponent(id);
@@ -484,6 +553,10 @@ function App() {
   function openSignIn(next = null) {
     setIntent(next);
     setRegister(false);
+    if (page !== 'account') {
+      const url = pageFromLocation(location) ? '/' : location.pathname + location.search + location.hash;
+      history.pushState({ page: 'account' }, '', url);
+    }
     navigate('account');
   }
 
@@ -516,6 +589,17 @@ function App() {
     return run(() => loadPortal('messages'), true);
   }
 
+  function requestCustomHours() {
+    if (!me) { openSignIn({ supportDraft: customHourDraft }); return; }
+    setSupportDraft({ ...customHourDraft, nonce: Date.now() });
+    return run(() => loadPortal('messages'), true);
+  }
+
+  async function openRefund(id) {
+    setRefundRequestId(id);
+    await loadPortal('classes');
+  }
+
   async function refreshAdmin() {
     const [data, conversations] = await Promise.all([api('admin'), api('admin/support')]);
     setStaff(data); setStaffThreads(conversations);
@@ -542,6 +626,7 @@ function App() {
       setMe(user);
       setIntent(null);
       if (intent?.course) await checkout(intent.course, intent.method, user);
+      else if (intent?.supportDraft) { setSupportDraft({ ...intent.supportDraft, nonce: Date.now() }); await loadPortal('messages'); }
       else if (intent?.help) { setHelpApplicationRequest(value => value + 1); await loadPortal('messages'); }
       else if (intent?.tab) await loadPortal(intent.tab);
       else if (intent?.order) await openOrder(intent.order);
@@ -601,7 +686,7 @@ function App() {
       onSignOut={() => run(async () => { await api('logout', {}); setMe(null); setOrders([]); setOrder(null); setThreads([]); setStaffThreads([]); setStaff(null); setPending(null); browse(); })} />}
     {loadingPortal && <p className="container" role="status">{t('Loading your account…')}</p>}
     {message && <div className="design-error no-print" role="alert">{t(message)} {retry && <button className="btn-secondary" onClick={() => run(retry, true)}>{t('Try again')}</button>}</div>}
-    {page === 'catalog' && <main>{catalogStatus === 'ready' || catalog.length > 0 ? <Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} resumeOrder={resumeOrder && clientOrder(resumeOrder)} onResume={() => run(() => openOrder(resumeOrder.id), true)} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} onOpenPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })} onApplyForHelp={applyForHelp} /> : <section className="container section-block">
+    {page === 'catalog' && <main>{catalogStatus === 'ready' || catalog.length > 0 ? <Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} resumeOrder={resumeOrder && clientOrder(resumeOrder)} onResume={() => run(() => openOrder(resumeOrder.id), true)} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} onOpenPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })} onApplyForHelp={applyForHelp} onRequestCustomHours={requestCustomHours} /> : <section className="container section-block">
       <h1>{locale === 'es' ? 'Cursos' : 'Courses'}</h1>
       {catalogStatus === 'loading' ? <p role="status">{locale === 'es' ? 'Cargando los cursos…' : 'Loading courses…'}</p> : <>
         <p role="alert">{locale === 'es' ? 'No pudimos cargar los cursos en este momento.' : 'We couldn’t load the courses right now.'}</p>
@@ -612,14 +697,21 @@ function App() {
     {page === 'portal' && me && <ClientPortal lang={locale} activeTab={portalTab} setActiveTab={setPortalTab}
       enrollments={orders.map(clientOrder)} certificates={orders.filter(item => item.cert).map(item => certificateFromApi(item.cert))}
       helpApplicationRequest={helpApplicationRequest}
+      supportDraft={supportDraft}
+      refundRequestId={refundRequestId}
+      onRefundClosed={() => setRefundRequestId(null)}
       threads={threads} onBrowse={browse} onRefresh={() => run(() => loadPortal(portalTab), true)}
       onResumeCourse={item => run(() => openOrder(item.id))} onPayPending={id => run(() => openOrder(id))}
       onManageCertificate={id => run(() => openOrder(id))}
-      onRequestRefund={(id, request) => run(async () => {
-        await api('order/' + encodeURIComponent(id) + '/refund', request);
-        await loadPortal('classes');
-        return true;
-      })}
+      onRequestRefund={async (id, request) => {
+        try {
+          await api('order/' + encodeURIComponent(id) + '/refund', request);
+          await loadPortal('classes');
+          return { ok: true };
+        } catch (error) {
+          return { ok: false, error: clarifyRefundError(error.message) };
+        }
+      }}
       onCreateThread={data => updateThread('support', data)}
       onSendClientReply={(id, body) => updateThread('support/' + id + '/reply', { body })} />}
     {page === 'admin' && me?.admin && staff && <AdminPortal lang={locale} onChangeLang={setLocale} courses={staff.courses.filter(course => !course.demo).map(adminCourseFromApi)} categories={categories}
@@ -672,7 +764,9 @@ function App() {
         <label>{t("Email")}<input className="form-control" name="email" type="email" autoComplete="email" required /></label>
         <label>{t("Password")}<input className="form-control" name="password" type="password" minLength={register ? 8 : undefined} autoComplete={register ? 'new-password' : 'current-password'} required /></label>
         <button className="btn-primary">{register ? t("Create account") : t("Sign in")}</button>
-      </form><button className="link-action" onClick={() => setRegister(!register)}>{register ? t("Already registered? Sign in") : t("Create an account")}</button>
+      </form>
+      {!register && <button type="button" className="link-action" onClick={() => openPublic('/forgot-password')}>{t('Forgot password?')}</button>}
+      <button className="link-action" onClick={() => setRegister(!register)}>{register ? t("Already registered? Sign in") : t("Create an account")}</button>
     </main>}
     {page === 'acceptance' && pending && <main className="container design-form"><h1>{t("Client information & court acceptance")}</h1><p>{checkoutCourseTitle(pending.course, locale)} · {money(coursePriceCents(pending.course, pending.method))}</p>
       <p>{t("Confirm with your court or supervising authority that it will accept this specific online course and certificate before you pay.")}</p>
@@ -691,16 +785,19 @@ function App() {
         <button className="btn-primary" disabled={busy}>{t("Continue to payment")}</button>
       </form>
     </main>}
-    {page === 'lesson' && order && (!order.paid ? <main className="container design-form"><h1>{t(order.method === 'zelle' && order.zelle ? "Check your email to finish payment" : "Awaiting payment")}</h1><p>{checkoutCourseTitle(order.course, locale)} · {money(order.amount)}</p>
+    {page === 'lesson' && order && (!order.paid ? <main className="container design-form"><h1>{t(order.method === 'zelle' && order.zelle ? "Finish payment in your banking app" : "Awaiting payment")}</h1><p>{checkoutCourseTitle(order.course, locale)} · {money(order.amount)}</p>
       <dl className="payment-summary">
         <div><dt>{t('Order reference')}</dt><dd>{order.reference ?? order.id}</dd></div>
         <div><dt>{t('Payment status')}</dt><dd>{t('Awaiting payment')}</dd></div>
       </dl>
       {order.method === 'zelle' ? order.zelle ? <>
-        <p>{t("Check {email} for your order email. Select Pay here to review your payment details, then finish the payment in your banking app.")
+        <p>{t("Payment details are on this page. If an order email arrives at {email}, it repeats these details. Pay in your banking app.")
           .replace('{email}', order.paymentEmail ?? '')}</p>
         <p>{t("Open Zelle in your banking app and send {amount} to {recipient} for Company Pro LLC.")
           .replace('{amount}', money(order.amount)).replace('{recipient}', order.zelle)}</p>
+        <p>{zelleLocale(locale).payee}</p>
+        <p>{zelleLocale(locale).discount}</p>
+        <p>{zelleLocale(locale).timing}</p>
         <p>{t("Use the order reference above in the payment memo or notes.")}</p>
         {order.zelleRequestSentAt && <p>{t("If you already paid or are paying an existing Zelle request, avoid sending a second payment.")}</p>}
         <p>{t("Your course will appear in My Classes as awaiting payment until we confirm your payment.")}</p>
@@ -724,24 +821,80 @@ function App() {
       })}>{t(checkingPayment ? 'Checking payment…' : 'Check payment status')}</button>
       {paymentChecked && <p role="status">{t('Payment has not been confirmed yet.')}</p>}
     </main> : order.cert ? <main className="container design-form"><Certificate locale={locale} cert={order.cert} /><div className="design-actions no-print"><button className="btn-primary" onClick={() => window.print()}>{t("Print / Save PDF")}</button><a className="link-action" href={'/?verify=' + order.cert.id}>{t("Verification link")}</a>
-      {!order.cert.demo && (order.refund ? <span>{t('Refund')} · {t(order.refund.status)}</span> : <button className="btn-secondary" onClick={() => {
-        const reason = prompt('Describe the court rejection without including sensitive case details.');
-        if (reason) run(async () => setOrder(await api('order/' + order.id + '/refund', { reason })));
-      }}>Request full refund</button>)}</div>
+      {!order.cert.demo && (order.refund ? <span>{t('Refund')} · {t(order.refund.status)}</span> : <button className="btn-secondary" onClick={() => run(() => openRefund(order.id))}>{t('Apply for Refund')}</button>)}</div>
       {!order.course.demo && <CourseFeedback key={order.id} orderId={order.id} locale={locale} />}
     </main> : order.completed ? <main className="container design-form"><h1>{t("Course completed")}</h1><p>{t("Your progress is recorded. No certificate was issued for this enrollment.")}</p>
       {!order.course.demo && <CourseFeedback key={order.id} orderId={order.id} locale={locale} />}
     </main> : <Lesson locale={locale} key={order.id + ':' + order.index} order={order} busy={busy} onSubmit={answer} recordedPlayback={recordedPlayback} />)}
+    {(page === 'privacy' || page === 'terms' || page === 'accessibility') && <Policies page={page} locale={locale} onNavigate={(event, href) => { event.preventDefault(); openPublic(href); }} />}
+    {page === 'forgot-password' && <main className="container design-form"><h1>{t('Reset your password')}</h1>
+      <p>{t('Enter the email on your CourtOrdered.me account. If email delivery is available, we will send a one-hour reset link.')}</p>
+      <form className="card" onSubmit={event => {
+        event.preventDefault();
+        const email = new FormData(event.currentTarget).get('email');
+        run(async () => {
+          const result = await api('password/forgot', { email });
+          setResetNotice(result.message || '');
+          if (result.resetPath) {
+            history.pushState({ page: 'reset-password' }, '', result.resetPath);
+            navigate('reset-password');
+          }
+        });
+      }}>
+        <label>{t('Email')}<input className="form-control" name="email" type="email" autoComplete="email" required /></label>
+        <button className="btn-primary">{t('Send reset link')}</button>
+      </form>
+      {resetNotice && <p role="status">{t(resetNotice)}</p>}
+      <button type="button" className="link-action" onClick={() => openSignIn()}>{t('Back to sign in')}</button>
+    </main>}
+    {page === 'reset-password' && <main className="container design-form"><h1>{t('Choose a new password')}</h1>
+      <form className="card" onSubmit={event => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        const password = String(form.get('password') || '');
+        const confirm = String(form.get('confirm') || '');
+        if (password !== confirm) { setMessage('Those passwords do not match. Enter the same password in both fields.'); return; }
+        const token = new URLSearchParams(location.search).get('token') || '';
+        run(async () => {
+          const result = await api('password/reset', { token, password });
+          history.replaceState({ page: 'account' }, '', '/');
+          setPage('account');
+          setRegister(false);
+          setMessage(result.message || 'Your password was updated. Sign in with your new password.');
+        });
+      }}>
+        <label>{t('New password')}<input className="form-control" name="password" type="password" autoComplete="new-password" minLength={8} required /></label>
+        <label>{t('Confirm new password')}<input className="form-control" name="confirm" type="password" autoComplete="new-password" minLength={8} required /></label>
+        <button className="btn-primary">{t('Update password')}</button>
+      </form>
+      {!new URLSearchParams(location.search).get('token') && <p role="alert">{t('This reset link is missing or incomplete. Request a new password reset.')}</p>}
+      <button type="button" className="link-action" onClick={() => openPublic('/forgot-password')}>{t('Request a new reset link')}</button>
+    </main>}
     {page === 'verify' && <main className="container design-form"><h1>{t("Verify certificate")}</h1><form className="card no-print" onSubmit={event => {
       event.preventDefault(); setVerified(null);
       run(async () => setVerified(await api('verify/' + encodeURIComponent(verifyId.trim()))));
     }}><label>{t("Certificate ID")}<input className="form-control" required value={verifyId} onChange={event => setVerifyId(event.target.value)} /></label><button className="btn-primary">{t("Verify")}</button></form>{verified && <Certificate locale={locale} cert={verified} />}</main>}
-    {page !== 'admin' && <footer className="site-footer no-print">
+    <footer className="site-footer no-print">
       <div className="container footer-inner">
-        <span>{t('Independent education provider · Court acceptance varies · Contact your supervising authority before enrolling.')}</span>
-        <a href="mailto:support@courtordered.me">support@courtordered.me</a>
+        <p className="footer-crisis">
+          {locale === 'es'
+            ? '¿Necesitas hablar con alguien ahora? Llama o envía un mensaje al 988 — Veteranos: llama al 988 y marca 1, o envía un mensaje al 838255'
+            : 'Need to talk to someone now? Call or text 988 — Veterans: call 988 and press 1, or text 838255'}
+          {' '}<a href="tel:988">{locale === 'es' ? 'Llamar al 988' : 'Call 988'}</a>
+          {' · '}<a href="sms:988">{locale === 'es' ? 'Enviar mensaje al 988' : 'Text 988'}</a>
+          {' · '}<a href="sms:838255">{locale === 'es' ? 'Mensaje para veteranos al 838255' : 'Text 838255'}</a>
+        </p>
+        {page !== 'admin' && <>
+          <span>{t('Independent education provider · Court acceptance varies · Contact your supervising authority before enrolling.')}</span>
+          <nav className="footer-links" aria-label={locale === 'es' ? 'Políticas' : 'Policies'}>
+            <a href="/privacy" onClick={event => { event.preventDefault(); openPublic('/privacy'); }}>{locale === 'es' ? 'Privacidad' : 'Privacy'}</a>
+            <a href="/terms" onClick={event => { event.preventDefault(); openPublic('/terms'); }}>{locale === 'es' ? 'Términos' : 'Terms'}</a>
+            <a href="/accessibility" onClick={event => { event.preventDefault(); openPublic('/accessibility'); }}>{locale === 'es' ? 'Accesibilidad' : 'Accessibility'}</a>
+          </nav>
+          <a href="mailto:support@courtordered.me">support@courtordered.me</a>
+        </>}
       </div>
-    </footer>}
+    </footer>
   </>;
 }
 

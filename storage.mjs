@@ -3,10 +3,78 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const table = 'courtordered_state';
+const evidenceTableSql = `CREATE TABLE IF NOT EXISTS refund_evidence (
+  id text PRIMARY KEY CHECK (id ~ '^[0-9a-f-]{36}$'),
+  mime text NOT NULL,
+  name text NOT NULL,
+  ext text NOT NULL,
+  bytes bytea NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+)`;
+
+export function evidenceIdOk(id) {
+  return typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id);
+}
+
+function fileEvidenceApi(directory) {
+  const root = path.resolve(directory);
+  const located = id => {
+    if (!evidenceIdOk(id)) return null;
+    const base = path.resolve(root, id);
+    if (base !== path.join(root, id)) return null;
+    return base;
+  };
+  return {
+    async putEvidence(record) {
+      const base = located(record.id);
+      if (!base) throw new Error('Invalid evidence id');
+      fs.mkdirSync(root, { recursive: true, mode: 0o700 });
+      fs.writeFileSync(base + '.bin.tmp', record.bytes, { mode: 0o600 });
+      fs.renameSync(base + '.bin.tmp', base + '.bin');
+      fs.writeFileSync(base + '.json', JSON.stringify({
+        name: record.name, mime: record.mime, ext: record.ext, bytes: record.bytes.length,
+      }), { mode: 0o600 });
+    },
+    async getEvidence(id) {
+      const base = located(id);
+      if (!base || !fs.existsSync(base + '.bin') || !fs.existsSync(base + '.json')) return null;
+      const meta = JSON.parse(fs.readFileSync(base + '.json', 'utf8'));
+      return { ...meta, bytes: fs.readFileSync(base + '.bin') };
+    },
+    async deleteEvidence(id) {
+      const base = located(id);
+      if (!base) return;
+      fs.rmSync(base + '.bin', { force: true });
+      fs.rmSync(base + '.json', { force: true });
+    },
+  };
+}
+
+function postgresEvidenceApi(pool) {
+  return {
+    async putEvidence(record) {
+      if (!evidenceIdOk(record.id)) throw new Error('Invalid evidence id');
+      await pool.query(
+        'INSERT INTO refund_evidence (id, mime, name, ext, bytes) VALUES ($1, $2, $3, $4, $5)',
+        [record.id, record.mime, record.name, record.ext, record.bytes],
+      );
+    },
+    async getEvidence(id) {
+      if (!evidenceIdOk(id)) return null;
+      const result = await pool.query('SELECT mime, name, ext, bytes FROM refund_evidence WHERE id = $1', [id]);
+      if (!result.rowCount) return null;
+      return result.rows[0];
+    },
+    async deleteEvidence(id) {
+      if (!evidenceIdOk(id)) return;
+      await pool.query('DELETE FROM refund_evidence WHERE id = $1', [id]);
+    },
+  };
+}
 
 function validate(snapshot) {
-  for (const key of ['users', 'sessions', 'courses', 'orders', 'supportThreads', 'emailOutbox']) {
-    if (['supportThreads', 'emailOutbox'].includes(key) && snapshot?.[key] === undefined) continue;
+  for (const key of ['users', 'sessions', 'courses', 'orders', 'supportThreads', 'emailOutbox', 'passwordResets']) {
+    if (['supportThreads', 'emailOutbox', 'passwordResets'].includes(key) && snapshot?.[key] === undefined) continue;
     const value = snapshot?.[key];
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
       throw new Error('Invalid snapshot section: ' + key);
@@ -27,9 +95,12 @@ export async function createStorage(file, initial, command) {
       fs.writeFileSync(file + '.tmp', JSON.stringify(db), { mode: 0o600 });
       fs.renameSync(file + '.tmp', file);
     };
+    const evidence = fileEvidenceApi(path.join(path.dirname(path.resolve(file)), 'refund-evidence'));
     return { db, save, readCatalog: async () => db.courses,
       readCourses: async ids => ids.map(id => db.courses[id]).filter(Boolean),
-      change: async fn => { fn(db); save(); } };
+      readUnlocked: async fn => fn(db),
+      change: async fn => { fn(db); save(); },
+      ...evidence };
   }
 
   const { Pool } = await import('pg');
@@ -53,6 +124,7 @@ export async function createStorage(file, initial, command) {
         ? validate(JSON.parse(fs.readFileSync(0, 'utf8'))) : initial;
       await pool.query(`CREATE TABLE IF NOT EXISTS ${table}
         (id integer PRIMARY KEY CHECK (id = 1), snapshot jsonb NOT NULL)`);
+      await pool.query(evidenceTableSql);
       const result = await pool.query(
         `INSERT INTO ${table} (id, snapshot) VALUES (1, $1) ON CONFLICT DO NOTHING`, [snapshot],
       );
@@ -77,13 +149,14 @@ export async function createStorage(file, initial, command) {
     const { rowCount } = await pool.query(`SELECT 1 FROM ${table} WHERE id = 1`);
     if (!rowCount) throw new Error('Initialize or import PostgreSQL before starting CourtOrdered');
   } else {
+    await pool.query(evidenceTableSql);
     await read(pool);
   }
   const scope = new AsyncLocalStorage();
   const db = new Proxy({}, {
     get: (_, key) => {
       const snapshot = scope.getStore().snapshot;
-      if (key === 'supportThreads' || key === 'emailOutbox') return snapshot[key] ??= {};
+      if (key === 'supportThreads' || key === 'emailOutbox' || key === 'passwordResets') return snapshot[key] ??= {};
       return snapshot[key];
     },
   });
@@ -217,7 +290,9 @@ export async function createStorage(file, initial, command) {
       });
       return rowCount === 1;
     },
+    readUnlocked: fn => withSnapshot(false, () => fn(scope.getStore().snapshot)),
     change: fn => withSnapshot(true, () => { if (fn(scope.getStore().snapshot) !== false) save(); }),
     close: () => pool.end(),
+    ...postgresEvidenceApi(pool),
   };
 }

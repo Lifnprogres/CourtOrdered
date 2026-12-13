@@ -1,5 +1,8 @@
 import { localizeCourseTitle } from './lesson-language.mjs';
 import { coursePriceCents, ZELLE_DISCOUNT_PERCENT } from './pricing.mjs';
+import { educationNotice } from './education-notices.mjs';
+import { hourLocale } from './hour-copy.mjs';
+import { zelleLocale } from './zelle-copy.mjs';
 import React, { useEffect, useState } from 'react';
 import { BookIcon, HeadphonesIcon } from './design/shared/Icons.jsx';
 import icons from './design/category-icons.json';
@@ -27,14 +30,14 @@ function durationLabel(topic, locale) {
   return `${span} ${high === 1 ? 'hour' : 'hours'} · ${ready.length ? 'Available' : 'Coming soon'}`;
 }
 
-function TopicTile({ topic, open, locale }) {
+function TopicTile({ topic, open, locale, notice }) {
   const art = Object.hasOwn(icons, topic.name) ? icons[topic.name] : null;
   return <button className="category-tile" onClick={() => open(topic.name)}>
     <span className="category-tile-left">
       <span className="cat-icon-box" aria-hidden="true" style={art ? { background: art.background, color: art.color } : { background: '#e6f4f4', color: '#0d7377' }}>
         {art ? <span dangerouslySetInnerHTML={{ __html: art.svg }} /> : <BookIcon />}
       </span>
-      <span><span className="cat-name">{topic.label}</span><span className="cat-count">{durationLabel(topic, locale)}</span></span>
+      <span><span className="cat-name">{topic.label}</span><span className="cat-count">{durationLabel(topic, locale)}</span>{notice && <span className="cat-count">{locale === 'es' ? 'Solo educación. No es tratamiento ni asesoría legal.' : 'Education only. Not treatment or legal advice.'}</span>}</span>
     </span>
     <svg className="cat-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
   </button>;
@@ -50,7 +53,7 @@ function PaymentMark({ method }) {
   </span>;
 }
 
-function DurationPicker({ topic, checkout, locale }) {
+function DurationPicker({ topic, checkout, locale, onRequestCustomHours }) {
   const t = label => storeText(locale, label);
   const [selectedId, setSelectedId] = useState(() => topic.courses.find(course => course.sellable)?.id ?? topic.courses[0].id);
   const [showDurations, setShowDurations] = useState(false);
@@ -72,6 +75,7 @@ function DurationPicker({ topic, checkout, locale }) {
       <h1 className="cat-hero-title" id="topic-title" tabIndex={-1}>{topic.label}</h1>
       <p className="cat-hero-desc">{t("Confirm that your court accepts the specific course before you enroll.")}</p>
     </div></div></section>
+    {educationNotice(topic.name, locale) && <aside className="education-notice"><p>{educationNotice(topic.name, locale)}</p></aside>}
     <div className="duration-header">
       <h2 id="duration-label">{t("Choose your course length")}</h2>
       {topic.courses.length > common.length && <button className="link-action" aria-expanded={showDurations} aria-controls="duration-options" onClick={() => setShowDurations(value => !value)}>{t(showDurations ? 'Show fewer durations' : 'Show all durations')}</button>}
@@ -89,7 +93,10 @@ function DurationPicker({ topic, checkout, locale }) {
       {selected.planned && selected.description && selected.priceCents === null && <p>{selected.description}</p>}
       {selected.demo && <p>{t("Free demo · no court credit")}</p>}
       {selected.sellable && !selected.demo && <p className="enroll-total-price">{selected.hours} {t(selected.hours === 1 ? "hour" : "hours")} · {price.format(coursePriceCents(selected) / 100)}</p>}
+      {selected.sellable && !selected.demo && selected.zelleEnabled && <p>{zelleLocale(locale).discount}</p>}
       {selected.sellable && !selected.demo && selected.zelleEnabled && <p>{t('Save {percent}% with Zelle').replace('{percent}', ZELLE_DISCOUNT_PERCENT)} · {price.format(coursePriceCents(selected, 'zelle') / 100)}</p>}
+      {selected.sellable && !selected.demo && selected.zelleEnabled && <p>{zelleLocale(locale).payee}</p>}
+      {selected.sellable && !selected.demo && selected.zelleEnabled && <p>{zelleLocale(locale).timing}</p>}
       {!selected.sellable && <p>{t("Enrollment is currently unavailable for this option.")}</p>}
     </div>
     {selected.sellable && <div className="enroll-actions">
@@ -108,7 +115,8 @@ function DurationPicker({ topic, checkout, locale }) {
           : t('Hours pending')} · {t('Self-paced')} · {t('Read or listen')} · $1 {locale === 'es' ? 'por hora' : 'per hour'}
       </p>
       {courseOverview && <p>{courseOverview}</p>}
-      <p>{locale === 'es' ? 'Elige las horas exactas que requiere tu tribunal u oficial. El progreso se guarda automáticamente para que completes el curso según tu horario.' : 'Choose the exact number of hours your court or probation officer requires. Progress saves automatically so you can complete the course on your schedule.'}</p>
+      <p>{hourLocale(locale).details}</p>
+      <button type="button" className="link-action" onClick={onRequestCustomHours}>{hourLocale(locale).unlisted}</button>
       <strong>{t('Includes')}:</strong>
       <ul>
         <li>{t('Downloadable certificate with verification code')}</li>
@@ -123,7 +131,7 @@ function readTopic() {
   return new URLSearchParams(location.hash.slice(1)).get('topic');
 }
 
-export default function Storefront({ catalog, checkout, categoryFor, query, clearSearch, locale, previewLesson, resumeOrder, onResume, onOpenPortal, onApplyForHelp }) {
+export default function Storefront({ catalog, checkout, categoryFor, query, clearSearch, locale, previewLesson, resumeOrder, onResume, onOpenPortal, onApplyForHelp, onRequestCustomHours }) {
   const t = label => storeText(locale, label);
   const [showAll, setShowAll] = useState(false);
   const [activeTopic, setActiveTopic] = useState(readTopic);
@@ -166,7 +174,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
   };
   if (current) return <div className="container catalog-topic">
     <div className="breadcrumb"><a href="#course-topics">{t("← All course topics")}</a></div>
-    <DurationPicker key={current.name} topic={current} checkout={checkout} locale={locale} />
+    <DurationPicker key={current.name} topic={current} checkout={checkout} locale={locale} onRequestCustomHours={onRequestCustomHours} />
   </div>;
 
   const ordered = [...matches].sort((left, right) => {
@@ -207,10 +215,11 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
           </span>
           <span className="course-card-title">{topic.label}</span>
           <span className="course-card-meta">{t("Read or listen")}</span>
+          {educationNotice(topic.name, locale) && <span className="course-card-meta">{locale === 'es' ? 'Solo educación. No es tratamiento ni asesoría legal.' : 'Education only. Not treatment or legal advice.'}</span>}
         </button>;
       })}</div>
     </div></section>}
-    {!term && <StorefrontSections locale={locale} onOpenPortal={onOpenPortal} onApplyForHelp={onApplyForHelp} />}
+    {!term && <StorefrontSections locale={locale} onOpenPortal={onOpenPortal} onApplyForHelp={onApplyForHelp} onRequestCustomHours={onRequestCustomHours} />}
     {!term && <section className="benefits-strip"><div className="container benefits-grid">
       {[[t("Read or listen"),t("Choose how you work through each lesson.")],[t("Learn on your schedule"),t("Pick up where you left off.")],[t("Get your certificate"),t("Access and reprint it after completion.")]].map(([title, copy]) => <div className="benefit-block" key={title}><h3 className="benefit-title">{title}</h3><p className="benefit-desc">{copy}</p></div>)}
     </div></section>}
@@ -219,7 +228,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
         <div><h2 className="section-title">{term ? t("Search results") : locale === 'es' ? t("Choose your course") : 'Course Categories'}</h2><p className="section-subtitle">{t("Choose your course length")}</p></div>
         {!term && ordered.length > 6 && <button className="link-action" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? (locale === 'es' ? 'Mostrar menos' : 'Show fewer categories') : (locale === 'es' ? 'Ver todas las categorías' : 'View all categories')}</button>}
       </div>
-      <div className="category-grid">{(term || showAll ? ordered : ordered.slice(0, 6)).map(topic => <TopicTile key={topic.name} topic={topic} open={openTopic} locale={locale} />)}</div>
+      <div className="category-grid">{(term || showAll ? ordered : ordered.slice(0, 6)).map(topic => <TopicTile key={topic.name} topic={topic} open={openTopic} locale={locale} notice={educationNotice(topic.name, locale)} />)}</div>
       {!ordered.length && <p>{term ? t("No topics match your search.") : t("No course topics are listed yet.")}</p>}
     </div></section>
   </>;
