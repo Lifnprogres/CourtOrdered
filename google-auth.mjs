@@ -88,9 +88,8 @@ export function mountGoogleAuth(app, { base, storage, throttle }) {
       if (flow.linkUser) {
         const token = (req.headers.cookie || '').match(/(?:^|; )co=([a-f0-9]{64})(?:;|$)/)?.[1];
         const session = await storage.getSession(token);
-        let linkedUser = null;
         let status = 'failed';
-        await storage.change(snapshot => {
+        await storage.change(async snapshot => {
           const legacy = token ? snapshot.sessions?.[token] : null;
           const legacyOk = legacy?.user === flow.linkUser && Number(legacy.expires) > Date.now();
           const tableOk = session?.user === flow.linkUser;
@@ -106,10 +105,9 @@ export function mountGoogleAuth(app, { base, storage, throttle }) {
             return false;
           }
           user.googleSubject = profile.sub;
-          linkedUser = user;
           status = 'linked';
+          await storage.upsertProfile(user);
         });
-        if (linkedUser) await storage.upsertProfile(linkedUser);
         return finish(res, status);
       }
 
@@ -123,7 +121,8 @@ export function mountGoogleAuth(app, { base, storage, throttle }) {
 
       let created = null;
       let status = 'failed';
-      await storage.change(snapshot => {
+      let sessionToken;
+      await storage.change(async snapshot => {
         const users = Object.values(snapshot.users);
         const already = users.find(user => user.googleSubject === profile.sub);
         if (already) {
@@ -144,8 +143,13 @@ export function mountGoogleAuth(app, { base, storage, throttle }) {
         };
         snapshot.users[created.id] = created;
         status = 'success';
+        const token = crypto.randomBytes(32).toString('hex');
+        await storage.createSession(token, created.id, Date.now() + sessionLifetime);
+        await storage.upsertProfile(created);
+        sessionToken = token;
       });
-      if (status === 'success' && created) await openSession(res, created);
+      if (sessionToken) res.cookie('co', sessionToken, sessionCookie);
+      else if (status === 'success' && created) await openSession(res, created);
       return finish(res, status);
     } catch {
       return finish(res, 'failed');

@@ -107,6 +107,10 @@ const profileUpsertSql = `INSERT INTO user_profiles
     admin = EXCLUDED.admin,
     google_subject = EXCLUDED.google_subject,
     updated_at = now()`;
+const profileByEmailSql = `SELECT user_id, name, email, password, salt, admin, google_subject
+  FROM user_profiles WHERE email = $1
+  ORDER BY updated_at DESC
+  LIMIT 1`;
 const profileBackfillSql = `INSERT INTO user_profiles
   (user_id, name, email, password, salt, admin, google_subject)
   SELECT user_entry.key,
@@ -291,7 +295,7 @@ export async function createStorage(file, initial, command, options = {}) {
       readCourses: async ids => ids.map(id => db.courses[id]).filter(Boolean),
       readIdentity: async token => publicIdentity(db, token),
       readUnlocked: async fn => fn(db),
-      change: async fn => { fn(db); save(); },
+      change: async fn => { if (await fn(db) !== false) save(); },
       readPool: null,
       async createSession(token, userId, expires) {
         if (!validToken(token) || !userId) throw new Error('Invalid session');
@@ -409,6 +413,7 @@ export async function createStorage(file, initial, command, options = {}) {
     }
   }
 
+  let profilesBackfilled = false;
   if (command === 'wavenet') {
     const { rowCount } = await readPool.query(`SELECT 1 FROM ${table} WHERE id = 1`);
     if (!rowCount) throw new Error('Initialize or import PostgreSQL before starting CourtOrdered');
@@ -420,9 +425,14 @@ export async function createStorage(file, initial, command, options = {}) {
     await assertReady();
     try {
       await pool.query({ text: profileBackfillSql, query_timeout: 20000 });
+      profilesBackfilled = true;
     } catch (error) {
       console.error('User profile refresh failed', error?.code || 'unknown');
     }
+  }
+
+  function sessionWriter() {
+    return scope.getStore()?.client || pool;
   }
 
   async function readTimed(target, text, values, timeout = identityQueryTimeoutMs) {
@@ -433,7 +443,7 @@ export async function createStorage(file, initial, command, options = {}) {
     if (!validToken(token) || typeof userId !== 'string' || !userId || !Number.isFinite(expires)) {
       throw new Error('Invalid session');
     }
-    await readTimed(pool, 'INSERT INTO user_sessions (token, user_id, expires_at) VALUES ($1, $2, $3)', [token, userId, expires]);
+    await readTimed(sessionWriter(), 'INSERT INTO user_sessions (token, user_id, expires_at) VALUES ($1, $2, $3)', [token, userId, expires]);
   }
 
   async function getSession(token) {
@@ -456,13 +466,13 @@ export async function createStorage(file, initial, command, options = {}) {
 
   async function deleteSession(token) {
     if (!validToken(token)) return false;
-    const result = await readTimed(pool, 'DELETE FROM user_sessions WHERE token = $1', [token]);
+    const result = await readTimed(sessionWriter(), 'DELETE FROM user_sessions WHERE token = $1', [token]);
     return result.rowCount > 0;
   }
 
   async function deleteUserSessions(userId) {
     if (typeof userId !== 'string' || !userId) return 0;
-    const result = await readTimed(pool, 'DELETE FROM user_sessions WHERE user_id = $1', [userId]);
+    const result = await readTimed(sessionWriter(), 'DELETE FROM user_sessions WHERE user_id = $1', [userId]);
     return result.rowCount || 0;
   }
 
@@ -492,7 +502,7 @@ export async function createStorage(file, initial, command, options = {}) {
 
   async function upsertProfile(user) {
     if (!user?.id) return;
-    await readTimed(pool, profileUpsertSql, profileValues(user));
+    await readTimed(sessionWriter(), profileUpsertSql, profileValues(user));
   }
 
   async function lookupUser(where, value) {
@@ -503,11 +513,10 @@ export async function createStorage(file, initial, command, options = {}) {
 
   async function readUserByEmail(email) {
     if (typeof email !== 'string' || !email) return null;
-    const cached = await readTimed(readPool,
-      'SELECT user_id, name, email, password, salt, admin, google_subject FROM user_profiles WHERE email = $1 LIMIT 1',
-      [email]);
+    const cached = await readTimed(readPool, profileByEmailSql, [email]);
     const profile = userFromProfile(cached.rows[0]);
     if (profile) return profile;
+    if (profilesBackfilled) return null;
     return lookupUser(`user_entry.value->>'email' = $1`, email);
   }
 
@@ -572,8 +581,12 @@ export async function createStorage(file, initial, command, options = {}) {
     try {
       await client.query('BEGIN');
       await client.query("SET LOCAL lock_timeout = '5s'");
-      const context = { snapshot: await read(client, true), dirty: false };
+      const context = { snapshot: await read(client, true), dirty: false, failed: false, client };
       await scope.run(context, work);
+      if (context.failed) {
+        await client.query('ROLLBACK');
+        return;
+      }
       if (context.dirty) {
         await client.query(`UPDATE ${table} SET snapshot = $1 WHERE id = 1`, [context.snapshot]);
       }
@@ -607,7 +620,13 @@ export async function createStorage(file, initial, command, options = {}) {
       if (res.destroyed) return finish();
       res.end = function (...args) {
         response = args;
-        if (res.statusCode >= 500) scope.getStore().dirty = false;
+        if (res.statusCode >= 500) {
+          const store = scope.getStore();
+          if (store) {
+            store.dirty = false;
+            store.failed = true;
+          }
+        }
         finish();
         return res;
       };
@@ -693,7 +712,7 @@ export async function createStorage(file, initial, command, options = {}) {
       return rowCount === 1;
     },
     readUnlocked: fn => withSnapshot(false, () => fn(scope.getStore().snapshot)),
-    change: fn => withSnapshot(true, () => { if (fn(scope.getStore().snapshot) !== false) save(); }),
+    change: fn => withSnapshot(true, async () => { if (await fn(scope.getStore().snapshot) !== false) save(); }),
     close: () => Promise.all([pool.end(), readPool.end()]),
     ...postgresEvidenceApi(pool, readPool),
   };

@@ -61,6 +61,9 @@ test('session cookies, origin checks, and the legacy identity read stay strict',
   assert.match(storage, /CREATE INDEX IF NOT EXISTS user_sessions_user_id_idx/);
   assert.match(storage, /CREATE INDEX IF NOT EXISTS user_sessions_expires_at_idx/);
   assert.match(storage, /CREATE TABLE IF NOT EXISTS user_profiles/);
+  assert.match(storage, /scope\.getStore\(\)\?\.client \|\| pool/);
+  assert.match(storage, /profilesBackfilled/);
+  assert.match(storage, /ORDER BY updated_at DESC/);
   assert.match(google, /createSession/);
   assert.doesNotMatch(google, /sessions\[sessionToken\]/);
   assert.match(reset, /deleteUserSessions\(result\.user\.id\)/);
@@ -462,5 +465,257 @@ test('login, me, logout, google, and password reset avoid the state row lock', a
     else process.env.GOOGLE_CLIENT_ID = previousClient;
     if (previousSecret === undefined) delete process.env.GOOGLE_CLIENT_SECRET;
     else process.env.GOOGLE_CLIENT_SECRET = previousSecret;
+  }
+});
+
+test('register and password reset share one snapshot transaction', async () => {
+  const baseSnapshot = {
+    users: {
+      u1: { id: 'u1', name: 'Ada', email: 'ada@example.com', password: 'old', salt: 'salt', admin: false },
+    },
+    sessions: {},
+    courses: {},
+    orders: {},
+  };
+  const committed = { profiles: new Map(), sessions: new Map() };
+  let tx = null;
+  let held = 0;
+  let armed = false;
+  let maxHeld = 0;
+  const checkoutLog = [];
+  const queries = [];
+
+  function normalize(config, params) {
+    if (typeof config === 'string') return { text: config, values: params || [] };
+    return { text: config.text, values: config.values || [] };
+  }
+
+  function profileRow(values) {
+    return {
+      user_id: values[0], name: values[1], email: values[2], password: values[3], salt: values[4],
+      admin: values[5] === true, google_subject: values[6] || null, updated_at: Date.now(),
+    };
+  }
+
+  function answer(config, transactional) {
+    const { text, values } = normalize(config);
+    queries.push(text);
+    const visible = transactional && tx ? tx : committed;
+    if (text === 'BEGIN') {
+      tx = { profiles: new Map(committed.profiles), sessions: new Map(committed.sessions) };
+      return { rowCount: 0, rows: [] };
+    }
+    if (text === 'COMMIT') {
+      if (tx) {
+        committed.profiles = tx.profiles;
+        committed.sessions = tx.sessions;
+      }
+      tx = null;
+      return { rowCount: 0, rows: [] };
+    }
+    if (text === 'ROLLBACK' || /SET LOCAL lock_timeout/.test(text)) {
+      if (text === 'ROLLBACK') tx = null;
+      return { rowCount: 0, rows: [] };
+    }
+    if (/CREATE TABLE|CREATE INDEX|jsonb_typeof\(snapshot/.test(text)) {
+      if (/jsonb_typeof/.test(text)) {
+        return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
+      }
+      return { rowCount: 0, rows: [] };
+    }
+    if (/INSERT INTO user_profiles/.test(text) && /jsonb_each/.test(text)) {
+      for (const [id, account] of Object.entries(baseSnapshot.users)) {
+        committed.profiles.set(id, {
+          user_id: id, name: account.name, email: account.email, password: account.password, salt: account.salt,
+          admin: account.admin === true, google_subject: account.googleSubject || null, updated_at: 1,
+        });
+      }
+      return { rowCount: committed.profiles.size, rows: [] };
+    }
+    if (/INSERT INTO user_profiles/.test(text)) {
+      visible.profiles.set(values[0], profileRow(values));
+      return { rowCount: 1, rows: [] };
+    }
+    if (/INSERT INTO user_sessions/.test(text)) {
+      visible.sessions.set(values[0], { user_id: values[1], expires_at: String(values[2]) });
+      return { rowCount: 1, rows: [] };
+    }
+    if (/DELETE FROM user_sessions WHERE user_id/.test(text)) {
+      let removed = 0;
+      for (const [token, row] of visible.sessions) {
+        if (row.user_id === values[0]) {
+          visible.sessions.delete(token);
+          removed += 1;
+        }
+      }
+      return { rowCount: removed, rows: [] };
+    }
+    if (/FROM user_profiles WHERE email/.test(text)) {
+      const rows = [...committed.profiles.values()].filter(row => row.email === values[0]);
+      rows.sort((left, right) => right.updated_at - left.updated_at);
+      return rows[0] ? { rowCount: 1, rows: [rows[0]] } : { rowCount: 0, rows: [] };
+    }
+    if (/FOR UPDATE/.test(text) || /SELECT snapshot FROM/.test(text)) {
+      return { rowCount: 1, rows: [{ snapshot: structuredClone(baseSnapshot) }] };
+    }
+    if (/SET snapshot = \$1/.test(text)) {
+      Object.assign(baseSnapshot, values[0]);
+      return { rowCount: 1, rows: [] };
+    }
+    throw new Error('unexpected query: ' + text);
+  }
+
+  function enter(write, kind) {
+    if (!write) return;
+    held += 1;
+    if (held > maxHeld) maxHeld = held;
+    if (armed) checkoutLog.push(kind);
+  }
+  function leave(write) {
+    if (write) held -= 1;
+  }
+
+  class Pool {
+    constructor(config) {
+      this.name = config.application_name;
+      this.write = config.application_name === 'courtordered';
+    }
+    on() {}
+    async end() {}
+    query(config, params) {
+      const query = normalize(config, params);
+      enter(this.write, 'query');
+      try { return Promise.resolve(answer(query, false)); }
+      finally { leave(this.write); }
+    }
+    async connect() {
+      enter(this.write, 'connect');
+      let released = false;
+      return {
+        query: (config, params) => Promise.resolve(answer(normalize(config, params), true)),
+        release: () => {
+          if (!released) {
+            released = true;
+            leave(this.write);
+          }
+        },
+      };
+    }
+  }
+
+  function arm() {
+    armed = true;
+    checkoutLog.length = 0;
+    maxHeld = held;
+  }
+
+  const previousUrl = process.env.DATABASE_URL;
+  process.env.DATABASE_URL = 'postgres://courtordered:courtordered@127.0.0.1:5432/courtordered';
+  let storage;
+  let httpServer;
+  try {
+    storage = await createStorage(path.join(os.tmpdir(), 'co-tx-unused.json'), baseSnapshot, undefined, { Pool });
+    assert.equal(held, 0);
+    const beforeLookup = queries.length;
+    assert.equal(await storage.readUserByEmail('nobody@example.com'), null);
+    const lookup = queries.slice(beforeLookup);
+    assert.equal(lookup.some(text => /jsonb_each/.test(text)), false);
+    assert.equal(lookup.some(text => /ORDER BY updated_at DESC/.test(text) && /LIMIT 1/.test(text)), true);
+    committed.profiles.set('older', {
+      user_id: 'older', name: 'Older', email: 'dup@example.com', password: 'old', salt: 'salt',
+      admin: false, google_subject: null, updated_at: 1,
+    });
+    committed.profiles.set('newer', {
+      user_id: 'newer', name: 'Newer', email: 'dup@example.com', password: 'new', salt: 'salt',
+      admin: true, google_subject: null, updated_at: 5,
+    });
+    assert.equal((await storage.readUserByEmail('dup@example.com')).name, 'Newer');
+
+    committed.sessions.set('cd'.repeat(32), { user_id: 'u1', expires_at: String(Date.now() + 60_000) });
+    const app = express();
+    app.use(express.json());
+    app.use('/api', storage.middleware);
+    app.post('/api/register', async (req, res, next) => {
+      try {
+        const user = { id: 'reg', name: 'Reg', email: 'reg@example.com', password: 'hash', salt: 'salt', admin: false };
+        storage.db.users[user.id] = user;
+        storage.save();
+        await storage.createSession('11'.repeat(32), user.id, Date.now() + 60_000);
+        await storage.upsertProfile(user);
+        res.json({ ok: true });
+      } catch (error) {
+        next(error);
+      }
+    });
+    app.post('/api/password/reset', async (req, res, next) => {
+      try {
+        storage.db.users.u1.password = 'reset-hash';
+        await storage.deleteUserSessions('u1');
+        await storage.upsertProfile(storage.db.users.u1);
+        storage.save();
+        res.json({ ok: true });
+      } catch (error) {
+        next(error);
+      }
+    });
+    app.post('/api/fail', async (req, res, next) => {
+      try {
+        const user = { id: 'bad', name: 'Bad', email: 'bad@example.com', password: 'hash', salt: 'salt', admin: false };
+        storage.db.users[user.id] = user;
+        storage.save();
+        await storage.createSession('22'.repeat(32), user.id, Date.now() + 60_000);
+        await storage.upsertProfile(user);
+        res.status(500).json({ error: 'nope' });
+      } catch (error) {
+        next(error);
+      }
+    });
+    httpServer = await new Promise(resolve => {
+      const server = app.listen(0, '127.0.0.1', () => resolve(server));
+    });
+    const url = 'http://127.0.0.1:' + httpServer.address().port;
+
+    arm();
+    const registered = await fetch(url + '/api/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    assert.equal(registered.status, 200);
+    assert.deepEqual(checkoutLog, ['connect']);
+    assert.equal(maxHeld, 1);
+    assert.equal(committed.sessions.get('11'.repeat(32))?.user_id, 'reg');
+    assert.equal(committed.profiles.get('reg')?.email, 'reg@example.com');
+    assert.equal(baseSnapshot.users.reg.email, 'reg@example.com');
+
+    arm();
+    const failed = await fetch(url + '/api/fail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    assert.equal(failed.status, 500);
+    assert.deepEqual(checkoutLog, ['connect']);
+    assert.equal(maxHeld, 1);
+    assert.equal(committed.sessions.has('22'.repeat(32)), false);
+    assert.equal(committed.profiles.has('bad'), false);
+    assert.equal(baseSnapshot.users.bad, undefined);
+
+    arm();
+    const reset = await fetch(url + '/api/password/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    assert.equal(reset.status, 200);
+    assert.deepEqual(checkoutLog, ['connect']);
+    assert.equal(maxHeld, 1);
+    assert.equal(committed.sessions.has('cd'.repeat(32)), false);
+    assert.equal(committed.profiles.get('u1').password, 'reset-hash');
+
+    arm();
+    await assert.rejects(() => storage.change(async () => {
+      await storage.createSession('33'.repeat(32), 'u1', Date.now() + 60_000);
+      await storage.upsertProfile({ id: 'ghost', name: 'Ghost', email: 'ghost@example.com', password: 'hash', salt: 'salt', admin: false });
+      throw new Error('boom');
+    }), /boom/);
+    assert.deepEqual(checkoutLog, ['connect']);
+    assert.equal(maxHeld, 1);
+    assert.equal(committed.sessions.has('33'.repeat(32)), false);
+    assert.equal(committed.profiles.has('ghost'), false);
+    assert.equal(held, 0);
+  } finally {
+    if (httpServer) await new Promise(resolve => httpServer.close(resolve));
+    await storage?.close();
+    if (previousUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = previousUrl;
   }
 });

@@ -30,13 +30,13 @@ if(command==='admin'){
   const email=String(process.env.ADMIN_EMAIL||'').trim().toLowerCase();
   try {
     let granted;
-    await storage.change(snapshot=>{
+    await storage.change(async snapshot=>{
       const user=Object.values(snapshot.users).find(user=>user.email===email);
       if(!email||!user) throw new Error('Register the administrator account first');
       user.admin=true;
       granted=user;
+      await storage.upsertProfile(granted);
     });
-    await storage.upsertProfile(granted);
     console.log('Administrator granted');
   } finally {
     await storage.close?.();
