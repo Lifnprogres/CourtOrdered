@@ -1,12 +1,12 @@
 const spanishLessons = {
   "Recognizing Anger Before It Escalates": {
-    "title": "Reconocer el enojo antes de que aumente",
+    "title": "Reconocer la ira antes de que aumente",
     "text": "0–3 min: En una reunión, un compañero te interrumpe dos veces. Se te calienta la cara y aprietas la mandíbula. Piensas que intenta dejarte en ridículo. Lo observable es que habló antes de que terminaras. Su intención es una interpretación.\n\n3–7 min: Recuerda un desacuerdo leve. Escribe qué habría grabado una cámara, cómo lo interpretaste, dos señales físicas y lo que quisiste hacer. Califica la intensidad del 0 al 10 y marca la primera señal que notaste.\n\n7–10 min: Practica una pausa. Deja lo que tengas en la mano, date espacio y respira a un ritmo cómodo. Di: «Me estoy alterando. ¿Podemos retomar esto a las 2:15?». Si no puedes alejarte, cállate un momento y usa una frase neutral: «Quisiera terminar mi idea». Deja que la otra persona pueda irse.\n\n10–12 min: Toma un descanso de dos minutos.\n\n12–15 min: Imagina que alguien se cuela en la fila y aprietas los puños. Escribe lo observable, tu interpretación y dos posibles respuestas. Elige la que reduzca la tensión y te permita abordar el problema.",
     "question": "Alguien se cuela en la fila. Aprietas los puños y supones que lo hizo a propósito. ¿Qué respuesta aprovecha mejor esa señal?",
     "options": [
       "Da un paso atrás, relaja las manos y decide si puedes decir con calma: «Disculpa, la fila empieza atrás».",
       "Acércate y exige que explique por qué te faltó al respeto.",
-      "Envía inmediatamente un mensaje de enojo para desahogarte."
+      "Envía inmediatamente un mensaje de ira para desahogarte."
     ]
   },
   "Taking a Time-Out and Returning to the Conversation": {

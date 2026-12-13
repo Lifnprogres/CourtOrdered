@@ -166,8 +166,11 @@ test('targeted reads and ticks avoid a full snapshot load', async () => {
 
   function answer(poolName, config) {
     const text = queryText(config);
-    const values = config.values || [];
+    const values = typeof config === 'string' ? [] : (config.values || []);
     queries.push({ pool: poolName, text, values });
+    if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(text) || /SET LOCAL (lock_timeout|statement_timeout)/.test(text)) {
+      return { rowCount: 0, rows: [] };
+    }
     if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|INSERT INTO user_profiles/.test(text)) return { rowCount: 0, rows: [] };
     if (/jsonb_typeof\(snapshot/.test(text)) {
       return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
@@ -270,6 +273,8 @@ test('targeted reads and ticks avoid a full snapshot load', async () => {
     assert.equal(tickSql.some(query => /FOR UPDATE/.test(query.text)), false);
     assert.equal(tickSql.some(query => /SET snapshot = \$1/.test(query.text)), false);
     assert.equal(tickSql.some(query => query.pool === 'courtordered' && /jsonb_set\(/.test(query.text)), true);
+    assert.equal(tickSql.some(query => /SET LOCAL lock_timeout/.test(query.text)), true);
+    assert.equal(tickSql.some(query => /SET LOCAL statement_timeout = '8s'/.test(query.text)), true);
     assert.equal(await storage.tickOrder('bob-order', 'ada', {}, 1_005_000), null);
     assert.equal(failedEmailCleanupIntervalMs, 60 * 60 * 1000);
     assert.equal(await storage.purgeFailedEmails(), 2);
@@ -323,7 +328,7 @@ test('a dropped checked-out client returns 503 instead of crashing', async () =>
     }
     async connect() {
       const client = new EventEmitter();
-      client.release = () => { client.released = true; };
+      client.release = err => { client.released = true; client.releaseError = err; };
       client.query = config => {
         client.observedListeners = client.listenerCount('error');
         const text = queryText(config);
@@ -371,6 +376,7 @@ test('a dropped checked-out client returns 503 instead of crashing', async () =>
     assert.equal(writeClient.observedListeners > 0, true);
     assert.equal(writeClient.listenerCount('error'), 0);
     assert.equal(writeClient.released, true);
+    assert.ok(writeClient.releaseError);
 
     breakWrites = false;
     breakReads = true;

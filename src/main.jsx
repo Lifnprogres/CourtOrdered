@@ -29,6 +29,43 @@ if (typeof navigator !== 'undefined' && navigator.serviceWorker?.getRegistration
 const categories = [...new Set(planned.map(course => course.category))];
 const categoryFor = course => course.category || categories.find(name => course.title.toLowerCase().includes(name.toLowerCase())) || 'Life Skills';
 const clock = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+const CHECKOUT_KEY = 'courtordered-checkout';
+const TRIAL_KEY = 'courtordered-trial';
+
+function readStoredCheckout() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(CHECKOUT_KEY) || 'null');
+    if (!saved || typeof saved.courseId !== 'string' || !['stripe', 'zelle', 'paypal'].includes(saved.method)) return null;
+    return saved;
+  } catch {
+    return null;
+  }
+}
+
+function rememberCheckout(courseId, method) {
+  try { sessionStorage.setItem(CHECKOUT_KEY, JSON.stringify({ courseId, method })); } catch { /* The in-memory sign-in intent still covers this tab. */ }
+}
+
+function clearStoredCheckout() {
+  try { sessionStorage.removeItem(CHECKOUT_KEY); } catch { /* ignore */ }
+}
+
+function readTrialProgress() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(TRIAL_KEY) || 'null');
+    const index = saved?.index;
+    const elapsed = saved?.elapsed;
+    if (!Number.isInteger(index) || index < 0 || index >= trialCourse.lessons.length) return { index: 0, elapsed: 0 };
+    if (!Number.isInteger(elapsed) || elapsed < 0 || elapsed > 15) return { index, elapsed: 0 };
+    return { index, elapsed };
+  } catch {
+    return { index: 0, elapsed: 0 };
+  }
+}
+
+function clearTrialProgress() {
+  try { sessionStorage.removeItem(TRIAL_KEY); } catch { /* ignore */ }
+}
 
 async function api(path, body, signal) {
   let response;
@@ -244,12 +281,41 @@ function Lesson({ order, onSubmit, busy, trial = false, locale, recordedPlayback
   </div></div>;
 }
 
+function CheckoutReminder({ course, method, locale }) {
+  const title = localizeCourseTitle(course.title, locale, course.titleEs);
+  const hours = course.hours;
+  const hourLabel = locale === 'es' ? (hours === 1 ? 'hora' : 'horas') : (hours === 1 ? 'hour' : 'hours');
+  const methods = {
+    zelle: 'Zelle',
+    stripe: locale === 'es' ? 'Tarjeta y billeteras' : 'Card + wallets',
+    paypal: 'PayPal',
+  };
+  return <aside className="card checkout-reminder" aria-label={locale === 'es' ? 'Resumen del pedido' : 'Order summary'}>
+    <h2>{title}</h2>
+    <p>{hours} {hourLabel}</p>
+    <p>{money(coursePriceCents(course, method))}</p>
+    <p>{methods[method] || method}</p>
+  </aside>;
+}
+
 function GuestTrial({ onExit, onRegister, locale }) {
   const t = label => storeText(locale, label);
-  const [index, setIndex] = useState(0);
-  const [elapsed, setElapsed] = useState(0);
+  const restored = useState(readTrialProgress)[0];
+  const [index, setIndex] = useState(restored.index);
+  const [elapsed, setElapsed] = useState(restored.elapsed);
   const [feedback, setFeedback] = useState('');
   const complete = index >= trialCourse.lessons.length;
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('trial') === '1') return;
+    params.delete('order');
+    params.set('trial', '1');
+    history.pushState({ page: 'trial' }, '', '/?' + params.toString());
+  }, []);
+  useEffect(() => {
+    if (complete) { clearTrialProgress(); return; }
+    try { sessionStorage.setItem(TRIAL_KEY, JSON.stringify({ index, elapsed })); } catch { /* ignore */ }
+  }, [index, elapsed, complete]);
   useEffect(() => {
     if (complete) return;
     const timer = setInterval(() => {
@@ -257,6 +323,10 @@ function GuestTrial({ onExit, onRegister, locale }) {
     }, 1000);
     return () => clearInterval(timer);
   }, [index, complete]);
+  function leave() {
+    clearTrialProgress();
+    onExit();
+  }
   function submit(choice) {
     if (elapsed < 15 || complete) return;
     if (choice !== trialCourse.lessons[index].correct) { setFeedback('Review the lesson and try again.'); return; }
@@ -265,14 +335,14 @@ function GuestTrial({ onExit, onRegister, locale }) {
   }
   return <main>
     <div className="container design-form">
-      <button className="link-action" onClick={onExit}>{t("← Browse courses")}</button>
+      <button className="link-action" onClick={leave}>{t("← Browse courses")}</button>
       <p><strong>{t("Free trial · No account needed")}</strong> · {t('Demonstration only, no court credit or official certificate.')}</p>
       {feedback && <p className="design-error" role="alert">{t(feedback)}</p>}
     </div>
     {complete ? <div className="container design-form"><div className="card">
       <h1>{t("Trial course completed!")}</h1>
       <p>{t('You completed all {count} sample lessons and knowledge checkpoints. This trial does not award instructional hours or a certificate.').replace('{count}', trialCourse.lessons.length)}</p>
-      <div className="design-actions"><button className="btn-primary" onClick={onRegister}>{t("Create an account")}</button><button className="btn-secondary" onClick={() => {setIndex(0); setElapsed(0);}}>{t("Try again")}</button><button className="link-action" onClick={onExit}>{t("Browse courses")}</button></div>
+      <div className="design-actions"><button className="btn-primary" onClick={onRegister}>{t("Create an account")}</button><button className="btn-secondary" onClick={() => {setIndex(0); setElapsed(0);}}>{t("Try again")}</button><button className="link-action" onClick={leave}>{t("Browse courses")}</button></div>
     </div></div> : <Lesson locale={locale} key={index} order={{id:'guest-trial', course:trialCourse, index, elapsed, required:15}} onSubmit={submit} busy={false} trial />}
   </main>;
 }
@@ -346,6 +416,7 @@ function App() {
   }
 
   function browse() {
+    clearTrialProgress();
     const params = new URLSearchParams(location.search); params.delete('trial');
     history.replaceState({ page: 'catalog' }, '', '/' + (params.size ? '?' + params.toString() : ''));
     window.dispatchEvent(new Event('hashchange'));
@@ -354,10 +425,22 @@ function App() {
   }
 
   function openPublic(path) {
-    const next = pageFromLocation({ pathname: path });
+    const url = new URL(path, location.origin);
+    const next = pageFromLocation(url);
     if (!next) return;
-    if (location.pathname !== path) history.pushState({ page: next }, '', path);
+    const target = url.pathname + url.search + url.hash;
+    if (location.pathname + location.search + location.hash !== target) history.pushState({ page: next }, '', target);
     navigate(next);
+  }
+
+  function openTrial() {
+    const params = new URLSearchParams(location.search);
+    params.delete('order');
+    params.delete('google');
+    params.delete('checkout');
+    params.set('trial', '1');
+    history.pushState({ page: 'trial' }, '', '/?' + params.toString());
+    navigate('trial');
   }
 
   useEffect(() => {
@@ -373,12 +456,22 @@ function App() {
   }, []);
 
   async function openOrder(id) {
+    const params = new URLSearchParams(location.search);
+    const paypalReturn = params.has('token');
+    params.delete('trial');
+    params.delete('google');
+    params.delete('checkout');
+    params.set('order', id);
+    const target = '/?' + params.toString();
+    if (location.pathname + location.search !== target) history.pushState({ page: 'lesson' }, '', target);
+    clearTrialProgress();
     const path = 'order/' + encodeURIComponent(id);
     const next = await api(path);
+    if (next.paid) clearStoredCheckout();
     setOrder(next);
     setPaymentChecked(false);
     navigate('lesson');
-    if (!next.paid && next.method === 'paypal' && new URLSearchParams(location.search).has('token')) {
+    if (!next.paid && next.method === 'paypal' && paypalReturn) {
       setOrder(await api(path + '/paypal-confirm', {}));
     }
   }
@@ -391,7 +484,9 @@ function App() {
       const status = params.get('google');
       params.delete('google');
       history.replaceState(null, '', location.pathname + (params.size ? '?' + params : '') + location.hash);
-      if (status === 'success' || status === 'linked') await loadPortal('classes');
+      if (status === 'success' || status === 'linked') {
+        if (!(await resumeStoredCheckout(user))) await loadPortal('classes');
+      }
       else {
         navigate('account');
         setMessage({
@@ -401,6 +496,10 @@ function App() {
           cancelled: 'Google sign-in was cancelled.'
         }[status] || 'Google sign-in is unavailable or could not be completed.');
       }
+    } else if (params.get('checkout') === 'cancelled') {
+      params.delete('checkout');
+      history.replaceState(null, '', location.pathname + (params.size ? '?' + params : '') + location.hash);
+      if (!(await resumeStoredCheckout(user))) navigate('catalog');
     } else if (params.get('library') === '1') {
       if (user) await loadPortal('classes');
       else openSignIn({ library: true });
@@ -618,10 +717,39 @@ function App() {
   }
 
   async function checkout(course, method, user = me) {
-    if (course.demo) { navigate('trial'); return; }
+    if (course.demo) { openTrial(); return; }
+    if (course?.id) rememberCheckout(course.id, method);
     if (!user) { openSignIn({ course, method }); return; }
     setPending({ course, method });
     navigate('acceptance');
+  }
+
+  async function resumeStoredCheckout(user) {
+    const saved = readStoredCheckout();
+    if (!saved) return false;
+    let courses = catalog;
+    try {
+      const live = await api('catalog');
+      if (Array.isArray(live)) {
+        courses = live;
+        setCatalog(live);
+        setCatalogStatus('ready');
+      }
+    } catch {
+      return false;
+    }
+    const course = courses.find(item => item.id === saved.courseId && item.sellable && !item.demo);
+    const ready = course && {
+      stripe: course.cardEnabled,
+      zelle: course.zelleEnabled,
+      paypal: course.paypalEnabled,
+    }[saved.method];
+    if (!ready) {
+      clearStoredCheckout();
+      return false;
+    }
+    await checkout(course, saved.method, user);
+    return true;
   }
 
   async function signIn(event) {
@@ -692,7 +820,7 @@ function App() {
       onSignOut={() => run(async () => { await api('logout', {}); setMe(null); setOrders([]); setOrder(null); setThreads([]); setStaffThreads([]); setStaff(null); setPending(null); browse(); })} />}
     {loadingPortal && <p className="container" role="status">{t('Loading your account…')}</p>}
     {message && <div className="design-error no-print" role="alert">{t(message)} {retry && <button className="btn-secondary" onClick={() => run(retry, true)}>{t('Try again')}</button>}</div>}
-    {page === 'catalog' && <main>{catalogStatus === 'ready' || catalog.length > 0 ? <Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} resumeOrder={resumeOrder && clientOrder(resumeOrder)} onResume={() => run(() => openOrder(resumeOrder.id), true)} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} onOpenPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })} onApplyForHelp={applyForHelp} onRequestCustomHours={requestCustomHours} /> : <section className="container section-block">
+    {page === 'catalog' && <main>{catalogStatus === 'ready' || catalog.length > 0 ? <Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} resumeOrder={resumeOrder && clientOrder(resumeOrder)} onResume={() => run(() => openOrder(resumeOrder.id), true)} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} onOpenPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })} onApplyForHelp={applyForHelp} onRequestCustomHours={requestCustomHours} onOpenPolicy={openPublic} /> : <section className="container section-block">
       <h1>{locale === 'es' ? 'Cursos' : 'Courses'}</h1>
       {catalogStatus === 'loading' ? <p role="status">{locale === 'es' ? 'Cargando los cursos…' : 'Loading courses…'}</p> : <>
         <p role="alert">{locale === 'es' ? 'No pudimos cargar los cursos en este momento.' : 'We couldn’t load the courses right now.'}</p>
@@ -761,6 +889,7 @@ function App() {
       }}
       onViewRefundEvidence={id => window.open('/api/admin/refund/' + encodeURIComponent(id) + '/evidence', '_blank', 'noopener')} />}
     {page === 'account' && <main className="container design-form"><h1>{register ? t("Create account") : t("Sign in")}</h1>
+      {intent?.course && <CheckoutReminder course={intent.course} method={intent.method} locale={locale} />}
       {googleEnabled && <a className="google-sign-in" href="/api/auth/google" target="_self">
         <img src="/google-g.svg" width="18" height="18" alt="" />
         <span>{t('Continue with Google')}</span>

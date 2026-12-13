@@ -1,0 +1,99 @@
+import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'co-e2e-'));
+const dataFile = path.join(dir, 'db.json');
+const salt = crypto.randomBytes(16).toString('hex');
+const password = crypto.scryptSync('correct-horse', salt, 64).toString('hex');
+const lesson = { title: 'Pause and plan', text: 'Read this lesson before the checkpoint.', question: 'Ready?', options: ['No', 'Yes'], correct: 1, minutes: 60 };
+const angerTitleEs = 'Manejo de la ira: reconocer, hacer una pausa y planear';
+const uuid = '11111111-1111-4111-8111-111111111111';
+
+function user(id, name, email, admin = false) {
+  return { id, name, email, salt, password, admin };
+}
+
+fs.writeFileSync(dataFile, JSON.stringify({
+  users: {
+    learner: user('learner', 'Ada Learner', 'learner@example.com'),
+    admin: user('admin', 'Ari Admin', 'admin@example.com', true),
+  },
+  sessions: {},
+  courses: {
+    'anger-4': {
+      id: 'anger-4', title: 'Anger Management', titleEs: angerTitleEs, hours: 4,
+      category: 'Anger Management', description: 'Practical skills for recognizing triggers.',
+      published: true, reviewed: true, demo: false, priceCents: 400,
+      lessons: Array.from({ length: 4 }, () => lesson),
+    },
+    'anger-8': {
+      id: 'anger-8', title: 'Anger Management', titleEs: angerTitleEs, hours: 8,
+      category: 'Anger Management', description: 'A longer practical skills course.',
+      published: true, reviewed: true, demo: false, priceCents: 800,
+      lessons: Array.from({ length: 8 }, () => lesson),
+    },
+    [uuid]: {
+      id: uuid, title: 'UUID test course', hours: 1, category: 'Anger Management',
+      published: true, reviewed: true, demo: false, priceCents: 100, lessons: [lesson],
+    },
+  },
+  orders: {
+    'order-live': {
+      id: 'order-live', user: 'learner', paid: true, method: 'stripe', amount: 400,
+      index: 0, elapsed: 0, last: 0,
+      course: { id: 'anger-4', title: 'Anger Management', titleEs: angerTitleEs, hours: 4, demo: false, category: 'Anger Management', lessons: [lesson] },
+    },
+    'order-audio': {
+      id: 'order-audio', user: 'learner', paid: true, method: 'stripe', amount: 400,
+      index: 0, elapsed: 0, last: 0,
+      course: {
+        id: 'anger-4', title: 'Anger Management', hours: 4, demo: false, category: 'Anger Management',
+        lessons: [{ ...lesson, narration: { female: 'silent.mp3' } }],
+      },
+    },
+    'order-refund': {
+      id: 'order-refund', user: 'learner', paid: true, method: 'stripe', amount: 400,
+      index: 1, elapsed: 0,
+      course: { id: 'anger-4', title: 'Anger Management', hours: 4, demo: false, category: 'Anger Management', lessons: [lesson] },
+      cert: { id: 'cert-refund', name: 'Ada Learner', title: 'Anger Management', hours: 4, demo: false, date: '2026-12-01' },
+    },
+    'pending-zelle': {
+      id: 'pending-zelle', user: 'learner', paid: false, method: 'zelle', amount: 360,
+      index: 0, elapsed: 0, paymentEmail: 'learner@example.com',
+      course: { id: 'anger-legacy', title: 'Anger Management', hours: 4, demo: false, category: 'Anger Management', lessons: [lesson] },
+    },
+  },
+  supportThreads: {},
+}));
+
+const child = spawn(process.execPath, ['server.mjs'], {
+  cwd: root,
+  env: {
+    ...process.env,
+    PORT: '3011',
+    BASE_URL: 'http://127.0.0.1:3011',
+    DATA_FILE: dataFile,
+    DEMO: 'false',
+    ENABLE_SALES: 'true',
+    ENABLE_ZELLE: 'true',
+    ENABLE_ZELLE_CHECKOUT: 'false',
+    ZELLE_RECIPIENT: 'payee@example.com',
+    ENABLE_STRIPE: 'true',
+    STRIPE_SECRET_KEY: 'sk_test_51234567890',
+    STRIPE_WEBHOOK_SECRET: 'whsec_test',
+    ENABLE_OFFICIAL_CERTIFICATES: 'true',
+    APPROVED_CERTIFICATE_COURSES: 'anger-4,anger-8',
+    NODE_ENV: 'test',
+  },
+  stdio: 'inherit',
+});
+
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.on(signal, () => child.kill(signal));
+}
+child.on('exit', code => process.exit(code ?? 0));
