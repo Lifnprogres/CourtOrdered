@@ -33,6 +33,7 @@ function plannedBlurb(course, locale) {
 
 function durationLabel(topic, locale) {
   if (isRegulatedTopic(topic)) return storeText(locale, 'Not offered yet.');
+  if (!topic.courses.some(course => course.sellable)) return storeText(locale, 'Coming soon');
   const ready = topic.courses.filter(course => course.sellable);
   const hours = (ready.length ? ready : topic.courses).map(course => course.hours).filter(Boolean);
   if (topic.courses.every(course => course.demo)) return storeText(locale, 'Demo');
@@ -83,8 +84,8 @@ function UnavailableTopic({ topic, locale, coursesPath, onBrowseTopics }) {
       <h1 className="cat-hero-title" id="topic-title" tabIndex={-1}>{topic.label}</h1>
     </div></div></section>
     <aside className="stub-notice">
-      <p className="stub-notice-title">{t('Not offered yet.')}</p>
-      <p>{t("We don't offer this topic right now.")}</p>
+      <p className="stub-notice-title">{isRegulatedTopic(topic) ? t('Not offered yet.') : t('Coming soon')}</p>
+      {isRegulatedTopic(topic) && <p>{t("We don't offer this topic right now.")}</p>}
     </aside>
     <p className="stub-links">
       <a className="link-action" href={coursesPath} onClick={browse}>{t('Browse available courses')}</a>
@@ -116,7 +117,6 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
   return <div>
     <section className="cat-hero"><div className="cat-hero-inner"><div>
       <h1 className="cat-hero-title" id="topic-title" tabIndex={-1}>{topic.label}</h1>
-      <p className="cat-hero-desc">{t("Confirm that your court accepts the specific course before you enroll.")}</p>
     </div></div></section>
     {educationNotice(topic.name, locale) && <aside className="education-notice"><p>{educationNotice(topic.name, locale)}</p></aside>}
     <div className="duration-header">
@@ -131,7 +131,7 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
     </div>
     <div className="enroll-panel"><div className="enroll-info" aria-live="polite">
       {locale === 'es' && !selected.titleEs && !selectedPlanned && <p>Algunas lecciones solo están disponibles en inglés.</p>}
-      <h3 lang={selected.planned || selected.titleEs ? locale : 'en'}>{selected.planned ? topic.label : localizeCourseTitle(selected.title, locale, selected.titleEs)}</h3>
+      <h3 lang={locale}>{topic.label}</h3>
       {!selectedPlanned && locale !== 'es' && selected.description && <p lang="en">{selected.description}</p>}
       {!selectedPlanned && locale === 'es' && selected.descriptionEs && <p>{selected.descriptionEs}</p>}
       {selectedPlanned && <p>{plannedBlurb(selected, locale)}</p>}

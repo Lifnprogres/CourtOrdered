@@ -383,6 +383,48 @@ test('crawlable pages expose semantic HTML, hreflang, and sellable-only schema',
   expect(www.location).toBe('https://courtordered.me/courses/anger-management/');
 });
 
+test('regulated stubs stay not offered and other planned topics say coming soon', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('input[type="search"]').first().fill('E-Bike');
+  const bike = page.getByRole('button', { name: /E-Bike & E-Scooter Safety/ });
+  await expect(bike).toContainText('Coming soon');
+  await bike.click();
+  const topic = page.locator('.catalog-topic');
+  await expect(page.locator('#topic-title')).toHaveText('E-Bike & E-Scooter Safety');
+  await expect(topic.getByText('Coming soon', { exact: true })).toBeVisible();
+  await expect(topic.getByText('Not offered yet.')).toHaveCount(0);
+  await expect(topic.getByRole('heading', { name: 'Choose your course length' })).toHaveCount(0);
+  await expect(topic.getByText('Includes:')).toHaveCount(0);
+  await expect(topic.getByText(/before you pay/i)).toHaveCount(0);
+  await expect(topic.getByText(/certificate/i)).toHaveCount(0);
+  await expect(topic.locator('.enroll-total-price, .duration-card')).toHaveCount(0);
+
+  await page.goto('/es/');
+  await page.locator('input[type="search"]').first().fill('E-Bike');
+  const bikeEs = page.getByRole('button', { name: /Seguridad en bicicletas y patinetes eléctricos/ });
+  await expect(bikeEs).toContainText('Próximamente');
+  await bikeEs.click();
+  const topicEs = page.locator('.catalog-topic');
+  await expect(page.locator('#topic-title')).toHaveText('Seguridad en bicicletas y patinetes eléctricos');
+  await expect(topicEs.getByText('Próximamente', { exact: true })).toBeVisible();
+  await expect(topicEs.getByText('Aún no se ofrece.')).toHaveCount(0);
+  await expect(topicEs.getByText(/certificado/i)).toHaveCount(0);
+  await expect(topicEs.getByRole('heading', { name: 'Elige la duración del curso' })).toHaveCount(0);
+
+  await page.goto('/es/#topic=' + encodeURIComponent('DUI / DWI education'));
+  const dui = page.locator('.catalog-topic');
+  await expect(page.locator('#topic-title')).toHaveText('Educación sobre DUI/DWI');
+  await expect(dui.getByText('Aún no se ofrece.', { exact: true })).toHaveCount(1);
+  await expect(dui.getByText('Próximamente')).toHaveCount(0);
+  await expect(dui.getByText('Por ahora no ofrecemos este tema.')).toBeVisible();
+  await expect(dui.getByText(/certificado/i)).toHaveCount(0);
+  await page.goto('/#topic=' + encodeURIComponent('Batterer intervention education'));
+  await expect(page.locator('#topic-title')).toHaveText('Batterer intervention education');
+  await page.goto('/es/#topic=' + encodeURIComponent('Batterer intervention education'));
+  await expect(page.locator('#topic-title')).toHaveText('Programa de intervención para agresores');
+  await expect(page.locator('.catalog-topic').getByText('Aún no se ofrece.', { exact: true })).toHaveCount(1);
+});
+
 test('spanish anger topic page has no leftover English course chrome', async ({ page }) => {
   await page.goto('/es/cursos/manejo-de-la-ira/');
   await expect(page.locator('#topic-title')).toHaveText('Manejo de la ira');
@@ -398,6 +440,9 @@ test('spanish anger topic page has no leftover English course chrome', async ({ 
   expect(text).toContain('Certificado descargable con código de verificación');
   expect(text).toContain('Puedes volver a imprimir el certificado en cualquier momento');
   expect(text).toContain('Este curso cubre habilidades prácticas');
+  await expect(page.locator('.enroll-info h3')).toHaveText('Manejo de la ira');
+  await expect(page.locator('.cat-hero-desc')).toHaveCount(0);
+  await expect(page.locator('.enroll-actions')).toContainText('Antes de inscribirte, confirma que tu tribunal acepta el curso específico.');
   await expect(page.getByRole('region', { name: 'Detalles del curso' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Course details' })).toHaveCount(0);
   await expect(page.locator('#topic-title')).toBeFocused();

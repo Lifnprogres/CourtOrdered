@@ -335,7 +335,7 @@ export function ClientPortal({
           <section>
             <div className="no-print" style={{ marginBottom: 24 }}>
               <h1 className="page-title">{t.certificates}</h1>
-              <p className="page-subtitle">View, print, or save your official court-ready completion certificates as PDFs.</p>
+              <p className="page-subtitle">{label('View, print, or save your completion certificates.')}</p>
             </div>
 
             {certificates.length === 0 ? (
