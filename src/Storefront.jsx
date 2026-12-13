@@ -20,7 +20,19 @@ const covers = {
 
 const price = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
+function isRegulatedTopic(topic) {
+  return topic.courses.some(course => course.regulated === true) && topic.courses.every(course => course.sellable !== true);
+}
+
+function plannedBlurb(course, locale) {
+  if (locale === 'es' && course.descriptionEs) return course.descriptionEs;
+  if (course.regulated) return storeText(locale, 'Not offered yet.');
+  if (locale === 'es') return storeText(locale, course.description || '');
+  return course.description || '';
+}
+
 function durationLabel(topic, locale) {
+  if (isRegulatedTopic(topic)) return storeText(locale, 'Not offered yet.');
   const ready = topic.courses.filter(course => course.sellable);
   const hours = (ready.length ? ready : topic.courses).map(course => course.hours).filter(Boolean);
   if (topic.courses.every(course => course.demo)) return storeText(locale, 'Demo');
@@ -66,11 +78,12 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
   const durations = (availableCourses.length ? availableCourses : topic.courses).map(course => course.hours).filter(Number.isFinite);
   const lowHours = durations.length ? Math.min(...durations) : null;
   const highHours = durations.length ? Math.max(...durations) : null;
+  const selectedPlanned = selected.planned || selected.status === 'planned';
   const courseOverview = topic.name === 'Anger Management'
     ? (locale === 'es'
       ? 'Este curso cubre habilidades prácticas para reconocer desencadenantes, manejar respuestas emocionales y comunicarse mejor bajo presión. Incluye lecturas o audios breves, participación cronometrada y preguntas de conocimiento.'
       : 'This course covers practical skills for recognizing triggers, managing emotional responses, and communicating more effectively under stress. Lessons include short readings or audio, timed engagement, and brief knowledge checks.')
-    : selected.description;
+    : (selectedPlanned ? plannedBlurb(selected, locale) : (locale === 'es' ? (selected.descriptionEs || '') : selected.description));
   const common = choices.slice(0, 4);
   const visible = showDurations ? choices : [...common, ...(!common.includes(selected) ? [selected] : [])];
 
@@ -86,15 +99,18 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
     </div>
     <div className="duration-track duration-grid" id="duration-options" role="group" aria-labelledby="duration-label">
       {visible.map(course => <button key={course.id} className={'duration-card' + (selected.id === course.id ? ' selected' : '') + (course.sellable ? '' : ' unavailable')} aria-pressed={selected.id === course.id} onClick={() => setSelectedId(course.id)}>
-        <strong className="dur-hours">{course.demo ? t("Demo") : course.hours ? `${course.hours} ${locale === 'es' ? (course.hours === 1 ? 'hora' : 'horas') : (course.hours === 1 ? 'hour' : 'hours')}` : t("Hours pending")}</strong>
-        <small className="dur-meta">{course.sellable ? t("Available") : t("Coming soon")}</small>
+        {course.regulated ? <strong className="dur-hours">{t('Not offered yet.')}</strong> : <>
+          <strong className="dur-hours">{course.demo ? t("Demo") : course.hours ? `${course.hours} ${locale === 'es' ? (course.hours === 1 ? 'hora' : 'horas') : (course.hours === 1 ? 'hour' : 'hours')}` : t("Hours pending")}</strong>
+          <small className="dur-meta">{course.sellable ? t("Available") : t("Coming soon")}</small>
+        </>}
       </button>)}
     </div>
     <div className="enroll-panel"><div className="enroll-info" aria-live="polite">
-      {locale === 'es' && !selected.titleEs && <p>Algunas lecciones solo están disponibles en inglés.</p>}
+      {locale === 'es' && !selected.titleEs && !selectedPlanned && <p>Algunas lecciones solo están disponibles en inglés.</p>}
       <h3 lang={selected.planned || selected.titleEs ? locale : 'en'}>{selected.planned ? topic.label : localizeCourseTitle(selected.title, locale, selected.titleEs)}</h3>
-      {selected.description && !selected.planned && <p lang="en">{selected.description}</p>}
-      {(selected.planned || selected.status === 'planned') && selected.description && <p>{selected.description}</p>}
+      {!selectedPlanned && locale !== 'es' && selected.description && <p lang="en">{selected.description}</p>}
+      {!selectedPlanned && locale === 'es' && selected.descriptionEs && <p>{selected.descriptionEs}</p>}
+      {selectedPlanned && <p>{plannedBlurb(selected, locale)}</p>}
       {selected.demo && <p>{t("Free demo · no court credit")}</p>}
       {isPurchasable(selected) && !selected.demo && <p className="enroll-total-price">{selected.hours} {t(selected.hours === 1 ? "hour" : "hours")} · {price.format(coursePriceCents(selected) / 100)}</p>}
       {isPurchasable(selected) && !selected.demo && selected.zelleEnabled && <p>{zelleLocale(locale).discount}</p>}
@@ -119,9 +135,11 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
     </div>}</div>
     <section className="duration-details store-course-details" aria-label={t('Course details')}>
       <p className="store-course-meta">
-        {lowHours !== null && highHours !== null
-          ? `${lowHours}${lowHours === highHours ? '' : `–${highHours}`} ${locale === 'es' ? (highHours === 1 ? 'hora' : 'horas') : (highHours === 1 ? 'hour' : 'hours')}`
-          : t('Hours pending')} · {t('Self-paced')} · {t('Read or listen')}{availableCourses.length ? ` · $1 ${locale === 'es' ? 'por hora' : 'per hour'}` : ''}
+        {isRegulatedTopic(topic)
+          ? t('Not offered yet.')
+          : (lowHours !== null && highHours !== null
+            ? `${lowHours}${lowHours === highHours ? '' : `–${highHours}`} ${locale === 'es' ? (highHours === 1 ? 'hora' : 'horas') : (highHours === 1 ? 'hour' : 'hours')}`
+            : t('Hours pending'))} · {t('Self-paced')} · {t('Read or listen')}{availableCourses.length ? ` · $1 ${locale === 'es' ? 'por hora' : 'per hour'}` : ''}
       </p>
       {courseOverview && <p>{courseOverview}</p>}
       <p>{hourLocale(locale).details}</p>
@@ -184,7 +202,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
     storeText('en', topic.name),
     storeText('es', topic.name),
     ...searchAliasesForTopic(topic.name),
-    ...topic.courses.flatMap(course => [course.title, course.titleEs, course.description]),
+    ...topic.courses.flatMap(course => [course.title, course.titleEs, course.description, course.descriptionEs]),
   ], term));
   const current = term ? null : groups.get(selectedTopic);
   const openTopic = name => {

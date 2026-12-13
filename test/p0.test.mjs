@@ -16,7 +16,7 @@ import { zelleCopy } from '../src/zelle-copy.mjs';
 import { applyPasswordReset, issuePasswordReset, shouldExposeResetLink } from '../password-reset.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
-const regulated = new Set(['Licensed Substance Abuse Treatment']);
+const regulated = new Set(['Substance use education']);
 const today = new Date().toISOString().slice(0, 10);
 
 function certificateOptions(extra = {}) {
@@ -40,7 +40,7 @@ test('sellable courses must be able to issue a certificate', () => {
   assert.equal(courseCanIssue(unapproved, options), false);
   assert.equal(isSellable(unapproved, options), false);
   assert.equal(isSellable(ready, certificateOptions({ certificatesEnabled: false })), false);
-  assert.equal(isSellable({ ...ready, category: 'Licensed Substance Abuse Treatment' }, options), false);
+  assert.equal(isSellable({ ...ready, category: 'Substance use education' }, options), false);
   assert.equal(isSellable({ ...ready, published: false }, options), false);
   assert.equal(isSellable({ ...ready, salesPaused: true }, options), false);
   assert.equal(orderCanIssue({ course: ready, acceptance: { confirmed: true } }, options), true);

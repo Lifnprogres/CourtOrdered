@@ -64,10 +64,12 @@ test('bilingual search matches Estres and the full Spanish anger title', async (
   await page.locator('input[aria-label="Search courses"]').first().fill('Manejo del enojo');
   await expect(page.getByRole('button', { name: /Anger Management/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Stress Management/ })).toHaveCount(0);
-  await page.locator('input[aria-label="Search courses"]').first().fill('Official DUI');
-  await expect(page.getByRole('button', { name: /Official DUI/ })).toBeVisible();
-  await page.getByRole('button', { name: /Official DUI/ }).click();
-  await expect(page.getByRole('button', { name: /Coming soon/ })).toBeVisible();
+  await page.locator('input[aria-label="Search courses"]').first().fill('DUI / DWI education');
+  await expect(page.getByRole('button', { name: /DUI \/ DWI education/ })).toBeVisible();
+  await page.getByRole('button', { name: /DUI \/ DWI education/ }).click();
+  await expect(page.getByRole('button', { name: /Not offered yet/ })).toBeVisible();
+  await expect(page.locator('.catalog-topic')).toContainText('Not offered yet.');
+  await expect(page.getByRole('button', { name: /Coming soon/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Enroll with Zelle|Pay with PayPal|Card, Apple Pay or Google Pay/ })).toHaveCount(0);
   await expect(page.locator('.enroll-total-price')).toHaveCount(0);
   await expect(page.locator('.store-course-meta')).not.toContainText('$');
@@ -354,6 +356,9 @@ test('crawlable pages expose semantic HTML, hreflang, and sellable-only schema',
   const planned = await request.get('/courses/official-dui-dwi-school/');
   expect(planned.status()).toBe(404);
   expect(await planned.text()).toContain('noindex');
+  const renamed = await request.get('/courses/dui-dwi-education/');
+  expect(renamed.status()).toBe(404);
+  expect(await renamed.text()).toContain('noindex');
   const www = await new Promise((resolve, reject) => {
     const req = http.request({
       hostname: '127.0.0.1', port: 3011, method: 'GET', path: '/courses/anger-management/',
@@ -369,10 +374,33 @@ test('crawlable pages expose semantic HTML, hreflang, and sellable-only schema',
   expect(www.location).toBe('https://courtordered.me/courses/anger-management/');
 });
 
+test('spanish anger topic page has no leftover English course chrome', async ({ page }) => {
+  await page.goto('/es/cursos/manejo-de-la-ira/');
+  await expect(page.locator('#topic-title')).toHaveText('Manejo de la ira');
+  const topic = page.locator('.catalog-topic');
+  const text = await topic.innerText();
+  expect(text).not.toMatch(/Self-paced/);
+  expect(text).not.toMatch(/Includes:/);
+  expect(text).not.toMatch(/Downloadable certificate with verification code/);
+  expect(text).not.toMatch(/Ability to reprint the certificate anytime/);
+  expect(text).not.toMatch(/Practical skills for recognizing triggers/);
+  expect(text).toContain('A tu propio ritmo');
+  expect(text).toContain('Incluye:');
+  expect(text).toContain('Certificado descargable con código de verificación');
+  expect(text).toContain('Puedes volver a imprimir el certificado en cualquier momento');
+  expect(text).toContain('Este curso cubre habilidades prácticas');
+  await expect(page.getByRole('region', { name: 'Detalles del curso' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Course details' })).toHaveCount(0);
+  await expect(page.locator('#topic-title')).toBeFocused();
+  await expect.poll(() => page.locator('#topic-title').evaluate(el => getComputedStyle(el).outlineStyle)).toBe('none');
+});
+
 test('topic hash and the language toggle use the sibling URL', async ({ page }) => {
   await page.goto('/#topic=Anger%20Management');
   await expect(page).toHaveURL(/\/courses\/anger-management\/$/);
   await expect(page.locator('#topic-title')).toHaveText('Anger Management');
+  await expect(page.locator('#topic-title')).toBeFocused();
+  await expect.poll(() => page.locator('#topic-title').evaluate(el => getComputedStyle(el).outlineStyle)).toBe('none');
   await page.getByRole('link', { name: 'Español' }).click();
   await expect(page).toHaveURL(/\/es\/cursos\/manejo-de-la-ira\/$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');

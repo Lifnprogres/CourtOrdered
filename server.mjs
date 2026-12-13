@@ -23,7 +23,7 @@ import { localeFromPath } from './src/site-routes.mjs';
 import { maintenanceAssetPath, renderStatusPage, statusLocale } from './src/status-pages.mjs';
 import { catalogOutageEnabled, maintenanceEnabled, testHooksEnabled } from './src/runtime-flags.mjs';
 import { createCatalogCache } from './catalog-cache.mjs';
-import { isRawUuid, isUnsellableCourseUuid, plannedTitleEs } from './src/catalog-display.mjs';
+import { isRawUuid, isUnsellableCourseUuid, plannedTitleEs, publicPlannedStub } from './src/catalog-display.mjs';
 import { lessonRequiredSeconds as required, orderCompleted as completed, publicOrderSummary, publicRefund } from './order-progress.mjs';
 import { classifyDocument, injectDocument, renderRobots, renderSitemap } from './src/public-seo.mjs';
 import { mountHashedAssets } from './static-assets.mjs';
@@ -149,7 +149,7 @@ app.use('/api', (req, res, next) => {
   const parse = req.path === '/webhook' ? express.raw({type:'application/json'}) : express.json({limit:'2mb'});
   return parse(req, res, next);
 });
-const publicCatalog = courses => [...Object.values(courses).filter(c=>c.published&&(demo||!c.demo)&&!isRawUuid(c.id)).map(c=>({id:c.id,title:c.title,titleEs:c.titleEs,hours:c.hours,category:c.category,demo:c.demo,description:c.description,sellable:sellable(c),priceCents:c.priceCents??c.hours*100,icon:c.icon,color:c.color,cardEnabled,zelleEnabled:zelleCheckoutEnabled,paypalEnabled:Boolean(paypal)})).filter(c=>!isUnsellableCourseUuid(c.id,c.sellable)),...planned.filter(p=>!courses['plan-'+p.id]?.published).map(p=>({id:'plan-'+p.id,title:p.hours?`${p.hours}-Hour ${p.name}`:p.name,titleEs:plannedTitleEs(p),category:p.category,hours:p.hours||0,description:p.regulated?`${p.format}. Not yet available; provider authorization and delivery arrangements required.`:p.desc,icon:p.icon,color:p.color,priceCents:regulated.has(p.category)?null:p.price*100,sellable:false,planned:true}))];
+const publicCatalog = courses => [...Object.values(courses).filter(c=>c.published&&(demo||!c.demo)&&!isRawUuid(c.id)).map(c=>({id:c.id,title:c.title,titleEs:c.titleEs,hours:c.hours,category:c.category,demo:c.demo,description:c.description,sellable:sellable(c),priceCents:c.priceCents??c.hours*100,icon:c.icon,color:c.color,cardEnabled,zelleEnabled:zelleCheckoutEnabled,paypalEnabled:Boolean(paypal)})).filter(c=>!isUnsellableCourseUuid(c.id,c.sellable)),...planned.filter(p=>!courses['plan-'+p.id]?.published).map(p=>publicPlannedStub(p,{titleEs:plannedTitleEs(p)}))];
 const catalogCache = createCatalogCache({
   load: async () => {
     if (catalogOutageEnabled()) throw new Error('Catalog unavailable');

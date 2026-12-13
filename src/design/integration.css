@@ -23,6 +23,8 @@
 .quiz-opt input { accent-color: #0d7377; }
 button:disabled { cursor: not-allowed; opacity: .55; }
 button:focus-visible, a:focus-visible { outline: 2px solid #0d7377; outline-offset: 3px; }
+.catalog-topic h1[tabindex="-1"]:focus,
+.catalog-topic h1[tabindex="-1"]:focus-visible { outline: none; }
 @media (max-width: 900px) {
   #course-topics { scroll-margin-top: 16px; }
 }

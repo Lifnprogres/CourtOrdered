@@ -460,6 +460,8 @@ export function embedCatalog(catalog = []) {
       sellable: false,
     };
     if (course.titleEs) stub.titleEs = course.titleEs;
+    if (course.descriptionEs) stub.descriptionEs = course.descriptionEs;
+    if (course.regulated === true) stub.regulated = true;
     embedded.push(stub);
   }
   return embedded;
