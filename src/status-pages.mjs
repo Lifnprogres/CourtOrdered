@@ -206,11 +206,13 @@ export function statusModel({ kind = 'oops', locale = 'en', path = '/', refId = 
   const current = pathForLocale(path, lang);
   const lead = pageKind !== 'oops'
     ? copy.lead
-    : reportState === 'pending'
-      ? copy.leadPending
-      : reportState === 'failed'
-        ? copy.leadFailed
-        : alerts ? copy.lead : copy.leadOffline;
+    : !alerts
+      ? copy.leadOffline
+      : reportState === 'pending'
+        ? copy.leadPending
+        : reportState === 'failed'
+          ? copy.leadFailed
+          : copy.lead;
   const actions = pageKind === 'not-found'
     ? [
       { href: homePath(lang), label: copy.home, primary: true },

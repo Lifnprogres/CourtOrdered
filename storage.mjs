@@ -681,11 +681,11 @@ export async function createStorage(file, initial, command, options = {}) {
       await client.query("SET LOCAL lock_timeout = '2s'");
       await client.query({ text: emailInsertSql, values: emailInsertValues(message), query_timeout: 3000 });
       await client.query('COMMIT');
+      client.release();
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {});
+      client.release(error);
       throw error;
-    } finally {
-      client.release();
     }
   }
 

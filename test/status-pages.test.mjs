@@ -258,6 +258,11 @@ test('live 5xx, 404, client-error, and sitemap routes stay PII-free', async () =
     assert.match(english, /Something went wrong/);
     assert.match(english, /Our team can use this reference ID to look into it/);
     assert.match(renderStatusPage({ kind: 'oops', locale: 'en', refId, alerts: true }), /automatically sent to our team/);
+    const pendingOff = statusModel({ kind: 'oops', locale: 'en', reportState: 'pending', alerts: false });
+    assert.match(pendingOff.lead, /Our team can use this reference ID to look into it/);
+    assert.doesNotMatch(pendingOff.lead, /sending an error report/);
+    assert.match(statusModel({ kind: 'oops', locale: 'es', reportState: 'failed', alerts: false }).lead, /Nuestro equipo puede usar este ID de referencia/);
+    assert.match(statusModel({ kind: 'oops', locale: 'en', reportState: 'pending', alerts: true }).lead, /sending an error report to our team now/);
     assert.match(english, /content="noindex"/);
     assert.doesNotMatch(english, /super-secret-value|ada@example\.com|sekrit-token/);
     const spanish = await fetch(base + '/es/__test/error');

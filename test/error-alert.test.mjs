@@ -176,6 +176,11 @@ test('alert recipients accept a comma list and warn without printing addresses',
   assert.equal(warnings.length, 1);
   assert.doesNotMatch(warnings[0], /@|not-an-email|also-bad/);
   assert.equal(parseAlertRecipients('').length, 0);
+  const many = Array.from({ length: 6 }, (_, index) => 'person' + index + '@courtordered.me').join(',');
+  const capped = parseAlertRecipients(many, () => warnings.push(alertRecipientWarning));
+  assert.equal(capped.length, 5);
+  assert.equal(warnings.length, 2);
+  assert.ok(warnings.every(warning => !/@/.test(warning)));
   const ready = {
     NODE_ENV: 'production',
     ENABLE_EMAIL: 'true',
@@ -188,8 +193,32 @@ test('alert recipients accept a comma list and warn without printing addresses',
   assert.equal(alertsConfigured({ ...ready, MAINTENANCE_MODE: '1' }), false);
 });
 
+test('expired alert buckets are removed even when a suppressed count is still stored', () => {
+  const sent = [];
+  let clock = Date.parse('2026-12-13T18:00:00.000Z');
+  const alerter = createErrorAlerter({
+    send: message => sent.push(message.text),
+    enabled: () => true,
+    now: () => clock,
+    maxKeys: 1,
+    globalCap: 20,
+  });
+  const report = route => ({ source: 'server', code: '42601', route, refId, timestamp: new Date(clock).toISOString() });
+  alerter.notify(report('/api/a'));
+  alerter.notify(report('/api/a'));
+  assert.equal(alerter.size(), 1);
+  assert.equal(sent.length, 1);
+  clock += 15 * 60 * 1000;
+  alerter.notify(report('/api/b'));
+  assert.equal(sent.length, 2);
+  assert.match(sent[1], /Route: \/api\/b/);
+  assert.equal(alerter.size(), 1);
+});
+
 test('a failed write still commits its alert outside the request transaction', async () => {
   const queries = [];
+  const clients = [];
+  let failInsert = false;
   class Pool {
     constructor(config) { this.name = config.application_name; }
     on() {}
@@ -205,10 +234,11 @@ test('a failed write still commits its alert outside the request transaction', a
     async connect() {
       const client = new EventEmitter();
       client.id = this.name + '-' + (queries.length + 1);
-      client.release = () => { client.released = true; };
+      client.release = err => { client.released = true; client.releaseError = err; clients.push(client); };
       client.query = config => {
         const text = typeof config === 'string' ? config : config.text;
         queries.push({ pool: this.name, text, client: client.id });
+        if (failInsert && /INSERT INTO email_outbox/.test(text)) return Promise.reject(new Error('connection reset'));
         if (/SELECT snapshot FROM/.test(text)) {
           return Promise.resolve({ rowCount: 1, rows: [{ snapshot: { users: {}, sessions: {}, courses: {}, orders: {} } }] });
         }
@@ -254,6 +284,15 @@ test('a failed write still commits its alert outside the request transaction', a
     const rolledBack = queries.filter(entry => entry.text === 'ROLLBACK');
     assert.ok(rolledBack.length >= 1);
     assert.ok(rolledBack.every(entry => entry.client !== insertClient));
+    failInsert = true;
+    await assert.rejects(() => storage.enqueueDetachedEmail({
+      id: refId, from: 'from@courtordered.me', to: 'support@courtordered.me',
+      subject: 'CourtOrdered.me error Error', text: 'Source: server', html: '<p>Source: server</p>',
+      attempts: 0, next: Date.now(),
+    }));
+    const broken = clients.find(client => client.releaseError);
+    assert.ok(broken);
+    assert.match(broken.releaseError.message, /connection reset/);
   } finally {
     if (server) await new Promise(resolve => server.close(resolve));
     await storage?.close?.();

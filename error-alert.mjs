@@ -49,8 +49,9 @@ export function parseAlertRecipients(value, onInvalid = () => {}) {
     else invalid += 1;
   }
   const unique = [...new Set(valid)];
-  if (invalid > 0 || unique.length === 0) onInvalid();
-  return unique;
+  const limited = unique.slice(0, 5);
+  if (invalid > 0 || unique.length === 0 || unique.length > limited.length) onInvalid();
+  return limited;
 }
 
 export function alertsConfigured(env = process.env) {
@@ -106,9 +107,9 @@ export function createErrorAlerter({
   const clientSentAt = [];
   let loggedSkip = false;
 
-  function sweep(time) {
+  function sweep(time, keepKey) {
     for (const [key, bucket] of buckets) {
-      if (bucket.suppressed === 0 && time - bucket.lastSentAt >= windowMs) buckets.delete(key);
+      if (key !== keepKey && time - bucket.lastSentAt >= windowMs) buckets.delete(key);
     }
     while (serverSentAt.length && time - serverSentAt[0] >= hourMs) serverSentAt.shift();
     while (clientSentAt.length && time - clientSentAt[0] >= hourMs) clientSentAt.shift();
@@ -124,11 +125,11 @@ export function createErrorAlerter({
     try {
       if (!enabled() || typeof send !== 'function') return;
       const time = now();
-      sweep(time);
       const source = report?.source === 'client' ? 'client' : 'server';
       const code = source === 'client' ? clientAlertCode(report?.code) : alertCode(report?.code);
       const route = alertRoute(report?.route);
       const key = source === 'client' ? 'client\n' + code : 'server\n' + code + '\n' + route;
+      sweep(time, key);
       const stamps = source === 'client' ? clientSentAt : serverSentAt;
       const cap = source === 'client' ? clientCap : globalCap;
       const bucket = buckets.get(key);
