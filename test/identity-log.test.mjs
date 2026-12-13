@@ -16,6 +16,8 @@ import {
   noteSnapshotFallback,
   rememberIdentityStep,
   resetIdentityDiagnosticsForTests,
+  routeLogTemplate,
+  routeLogTemplates,
   runWithIdentityTiming,
   slowRequestMs,
 } from '../identity-log.mjs';
@@ -577,6 +579,94 @@ test('slow API logs fire at 2000ms and stay quiet below that', async () => {
     assert.equal(catalog.status, 200);
     assert.equal(logged.length, beforeCatalog);
   } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test('order ids and query strings stay out of slow and failed request logs', async () => {
+  const orderId = 'order-9f3c';
+  const leaks = [orderId, 'sekrit-token', 'ada@example.com', 'cert-77ab', 'support-thread-44'];
+  assert.equal(routeLogTemplate('/api/order/' + orderId + '?token=sekrit-token'), '/api/order/:id');
+  assert.equal(routeLogTemplate('/api/order/' + orderId + '/tick?email=ada@example.com'), '/api/order/:id/tick');
+  assert.equal(routeLogTemplate('/api/verify/cert-77ab?x=1'), '/api/verify/:id');
+  assert.equal(routeLogTemplate('/api/admin/refund/' + orderId + '/evidence'), '/api/admin/refund/:id/evidence');
+  assert.equal(routeLogTemplate('/api/admin/refund-evidence/cert-77ab'), '/api/admin/refund-evidence/:id');
+  assert.equal(routeLogTemplate('/api/support/support-thread-44/reply'), '/api/support/:id/reply');
+  assert.equal(routeLogTemplate('/api/trial/audio/2/googleFemale?lang=es'), '/api/trial/audio/:index/googleFemale');
+  assert.equal(routeLogTemplate('/api/trial/audio/2/female'), '/api/trial/audio/:index/:voice');
+  assert.equal(routeLogTemplate('/api/orders?user=ada@example.com'), '/api/orders');
+  assert.equal(routeLogTemplate('/api/password/reset?token=sekrit-token'), '/api/password/reset');
+  assert.equal(routeLogTemplate('/api/order/' + orderId + '/not-a-route?token=sekrit-token'), 'unknown');
+  assert.equal(routeLogTemplate('/api/not-real/' + orderId), 'unknown');
+  for (const template of routeLogTemplates) {
+    const sample = template.replace(/:[a-z]+/g, orderId);
+    assert.equal(routeLogTemplate(sample + '?token=sekrit-token&email=ada@example.com'), template);
+    assert.equal(routeLogTemplate(sample).includes(orderId), false);
+  }
+
+  let now = 0;
+  const slow = [];
+  const failed = capture('error');
+  const observer = createApiDurationObserver({
+    now: () => now,
+    log: (message, fields) => slow.push({ message, fields }),
+  });
+  const app = express();
+  app.use(observer);
+  app.get('/api/order/:id/tick', (_req, res, next) => {
+    now += 2500;
+    next(new Error('Query read timeout'));
+  });
+  app.get('/api/verify/:id', (_req, res, next) => {
+    next(new Error('Certificate lookup failed'));
+  });
+  app.use('/api', (_req, res, next) => {
+    now += 2500;
+    next(new Error('No such route'));
+  });
+  app.use(handleApiError);
+  const server = await new Promise(resolve => {
+    const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
+  });
+  try {
+    const base = 'http://127.0.0.1:' + server.address().port;
+    const tick = await fetch(base + '/api/order/' + orderId + '/tick?token=sekrit-token&email=ada@example.com');
+    const tickBody = await tick.json();
+    assert.equal(tick.status, 503);
+    assert.equal(tickBody.error, 'Service temporarily unavailable');
+    assert.equal(slow.length, 1);
+    assert.equal(slow[0].message, 'API request slow');
+    assert.equal(slow[0].fields.route, '/api/order/:id/tick');
+    assert.equal(slow[0].fields.status, 503);
+    assert.equal(failed.entries.length, 1);
+    assert.equal(failed.entries[0].message, 'API request failed');
+    assert.equal(failed.entries[0].fields.route, '/api/order/:id/tick');
+    assert.equal(failed.entries[0].fields.path, '/api/order/:id/tick');
+    assert.equal(failed.entries[0].fields.refId, tickBody.refId);
+
+    slow.length = 0;
+    failed.entries.length = 0;
+    const verify = await fetch(base + '/api/verify/cert-77ab?token=sekrit-token');
+    assert.equal(verify.status, 503);
+    assert.equal(await verify.json().then(body => body.error), 'Service temporarily unavailable');
+    assert.equal(slow.length, 0);
+    assert.equal(failed.entries[0].fields.route, '/api/verify/:id');
+    assert.equal(failed.entries[0].fields.path, '/api/verify/:id');
+
+    slow.length = 0;
+    failed.entries.length = 0;
+    const missing = await fetch(base + '/api/order/' + orderId + '/not-a-route?token=sekrit-token&email=ada@example.com');
+    assert.equal(missing.status, 503);
+    assert.equal(slow[0].fields.route, 'unknown');
+    assert.equal(failed.entries[0].fields.route, 'unknown');
+    assert.equal(failed.entries[0].fields.path, 'unknown');
+
+    const serialized = JSON.stringify({ slow, failed: failed.entries });
+    for (const leak of leaks) assert.equal(serialized.includes(leak), false, leak);
+    assert.equal(serialized.includes('token='), false);
+    assert.equal(serialized.includes('email='), false);
+  } finally {
+    failed.restore();
     await new Promise(resolve => server.close(resolve));
   }
 });

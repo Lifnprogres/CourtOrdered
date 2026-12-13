@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { reportServerError } from './error-alert.mjs';
-import { identityFailureFields } from './identity-log.mjs';
+import { identityFailureFields, routeLogTemplate } from './identity-log.mjs';
 
 const emailPattern = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const connectionUrl = /\b[a-z][a-z0-9+.-]*:\/\/[^\s]+/gi;
@@ -43,7 +43,7 @@ export function sanitizeErrorMessage(message) {
 }
 
 export function apiErrorLogFields(error, req) {
-  const path = requestLogPath(req);
+  const path = routeLogTemplate(requestLogPath(req));
   const rawMessage = String(error?.message ?? '');
   const driverCode = driverCodes.get(rawMessage) || [...driverCodes.entries()]
     .find(([text]) => rawMessage.startsWith(text))?.[1];

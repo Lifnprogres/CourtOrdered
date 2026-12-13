@@ -40,6 +40,95 @@ function routeOf(req) {
   return (path || 'unknown').slice(0, 180);
 }
 
+// Logged route names. Parametric paths keep the Express template (:id, :index, …).
+// Anything that is not one of these is "unknown", so a raw id cannot reach the log.
+export const routeLogTemplates = [
+  '/api/order/:id/chirp/:voice/:segment',
+  '/api/order/:id/audio/:voice',
+  '/api/order/:id/case-number',
+  '/api/order/:id/paypal-confirm',
+  '/api/order/:id/feedback',
+  '/api/order/:id/answer',
+  '/api/order/:id/refund',
+  '/api/order/:id/tick',
+  '/api/order/:id',
+  '/api/trial/chirp/:index/:voice/:segment',
+  '/api/trial/audio/:index/googleFemale',
+  '/api/trial/audio/:index/:voice',
+  '/api/admin/refund/:id/evidence',
+  '/api/admin/refund-evidence/:id',
+  '/api/admin/support/:id/reply',
+  '/api/admin/support/:id/resolve',
+  '/api/support/:id/reply',
+  '/api/verify/:id',
+  '/api/admin/course/revise',
+  '/api/admin/course/approve',
+  '/api/admin/course/import',
+  '/api/admin/course-feedback',
+  '/api/admin/zelle-request-sent',
+  '/api/admin/course',
+  '/api/admin/confirm',
+  '/api/admin/refund',
+  '/api/admin/report',
+  '/api/admin/support',
+  '/api/admin',
+  '/api/auth/google/callback',
+  '/api/auth/google',
+  '/api/auth/providers',
+  '/api/password/forgot',
+  '/api/password/reset',
+  '/api/narration/voices',
+  '/api/client-error',
+  '/api/__test/error',
+  '/api/catalog',
+  '/api/health',
+  '/api/orders',
+  '/api/login',
+  '/api/logout',
+  '/api/register',
+  '/api/support',
+  '/api/webhook',
+  '/api/buy',
+  '/api/me',
+];
+
+const compiledRouteTemplates = routeLogTemplates.map(template => {
+  const parts = template.split('/').filter(Boolean);
+  return {
+    template,
+    parts,
+    staticCount: parts.filter(part => !part.startsWith(':')).length,
+  };
+}).sort((a, b) => b.parts.length - a.parts.length || b.staticCount - a.staticCount);
+
+function bareLogPath(value) {
+  const raw = String(value ?? '');
+  const path = raw.split('?')[0].split('#')[0].replace(/[\u0000-\u001f\u007f]/g, '');
+  if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) return '';
+  return path.length > 1 ? path.replace(/\/+$/, '') : path;
+}
+
+export function routeLogTemplate(value) {
+  const path = bareLogPath(value);
+  if (!path) return 'unknown';
+  const parts = path.split('/').filter(Boolean);
+  for (const route of compiledRouteTemplates) {
+    if (route.parts.length !== parts.length) continue;
+    let matched = true;
+    for (let index = 0; index < parts.length; index += 1) {
+      const expected = route.parts[index];
+      if (expected.startsWith(':')) {
+        if (!parts[index]) matched = false;
+      } else if (expected !== parts[index]) {
+        matched = false;
+      }
+      if (!matched) break;
+    }
+    if (matched) return route.template;
+  }
+  return 'unknown';
+}
+
 export function timedApiRoute(route) {
   return route === '/api/me'
     || route === '/api/login'
@@ -126,8 +215,9 @@ export function createApiDurationObserver({
   log = (message, fields) => console.warn(message, fields),
 } = {}) {
   return function observeApiDuration(req, res, next) {
-    const route = routeOf(req);
-    if (!timedApiRoute(route)) return next();
+    const rawRoute = routeOf(req);
+    if (!timedApiRoute(rawRoute)) return next();
+    const route = routeLogTemplate(rawRoute);
     const started = now();
     const timing = { steps: [] };
     res.on('finish', () => {
@@ -140,7 +230,7 @@ export function createApiDurationObserver({
         elapsedMs,
         refId: requestRefId(res),
       };
-      if (route === '/api/me') {
+      if (rawRoute === '/api/me') {
         fields.steps = timing.steps.map(step => ({ ...step }));
         fields.fallback = {
           snapshot_session: timing.steps.some(step => step.step === 'snapshot_session'),
