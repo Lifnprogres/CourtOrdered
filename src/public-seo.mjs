@@ -1,0 +1,478 @@
+import { faqEn, faqEs } from './faq-copy.mjs';
+import { aboutEn, aboutEs, acceptanceEn, acceptanceEs, refundParagraphEn, refundParagraphEs } from './public-copy.mjs';
+import { educationNotice } from './education-notices.mjs';
+import { policyCopy } from './policy-copy.mjs';
+import {
+  absoluteUrl,
+  findSellableTopic,
+  localeFromPath,
+  pairFor,
+  sellableTopics,
+  sitemapPairs,
+  staticRoute,
+  topicRequest,
+} from './site-routes.mjs';
+
+export function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function escapeXml(value) {
+  return escapeHtml(value);
+}
+
+function notFound(locale) {
+  return {
+    id: 'not-found',
+    status: 404,
+    locale: locale === 'es' ? 'es' : 'en',
+    canonicalPath: null,
+    pair: null,
+    topic: null,
+    robots: 'noindex',
+    pending: false,
+  };
+}
+
+export function classifyDocument(pathname, catalog = [], options = {}) {
+  const catalogReady = options.catalogReady !== false;
+  const topic = topicRequest(pathname);
+  if (topic) {
+    const canonicalPath = topic.locale === 'es' ? `/es/cursos/${topic.slug}/` : `/courses/${topic.slug}/`;
+    if (!catalogReady) {
+      return {
+        id: 'topic',
+        status: 200,
+        locale: topic.locale,
+        canonicalPath,
+        pair: null,
+        topic: null,
+        robots: null,
+        pending: true,
+      };
+    }
+    const found = findSellableTopic(catalog, topic.locale, topic.slug);
+    if (!found) return notFound(topic.locale);
+    const en = `/courses/${found.slug}/`;
+    const es = `/es/cursos/${found.slugEs}/`;
+    return {
+      id: 'topic',
+      status: 200,
+      locale: topic.locale,
+      canonicalPath: topic.locale === 'es' ? es : en,
+      pair: { en, es },
+      topic: found,
+      robots: null,
+      pending: false,
+    };
+  }
+  const entry = staticRoute(pathname);
+  if (!entry) return notFound(localeFromPath(pathname));
+  if (entry.id === 'forgot-password' || entry.id === 'reset-password') {
+    return {
+      id: entry.id,
+      status: 200,
+      locale: 'en',
+      canonicalPath: entry.canonical,
+      pair: null,
+      topic: null,
+      robots: 'noindex,nofollow',
+      pending: false,
+    };
+  }
+  return {
+    id: entry.id,
+    status: 200,
+    locale: entry.locale,
+    canonicalPath: entry.canonical,
+    pair: pairFor(entry.id),
+    topic: null,
+    robots: null,
+    pending: false,
+  };
+}
+
+function rangeLabel(topic) {
+  return `${topic.min}\u2013${topic.max}`;
+}
+
+export function pageMeta(route) {
+  const es = route.locale === 'es';
+  const topic = route.topic;
+  const topicName = es ? topic?.labelEs : topic?.labelEn;
+  if (route.id === 'home') {
+    return es
+      ? {
+        title: 'Cursos judiciales en línea a tu ritmo: $1 por hora | CourtOrdered.me',
+        description: 'CourtOrdered.me ofrece cursos en línea a tu propio ritmo por $1 la hora, en español e inglés. La aceptación varía: confirma con tu tribunal o autoridad supervisora antes de inscribirte.',
+      }
+      : {
+        title: 'Self-Paced Online Court-Ordered Courses at $1/Hour | CourtOrdered.me',
+        description: 'CourtOrdered.me offers self-paced online courses at $1 per hour, in English and Spanish. Court acceptance varies — confirm with your court or supervising authority before you enroll.',
+      };
+  }
+  if (route.id === 'topic' && !topic) {
+    return es
+      ? { title: 'Cursos | CourtOrdered.me', description: 'Cargando los cursos de CourtOrdered.me. La aceptación varía: confirma con tu tribunal o autoridad supervisora antes de inscribirte.' }
+      : { title: 'Courses | CourtOrdered.me', description: 'Loading CourtOrdered.me courses. Court acceptance varies — confirm with your court or supervising authority before you enroll.' };
+  }
+  if (route.id === 'topic' && topic) {
+    const span = rangeLabel(topic);
+    return es
+      ? {
+        title: `Curso de ${topicName} en línea — $1 por hora | CourtOrdered.me`,
+        description: `Toma un curso de ${topicName} en línea a tu ritmo por $1 por hora. Elige una duración publicada (${span} horas). Confirma con tu tribunal o autoridad supervisora que lo acepta antes de inscribirte.`,
+      }
+      : {
+        title: `${topicName} Online Course — $1/Hour, Self-Paced | CourtOrdered.me`,
+        description: `Take a self-paced ${topicName} course online at $1 per hour. Choose a listed length (${span} hours). Confirm with your court or supervising authority that it is accepted before you enroll.`,
+      };
+  }
+  const pages = es
+    ? {
+      courses: ['Cursos en línea por tema a $1 por hora | CourtOrdered.me', 'Explora cursos en línea a tu ritmo por $1 la hora. La aceptación varía: confirma con tu tribunal o autoridad supervisora antes de inscribirte.'],
+      faq: ['Preguntas frecuentes | CourtOrdered.me', 'Respuestas sobre cursos a tu ritmo, el tiempo de las lecciones, el precio de $1 por hora y los reembolsos. La aceptación varía: confirma con tu tribunal o autoridad supervisora antes de inscribirte.'],
+      about: ['Acerca de CourtOrdered.me | Empresa 100% de veteranos', 'CourtOrdered.me es un proveedor educativo independiente, 100% propiedad de veteranos. La aceptación varía: confirma con tu tribunal o autoridad supervisora antes de inscribirte.'],
+      refunds: ['Política de reembolso | CourtOrdered.me', 'Si una autoridad supervisora rechaza tu certificado, solicita un reembolso completo subiendo la carta de rechazo en tu portal de cliente dentro de los 30 días posteriores al rechazo; el equipo revisa la solicitud; las solicitudes aprobadas reciben un reembolso completo del monto pagado.'],
+      privacy: ['Política de privacidad | CourtOrdered.me', 'Cómo CourtOrdered.me maneja la información de la cuenta, el curso y el pago. Somos un proveedor educativo independiente. La aceptación varía.'],
+      terms: ['Términos de uso | CourtOrdered.me', 'Términos de los cursos a tu ritmo a $1 por hora. La aceptación varía: confirma con tu tribunal o autoridad supervisora antes de inscribirte.'],
+      accessibility: ['Accesibilidad | CourtOrdered.me', 'Información de accesibilidad de los cursos de CourtOrdered.me. Lee o escucha en un teléfono, una tableta o una computadora. La aceptación varía.'],
+      verify: ['Verificar un certificado | CourtOrdered.me', 'Busca un certificado de CourtOrdered.me con su ID. La aceptación varía: confirma con tu tribunal o autoridad supervisora antes de inscribirte.'],
+      'not-found': ['Página no encontrada | CourtOrdered.me', 'Esa página no está disponible.'],
+      'forgot-password': ['Restablecer contraseña | CourtOrdered.me', 'Solicita un enlace para restablecer la contraseña de tu cuenta de CourtOrdered.me.'],
+      'reset-password': ['Elegir una contraseña nueva | CourtOrdered.me', 'Elige una contraseña nueva para tu cuenta de CourtOrdered.me.'],
+    }
+    : {
+      courses: ['Online Courses by Topic at $1/Hour | CourtOrdered.me', 'Browse self-paced online courses at $1 per hour. Court acceptance varies — confirm with your court or supervising authority before you enroll.'],
+      faq: ['Frequently Asked Questions | CourtOrdered.me', 'Answers about self-paced courses, lesson timing, pricing at $1 per hour, and refunds. Court acceptance varies — confirm with your court or supervising authority before you enroll.'],
+      about: ['About CourtOrdered.me | 100% Veteran-Owned', 'CourtOrdered.me is a 100% veteran-owned independent education provider. Court acceptance varies — confirm with your court or supervising authority before you enroll.'],
+      refunds: ['Refund Policy | CourtOrdered.me', 'If a supervising authority rejects your certificate, request a full refund by uploading the rejection letter in your client portal within 30 days of receiving the rejection; staff review; approved requests receive a full refund of the amount paid.'],
+      privacy: ['Privacy Policy | CourtOrdered.me', 'How CourtOrdered.me handles account, course, and payment information. We are an independent education provider. Court acceptance varies.'],
+      terms: ['Terms of Use | CourtOrdered.me', 'Terms for self-paced courses at $1 per hour. Court acceptance varies — confirm with your court or supervising authority before you enroll.'],
+      accessibility: ['Accessibility | CourtOrdered.me', 'Accessibility information for CourtOrdered.me courses. Read or listen on a phone, tablet, or computer. Court acceptance varies.'],
+      verify: ['Verify a Certificate | CourtOrdered.me', 'Look up a CourtOrdered.me certificate by its ID. Court acceptance varies — confirm with your court or supervising authority before you enroll.'],
+      'not-found': ['Page not found | CourtOrdered.me', 'That page is not available.'],
+      'forgot-password': ['Reset your password | CourtOrdered.me', 'Request a link to reset the password for your CourtOrdered.me account.'],
+      'reset-password': ['Choose a new password | CourtOrdered.me', 'Choose a new password for your CourtOrdered.me account.'],
+    };
+  const selected = pages[route.id] || pages['not-found'];
+  return { title: selected[0], description: selected[1] };
+}
+
+function courseJson(course, locale, pageUrl) {
+  const spanish = locale === 'es';
+  const name = spanish ? (course.titleEs || course.title) : course.title;
+  const priceCents = Number.isInteger(course.priceCents) ? course.priceCents : course.hours * 100;
+  return {
+    '@type': 'Course',
+    name,
+    description: spanish
+      ? `${name} es un curso en línea a tu propio ritmo. La aceptación varía.`
+      : `${name} is a self-paced online course. Court acceptance varies.`,
+    url: pageUrl,
+    inLanguage: spanish ? 'es' : 'en',
+    provider: { '@id': 'https://courtordered.me/#organization' },
+    courseMode: 'online',
+    hasCourseInstance: {
+      '@type': 'CourseInstance',
+      courseMode: 'online',
+      courseWorkload: `PT${course.hours}H`,
+      offers: {
+        '@type': 'Offer',
+        price: (priceCents / 100).toFixed(2),
+        priceCurrency: 'USD',
+        availability: 'https://schema.org/InStock',
+      },
+    },
+  };
+}
+
+export function jsonLdBlocks(route) {
+  if (route.id === 'home') {
+    return [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'EducationalOrganization',
+        '@id': 'https://courtordered.me/#organization',
+        name: 'CourtOrdered.me',
+        url: 'https://courtordered.me/',
+        email: 'support@courtordered.me',
+        knowsLanguage: ['en', 'es'],
+        parentOrganization: {
+          '@type': 'Organization',
+          name: 'Develup Consulting LLC',
+          url: 'https://wedevelup.com/',
+        },
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        '@id': 'https://courtordered.me/#website',
+        name: 'CourtOrdered.me',
+        url: 'https://courtordered.me/',
+        inLanguage: ['en', 'es'],
+        publisher: { '@id': 'https://courtordered.me/#organization' },
+      },
+    ];
+  }
+  if (route.id === 'topic' && route.topic) {
+    const pageUrl = absoluteUrl(route.canonicalPath);
+    const es = route.locale === 'es';
+    const home = es ? 'https://courtordered.me/es/' : 'https://courtordered.me/';
+    const courses = es ? 'https://courtordered.me/es/cursos/' : 'https://courtordered.me/courses/';
+    return [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        name: es ? route.topic.labelEs : route.topic.labelEn,
+        itemListElement: route.topic.courses.map((course, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          item: courseJson(course, route.locale, pageUrl),
+        })),
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: es ? 'Inicio' : 'Home', item: home },
+          { '@type': 'ListItem', position: 2, name: es ? 'Cursos' : 'Courses', item: courses },
+          { '@type': 'ListItem', position: 3, name: es ? route.topic.labelEs : route.topic.labelEn, item: pageUrl },
+        ],
+      },
+    ];
+  }
+  if (route.id === 'faq') {
+    const pairs = route.locale === 'es' ? faqEs : faqEn;
+    return [{
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: pairs.map(([question, answer]) => ({
+        '@type': 'Question',
+        name: question,
+        acceptedAnswer: { '@type': 'Answer', text: answer },
+      })),
+    }];
+  }
+  return [];
+}
+
+function jsonScript(value) {
+  const json = JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+  return `<script type="application/ld+json" data-seo="jsonld">${json}</script>`;
+}
+
+function publicLinks(locale, topics) {
+  const es = locale === 'es';
+  const pages = es
+    ? [
+      ['/es/', 'Inicio'],
+      ['/es/cursos/', 'Cursos'],
+      ['/es/preguntas-frecuentes/', 'Preguntas frecuentes'],
+      ['/es/acerca-de/', 'Acerca de'],
+      ['/es/reembolsos/', 'Reembolsos'],
+      ['/verify/', 'Verificar'],
+      ['/es/privacidad/', 'Privacidad'],
+      ['/es/terminos/', 'Términos'],
+      ['/es/accesibilidad/', 'Accesibilidad'],
+    ]
+    : [
+      ['/', 'Home'],
+      ['/courses/', 'Courses'],
+      ['/faq/', 'FAQ'],
+      ['/about/', 'About'],
+      ['/refunds/', 'Refunds'],
+      ['/verify/', 'Verify'],
+      ['/privacy/', 'Privacy'],
+      ['/terms/', 'Terms'],
+      ['/accessibility/', 'Accessibility'],
+    ];
+  const pageLinks = pages.map(([href, label]) => `<a href="${href}">${escapeHtml(label)}</a>`).join('');
+  const topicLinks = topics.map(topic => {
+    const href = es ? `/es/cursos/${topic.slugEs}/` : `/courses/${topic.slug}/`;
+    const label = es ? topic.labelEs : topic.labelEn;
+    return `<a href="${href}">${escapeHtml(label)}</a>`;
+  }).join('');
+  const other = es ? '<a href="/" lang="en">English</a>' : '<a href="/es/" lang="es">Español</a>';
+  return `<nav aria-label="${es ? 'Principal' : 'Primary'}">${pageLinks}${topicLinks}${other}</nav>`;
+}
+
+function lengthPriceTable(topic, locale) {
+  const es = locale === 'es';
+  const rows = topic.courses.map(course => {
+    const price = (Number(course.priceCents) / 100).toFixed(2);
+    const length = es
+      ? `${course.hours} ${course.hours === 1 ? 'hora' : 'horas'}`
+      : `${course.hours} ${course.hours === 1 ? 'hour' : 'hours'}`;
+    return `<tr><td>${escapeHtml(length)}</td><td>$${price}</td></tr>`;
+  }).join('');
+  return `<table><caption>${es ? 'Duración y precio a $1 por hora' : 'Length and price at $1 per hour'}</caption><thead><tr><th scope="col">${es ? 'Duración' : 'Length'}</th><th scope="col">${es ? 'Precio' : 'Price'}</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function policyBody(page, locale) {
+  const copy = policyCopy[page]?.[locale === 'es' ? 'es' : 'en'];
+  if (!copy) return '';
+  const paragraphs = copy.paragraphs.map(paragraph => {
+    const refunds = /30/.test(paragraph) && /full amount paid|monto total pagado/i.test(paragraph);
+    return refunds
+      ? `<p id="refunds" tabindex="-1">${escapeHtml(paragraph)}</p>`
+      : `<p>${escapeHtml(paragraph)}</p>`;
+  }).join('');
+  return paragraphs;
+}
+
+export function renderBody(route, catalog = []) {
+  const es = route.locale === 'es';
+  const topics = sellableTopics(catalog);
+  const acceptance = es ? acceptanceEs : acceptanceEn;
+  const nav = route.status === 200 && route.id !== 'forgot-password' && route.id !== 'reset-password'
+    ? publicLinks(route.locale, topics)
+    : '';
+  if (route.id === 'not-found') {
+    return `<main><h1>${es ? 'Página no encontrada' : 'Page not found'}</h1><p>${es ? 'Esa página no está disponible.' : 'That page is not available.'}</p><p><a href="${es ? '/es/' : '/'}">${es ? 'Inicio' : 'Home'}</a></p></main>`;
+  }
+  if (route.id === 'forgot-password') {
+    return '<main><h1>Reset your password</h1><p>Enter the email on your CourtOrdered.me account. If email delivery is available, we will send a one-hour reset link.</p></main>';
+  }
+  if (route.id === 'reset-password') {
+    return '<main><h1>Choose a new password</h1><p>Choose a new password for your CourtOrdered.me account.</p></main>';
+  }
+  if (route.pending) {
+    return `<main><h1>${es ? 'Cursos' : 'Courses'}</h1><p>${es ? 'Cargando los cursos…' : 'Loading courses…'}</p></main>`;
+  }
+  if (route.id === 'home') {
+    const heading = es
+      ? 'Cursos judiciales en línea a tu ritmo por $1 la hora'
+      : 'Self-paced online court-ordered courses at $1 per hour';
+    const intro = es
+      ? 'CourtOrdered.me ofrece cursos en línea a tu propio ritmo por $1 la hora, en español e inglés.'
+      : 'CourtOrdered.me offers self-paced online courses at $1 per hour, in English and Spanish.';
+    return `${nav}<main><h1>${heading}</h1><p>${intro}</p><p>${escapeHtml(acceptance)}</p><section><h2>${es ? 'Temas' : 'Topics'}</h2><ul>${topics.map(topic => {
+      const href = es ? `/es/cursos/${topic.slugEs}/` : `/courses/${topic.slug}/`;
+      const label = es ? topic.labelEs : topic.labelEn;
+      return `<li><a href="${href}">${escapeHtml(label)}</a></li>`;
+    }).join('')}</ul></section></main>`;
+  }
+  if (route.id === 'courses') {
+    return `${nav}<main><h1>${es ? 'Elige tu curso' : 'Choose your course'}</h1><p>${escapeHtml(acceptance)}</p><p>${es ? 'El precio es $1 por hora de la duración que elijas.' : 'The price is $1 per hour for the length you select.'}</p><section><ul>${topics.map(topic => {
+      const href = es ? `/es/cursos/${topic.slugEs}/` : `/courses/${topic.slug}/`;
+      const label = es ? topic.labelEs : topic.labelEn;
+      return `<li><a href="${href}">${escapeHtml(label)}</a> · ${topic.min}\u2013${topic.max} ${es ? 'horas' : 'hours'} · $1/${es ? 'hora' : 'hour'}</li>`;
+    }).join('')}</ul></section></main>`;
+  }
+  if (route.id === 'topic' && route.topic) {
+    const name = es ? route.topic.labelEs : route.topic.labelEn;
+    const notice = educationNotice(route.topic.name, route.locale);
+    const coursesHref = es ? '/es/cursos/' : '/courses/';
+    return `${nav}<main><p><a href="${coursesHref}">${es ? '← Todos los temas' : '← All course topics'}</a></p><h1>${escapeHtml(name)}</h1><p>${escapeHtml(acceptance)}</p>${notice ? `<aside class="education-notice"><p>${escapeHtml(notice)}</p></aside>` : ''}<section>${lengthPriceTable(route.topic, route.locale)}<p>${es ? 'El precio publicado es $1 por hora. CourtOrdered.me es un proveedor educativo independiente.' : 'The listed price is $1 per hour. CourtOrdered.me is an independent education provider.'}</p></section></main>`;
+  }
+  if (route.id === 'faq') {
+    const pairs = es ? faqEs : faqEn;
+    const heading = es ? 'Preguntas frecuentes' : 'Frequently Asked Questions';
+    return `${nav}<main><h1>${heading}</h1><p>${escapeHtml(acceptance)}</p>${pairs.map(([question, answer]) => `<section><h2>${escapeHtml(question)}</h2><p>${escapeHtml(answer)}</p></section>`).join('')}</main>`;
+  }
+  if (route.id === 'about') {
+    const paragraphs = es ? aboutEs : aboutEn;
+    return `${nav}<main><h1>${es ? 'Acerca de CourtOrdered.me' : 'About CourtOrdered.me'}</h1><section>${paragraphs.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('')}</section></main>`;
+  }
+  if (route.id === 'refunds') {
+    return `${nav}<main><h1>${es ? 'Política de reembolso' : 'Refund policy'}</h1><section><p>${escapeHtml(acceptance)}</p><p>${escapeHtml(es ? refundParagraphEs : refundParagraphEn)}</p></section></main>`;
+  }
+  if (route.id === 'verify') {
+    return `${nav}<main><h1>${es ? 'Verificar un certificado' : 'Verify a certificate'}</h1><p>${escapeHtml(acceptance)}</p><p>${es ? 'Ingresa el ID del certificado para confirmar el curso, las horas y la fecha de finalización.' : 'Enter a certificate ID to confirm the course, hours, and completion date.'}</p></main>`;
+  }
+  if (route.id === 'privacy' || route.id === 'terms' || route.id === 'accessibility') {
+    const copy = policyCopy[route.id][es ? 'es' : 'en'];
+    return `${nav}<main><h1>${escapeHtml(copy.title)}</h1><p>${es ? 'Actualizado' : 'Updated'} ${escapeHtml(copy.updated)}</p><p>${escapeHtml(acceptance)}</p><section>${policyBody(route.id, route.locale)}</section></main>`;
+  }
+  return `<main><h1>${es ? 'Página no encontrada' : 'Page not found'}</h1></main>`;
+}
+
+function headTags(route, meta) {
+  const tags = [`<meta name="description" content="${escapeHtml(meta.description)}" data-seo="description">`];
+  if (route.robots) tags.push(`<meta name="robots" content="${escapeHtml(route.robots)}" data-seo="robots">`);
+  if (route.canonicalPath) {
+    const canonical = absoluteUrl(route.canonicalPath);
+    tags.push(`<link rel="canonical" href="${escapeHtml(canonical)}" data-seo="canonical">`);
+    tags.push(`<meta property="og:url" content="${escapeHtml(canonical)}" data-seo="og">`);
+  }
+  if (route.pair) {
+    const en = absoluteUrl(route.pair.en);
+    const es = absoluteUrl(route.pair.es);
+    tags.push(`<link rel="alternate" hreflang="en" href="${escapeHtml(en)}" data-seo="hreflang">`);
+    tags.push(`<link rel="alternate" hreflang="es" href="${escapeHtml(es)}" data-seo="hreflang">`);
+    tags.push(`<link rel="alternate" hreflang="x-default" href="${escapeHtml(en)}" data-seo="hreflang">`);
+    tags.push(`<meta property="og:locale:alternate" content="${route.locale === 'es' ? 'en_US' : 'es_ES'}" data-seo="og">`);
+  }
+  tags.push(`<meta property="og:type" content="website" data-seo="og">`);
+  tags.push(`<meta property="og:site_name" content="CourtOrdered.me" data-seo="og">`);
+  tags.push(`<meta property="og:title" content="${escapeHtml(meta.title)}" data-seo="og">`);
+  tags.push(`<meta property="og:description" content="${escapeHtml(meta.description)}" data-seo="og">`);
+  tags.push(`<meta property="og:locale" content="${route.locale === 'es' ? 'es_ES' : 'en_US'}" data-seo="og">`);
+  tags.push('<meta name="twitter:card" content="summary" data-seo="twitter">');
+  for (const block of jsonLdBlocks(route)) tags.push(jsonScript(block));
+  return tags.join('');
+}
+
+export function injectDocument(shell, route, catalog = []) {
+  const meta = pageMeta(route);
+  const lang = route.locale === 'es' ? 'es' : 'en';
+  let html = String(shell || '');
+  if (!/<html\b/i.test(html)) {
+    html = '<!doctype html><html><head></head><body><div id="root"></div></body></html>';
+  }
+  html = html.replace(/\s+translate="no"/gi, '');
+  html = html.replace(/<meta\b[^>]*name=["']google["'][^>]*>/gi, '');
+  html = html.replace(/<html\b([^>]*)>/i, (_match, attrs) => {
+    const cleaned = String(attrs || '').replace(/\s+lang="[^"]*"/ig, '');
+    return `<html lang="${lang}"${cleaned}>`;
+  });
+  if (!/<head\b/i.test(html)) html = html.replace(/<html\b[^>]*>/i, match => match + '<head></head>');
+  if (/<title>[\s\S]*?<\/title>/i.test(html)) html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(meta.title)}</title>`);
+  else html = html.replace(/<head\b[^>]*>/i, match => `${match}<title>${escapeHtml(meta.title)}</title>`);
+  const catalogJson = JSON.stringify(catalog).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+  const head = headTags(route, meta);
+  html = html.replace(/<\/head>/i, () => `${head}<script id="initial-catalog" type="application/json">${catalogJson}</script></head>`);
+  const body = renderBody(route, catalog);
+  if (/<div id="root">[\s\S]*?<\/div>/.test(html)) {
+    html = html.replace(/<div id="root">[\s\S]*?<\/div>/, () => `<div id="root">${body}</div>`);
+  } else {
+    html = html.replace(/<body\b[^>]*>/i, match => `${match}<div id="root">${body}</div>`);
+  }
+  return html;
+}
+
+export function renderRobots() {
+  return 'User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://courtordered.me/sitemap.xml\n';
+}
+
+export function renderSitemap(catalog = []) {
+  const urls = sitemapPairs(catalog).flatMap(pair => [pair.en, pair.es].map(loc => ({ loc, pair })));
+  const body = urls.map(({ loc, pair }) => {
+    const links = [
+      `    <xhtml:link rel="alternate" hreflang="en" href="${escapeXml(absoluteUrl(pair.en))}"/>`,
+      `    <xhtml:link rel="alternate" hreflang="es" href="${escapeXml(absoluteUrl(pair.es))}"/>`,
+      `    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(absoluteUrl(pair.en))}"/>`,
+    ].join('\n');
+    return `  <url>\n    <loc>${escapeXml(absoluteUrl(loc))}</loc>\n${links}\n  </url>`;
+  }).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${body}\n</urlset>\n`;
+}
+
+export function syncDocumentHead(route, catalog = []) {
+  if (typeof document === 'undefined' || !route) return;
+  document.documentElement.lang = route.locale === 'es' ? 'es' : 'en';
+  const meta = pageMeta(route);
+  document.title = meta.title;
+  document.querySelectorAll('[data-seo]').forEach(node => node.remove());
+  const wrapper = document.createElement('div');
+  wrapper.innerHTML = headTags(route, meta);
+  while (wrapper.firstChild) document.head.appendChild(wrapper.firstChild);
+  const root = document.getElementById('root');
+  if (root && route.pending) return;
+  if (root && !root.childElementCount) root.innerHTML = renderBody(route, catalog);
+}

@@ -136,27 +136,25 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
   </div>;
 }
 
-function readTopic() {
-  return new URLSearchParams(location.hash.slice(1)).get('topic');
+function topicFromHash(href) {
+  const hash = String(href || '').includes('#') ? String(href).slice(String(href).indexOf('#') + 1) : '';
+  return new URLSearchParams(hash).get('topic');
 }
 
-export default function Storefront({ catalog, checkout, categoryFor, query, clearSearch, locale, previewLesson, resumeOrder, onResume, onOpenPortal, onApplyForHelp, onRequestCustomHours, onOpenPolicy }) {
+export default function Storefront({ catalog, checkout, categoryFor, query, clearSearch, locale, previewLesson, resumeOrder, onResume, onOpenPortal, onApplyForHelp, onRequestCustomHours, onOpenPolicy, activeTopic = null, onOpenTopic, onBrowseTopics, coursesPath = '/courses/', view = 'home', href = '' }) {
   const t = label => storeText(locale, label);
   const [showAll, setShowAll] = useState(false);
-  const [activeTopic, setActiveTopic] = useState(readTopic);
+  const hashTopic = topicFromHash(href);
+  const selectedTopic = activeTopic || hashTopic;
   const term = query.trim();
-  useEffect(() => {
-    const update = () => setActiveTopic(readTopic());
-    window.addEventListener('hashchange', update);
-    return () => window.removeEventListener('hashchange', update);
-  }, []);
+  const indexPage = view === 'index' && !term;
 
   useEffect(() => {
-    if (activeTopic && !term) {
+    if (selectedTopic && !term) {
       window.scrollTo(0, 0);
       document.getElementById('topic-title')?.focus({ preventScroll: true });
     }
-  }, [activeTopic, term, catalog.length]);
+  }, [selectedTopic, term, catalog.length]);
   const groups = new Map();
   for (const course of catalog) {
     if (isRawUuid(course.id) || isUnsellableCourseUuid(course.id, course.sellable)) continue;
@@ -182,13 +180,14 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
     ...searchAliasesForTopic(topic.name),
     ...topic.courses.flatMap(course => [course.title, course.titleEs, course.description]),
   ], term));
-  const current = term ? null : groups.get(activeTopic);
+  const current = term ? null : groups.get(selectedTopic);
   const openTopic = name => {
     clearSearch();
-    location.hash = new URLSearchParams({ topic: name }).toString();
+    if (onOpenTopic) onOpenTopic(name);
+    else location.hash = new URLSearchParams({ topic: name }).toString();
   };
   if (current) return <div className="container catalog-topic">
-    <div className="breadcrumb"><a href="#course-topics">{t("← All course topics")}</a></div>
+    <div className="breadcrumb"><a href={coursesPath} onClick={event => { if (!onBrowseTopics) return; event.preventDefault(); onBrowseTopics(); }}>{t("← All course topics")}</a></div>
     <DurationPicker key={current.name} topic={current} checkout={checkout} locale={locale} onRequestCustomHours={onRequestCustomHours} onOpenPolicy={onOpenPolicy} />
   </div>;
 
@@ -198,12 +197,12 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
   });
 
   return <>
-    {!term && <section className="hero-band"><div className="container hero-grid">
+    {!term && !indexPage && <section className="hero-band"><div className="container hero-grid">
       <div>
         <span className="hero-eyebrow">{locale === 'es' ? 'Educación en línea' : 'Online education'}</span>
         <h1 className="hero-title">{locale === 'es' ? 'Completa tus cursos ordenados por el tribunal donde quieras y cuando quieras — por $1 por hora.' : 'Complete your court-ordered courses anywhere, anytime — for $1 per hour.'}</h1>
         <p className="hero-copy">{locale === 'es' ? 'A tu ritmo. Lee o escucha en cualquier dispositivo. La aceptación del tribunal no está garantizada. Si rechazan un curso pagado ya completado, puedes solicitar un reembolso desde tu cuenta.' : 'Self-paced. Read or listen on any device. Court acceptance is not guaranteed. If a completed paid course is rejected, you can request a refund from your account.'}</p>
-        <div className="hero-ctas"><a className="btn-primary" href="#course-topics">{t("Browse courses")}</a>{previewLesson && <button className="btn-secondary" onClick={previewLesson}>{locale === 'es' ? 'Curso de prueba gratuito · sin cuenta' : 'Free Trial Course · No Account Needed'}</button>}</div>
+        <div className="hero-ctas"><a className="btn-primary" href={coursesPath} onClick={event => { if (!onBrowseTopics) return; event.preventDefault(); onBrowseTopics(); }}>{t("Browse courses")}</a>{previewLesson && <button className="btn-secondary" onClick={previewLesson}>{locale === 'es' ? 'Curso de prueba gratuito · sin cuenta' : 'Free Trial Course · No Account Needed'}</button>}</div>
       </div>
       <div className="hero-art-card">
         {resumeOrder ? <>
@@ -219,7 +218,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
         </>}
       </div>
     </div></section>}
-    {!term && recommendations.length > 0 && <section className="section-block"><div className="container">
+    {!term && !indexPage && recommendations.length > 0 && <section className="section-block"><div className="container">
       <div className="section-header"><div><h2 className="section-title">{locale === 'es' ? t("Recommended classes") : 'Recommended Classes'}</h2><p className="section-subtitle">{locale === 'es' ? 'Explora los temas destacados' : 'Browse featured course topics'}</p></div></div>
       <div className="shelf-scroll">{recommendations.map(topic => {
         const [from, to, badge, badgeEs] = covers[topic.name];
@@ -234,16 +233,16 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
         </button>;
       })}</div>
     </div></section>}
-    {!term && <StorefrontSections locale={locale} catalog={catalog} onOpenPortal={onOpenPortal} onApplyForHelp={onApplyForHelp} onRequestCustomHours={onRequestCustomHours} />}
-    {!term && <section className="benefits-strip"><div className="container benefits-grid">
+    {!term && !indexPage && <StorefrontSections locale={locale} catalog={catalog} onOpenPortal={onOpenPortal} onApplyForHelp={onApplyForHelp} onRequestCustomHours={onRequestCustomHours} />}
+    {!term && !indexPage && <section className="benefits-strip"><div className="container benefits-grid">
       {[[t("Read or listen"),t("Choose how you work through each lesson.")],[t("Learn on your schedule"),t("Pick up where you left off.")],[t("Get your certificate"),t("Access and reprint it after completion.")]].map(([title, copy]) => <div className="benefit-block" key={title}><h3 className="benefit-title">{title}</h3><p className="benefit-desc">{copy}</p></div>)}
     </div></section>}
     <section id="course-topics" className="section-block"><div className="container">
       <div className="section-header">
-        <div><h2 className="section-title">{term ? t("Search results") : locale === 'es' ? t("Choose your course") : 'Course Categories'}</h2><p className="section-subtitle">{t("Choose your course length")}</p></div>
-        {!term && ordered.length > 6 && <button className="link-action" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? (locale === 'es' ? 'Mostrar menos' : 'Show fewer categories') : (locale === 'es' ? 'Ver todas las categorías' : 'View all categories')}</button>}
+        <div>{indexPage ? <h1 className="section-title">{locale === 'es' ? t("Choose your course") : 'Choose your course'}</h1> : <h2 className="section-title">{term ? t("Search results") : locale === 'es' ? t("Choose your course") : 'Course Categories'}</h2>}<p className="section-subtitle">{t("Choose your course length")}</p></div>
+        {!term && !indexPage && ordered.length > 6 && <button className="link-action" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? (locale === 'es' ? 'Mostrar menos' : 'Show fewer categories') : (locale === 'es' ? 'Ver todas las categorías' : 'View all categories')}</button>}
       </div>
-      <div className="category-grid">{(term || showAll ? ordered : ordered.slice(0, 6)).map(topic => <TopicTile key={topic.name} topic={topic} open={openTopic} locale={locale} notice={educationNotice(topic.name, locale)} />)}</div>
+      <div className="category-grid">{(term || showAll || indexPage ? ordered : ordered.slice(0, 6)).map(topic => <TopicTile key={topic.name} topic={topic} open={openTopic} locale={locale} notice={educationNotice(topic.name, locale)} />)}</div>
       {!ordered.length && <p>{term ? t("No topics match your search.") : t("No course topics are listed yet.")}</p>}
     </div></section>
   </>;

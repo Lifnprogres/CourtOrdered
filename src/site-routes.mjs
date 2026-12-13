@@ -1,0 +1,166 @@
+import { storeText } from './store-language.js';
+
+export const SITE_ORIGIN = 'https://courtordered.me';
+
+const STATIC_ROUTES = [
+  { id: 'home', locale: 'en', path: '/', canonical: '/' },
+  { id: 'home', locale: 'es', path: '/es', canonical: '/es/' },
+  { id: 'courses', locale: 'en', path: '/courses', canonical: '/courses/' },
+  { id: 'courses', locale: 'es', path: '/es/cursos', canonical: '/es/cursos/' },
+  { id: 'faq', locale: 'en', path: '/faq', canonical: '/faq/' },
+  { id: 'faq', locale: 'es', path: '/es/preguntas-frecuentes', canonical: '/es/preguntas-frecuentes/' },
+  { id: 'about', locale: 'en', path: '/about', canonical: '/about/' },
+  { id: 'about', locale: 'es', path: '/es/acerca-de', canonical: '/es/acerca-de/' },
+  { id: 'refunds', locale: 'en', path: '/refunds', canonical: '/refunds/' },
+  { id: 'refunds', locale: 'es', path: '/es/reembolsos', canonical: '/es/reembolsos/' },
+  { id: 'privacy', locale: 'en', path: '/privacy', canonical: '/privacy/' },
+  { id: 'privacy', locale: 'es', path: '/es/privacidad', canonical: '/es/privacidad/' },
+  { id: 'terms', locale: 'en', path: '/terms', canonical: '/terms/' },
+  { id: 'terms', locale: 'es', path: '/es/terminos', canonical: '/es/terminos/' },
+  { id: 'accessibility', locale: 'en', path: '/accessibility', canonical: '/accessibility/' },
+  { id: 'accessibility', locale: 'es', path: '/es/accesibilidad', canonical: '/es/accesibilidad/' },
+  { id: 'verify', locale: 'en', path: '/verify', canonical: '/verify/' },
+  { id: 'forgot-password', locale: 'en', path: '/forgot-password', canonical: '/forgot-password' },
+  { id: 'reset-password', locale: 'en', path: '/reset-password', canonical: '/reset-password' },
+];
+
+const PAIRED_IDS = ['home', 'courses', 'faq', 'about', 'refunds', 'privacy', 'terms', 'accessibility'];
+
+export function normalizePath(pathname) {
+  const raw = String(pathname || '/').split('?')[0].split('#')[0] || '/';
+  if (raw === '/') return '/';
+  return raw.replace(/\/+$/, '') || '/';
+}
+
+export function slugify(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/&/g, ' and ')
+    .replace(/['’]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function absoluteUrl(pathname) {
+  if (!pathname || pathname === '/') return SITE_ORIGIN + '/';
+  return SITE_ORIGIN + (pathname.startsWith('/') ? pathname : '/' + pathname);
+}
+
+export function staticRoute(pathname) {
+  const path = normalizePath(pathname);
+  return STATIC_ROUTES.find(route => route.path === path) || null;
+}
+
+export function pairFor(id) {
+  if (!PAIRED_IDS.includes(id)) return null;
+  const en = STATIC_ROUTES.find(route => route.id === id && route.locale === 'en');
+  const es = STATIC_ROUTES.find(route => route.id === id && route.locale === 'es');
+  if (!en || !es) return null;
+  return { en: en.canonical, es: es.canonical };
+}
+
+export function topicRequest(pathname) {
+  const path = normalizePath(pathname);
+  const english = path.match(/^\/courses\/([^/]+)$/);
+  if (english) return { locale: 'en', slug: english[1] };
+  const spanish = path.match(/^\/es\/cursos\/([^/]+)$/);
+  if (spanish) return { locale: 'es', slug: spanish[1] };
+  return null;
+}
+
+export function documentId(pathname) {
+  const found = staticRoute(pathname);
+  if (found) return found.id;
+  if (topicRequest(pathname)) return 'topic';
+  return 'not-found';
+}
+
+export function localeFromPath(pathname) {
+  const found = staticRoute(pathname);
+  if (found) return found.locale;
+  const topic = topicRequest(pathname);
+  if (topic) return topic.locale;
+  const path = normalizePath(pathname);
+  return path === '/es' || path.startsWith('/es/') ? 'es' : 'en';
+}
+
+export function pageFromLocation(locationLike) {
+  const id = documentId(locationLike?.pathname || '/');
+  if (id === 'home' || id === 'topic' || id === 'not-found') return null;
+  return id;
+}
+
+export function sellableTopics(catalog = []) {
+  const groups = new Map();
+  for (const course of catalog) {
+    if (!course || course.sellable !== true || course.demo || course.planned) continue;
+    if (!course.category || !Number.isFinite(course.hours) || course.hours <= 0) continue;
+    if (!groups.has(course.category)) groups.set(course.category, []);
+    groups.get(course.category).push(course);
+  }
+  const topics = [];
+  for (const [name, courses] of groups) {
+    const sorted = [...courses].sort((left, right) => left.hours - right.hours || String(left.id).localeCompare(String(right.id)));
+    const labelEs = storeText('es', name);
+    topics.push({
+      name,
+      labelEn: name,
+      labelEs,
+      slug: slugify(name),
+      slugEs: slugify(labelEs),
+      courses: sorted,
+      min: sorted[0].hours,
+      max: sorted.at(-1).hours,
+    });
+  }
+  topics.sort((left, right) => left.slug.localeCompare(right.slug));
+  return topics;
+}
+
+export function findSellableTopic(catalog, locale, slug) {
+  const key = locale === 'es' ? 'slugEs' : 'slug';
+  return sellableTopics(catalog).find(topic => topic[key] === slug) || null;
+}
+
+export function publicTopicPath(categoryName, locale, catalog) {
+  const topic = sellableTopics(catalog).find(item => item.name === categoryName);
+  if (!topic) return null;
+  return locale === 'es' ? `/es/cursos/${topic.slugEs}/` : `/courses/${topic.slug}/`;
+}
+
+function withQuery(pathname, search, hash) {
+  const query = search ? (String(search).startsWith('?') ? String(search) : '?' + search) : '';
+  const fragment = hash ? (String(hash).startsWith('#') ? String(hash) : '#' + hash) : '';
+  return pathname + query + fragment;
+}
+
+export function siblingUrl(pathname, search = '', hash = '', locale, catalog = []) {
+  const targetLocale = locale === 'es' ? 'es' : 'en';
+  const path = normalizePath(pathname);
+  const topic = topicRequest(path);
+  if (topic) {
+    const found = findSellableTopic(catalog, topic.locale, topic.slug);
+    if (found) {
+      const target = targetLocale === 'es' ? `/es/cursos/${found.slugEs}/` : `/courses/${found.slug}/`;
+      return withQuery(target, search, hash);
+    }
+  }
+  const entry = staticRoute(path);
+  if (entry) {
+    const pair = pairFor(entry.id);
+    if (pair) return withQuery(pair[targetLocale], search, hash);
+    return targetLocale === 'es' ? '/es/' : '/';
+  }
+  if (path === '/' || path === '/es') return withQuery(targetLocale === 'es' ? '/es/' : '/', search, hash);
+  return targetLocale === 'es' ? '/es/' : '/';
+}
+
+export function sitemapPairs(catalog = []) {
+  const pairs = PAIRED_IDS.map(id => pairFor(id));
+  for (const topic of sellableTopics(catalog)) {
+    pairs.push({ en: `/courses/${topic.slug}/`, es: `/es/cursos/${topic.slugEs}/` });
+  }
+  return pairs;
+}

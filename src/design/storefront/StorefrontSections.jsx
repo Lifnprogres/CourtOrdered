@@ -1,30 +1,7 @@
+import { faqEn, faqEs } from '../../faq-copy.mjs';
 import { hourLocale, listedRange, liveHoursAnswer, livePriceAnswer, livePricingCopy, sellableHourValues } from '../../hour-copy.mjs';
 import { zelleLocale } from '../../zelle-copy.mjs';
 import React from 'react';
-
-const faqEn = [
-  ['Will my court accept this certificate?', 'It depends on your specific court or probation officer. Some accept online self-paced courses; others do not. Contact them before enrolling. If they reject the certificate, you can apply for a full refund through your account.'],
-  ['How do you track hours?', 'Each lesson has a required timer kept on our servers. Time counts while that lesson page is open. It pauses when the screen is off or the page is hidden, unless recorded audio is still playing. There is no daily hour limit.'],
-  ['Can I do the course on my phone?', 'Yes. Courses work on phones, tablets, and computers. Switch devices and pick up where you left off.'],
-  ['Is there a free trial?', 'Yes. Try a short demonstration lesson with no account required. The trial provides no court credit or certificate.'],
-  ['What if I need a different number of hours?', 'Each topic offers set lengths, such as 1, 2, 4, 8, 12, 16, 20, 24, 32, 40, or 52 hours, not every number in between. If your hour count is not listed, use My hour count isn’t listed and send a support message before you pay.'],
-  ['How does verification work?', 'Every certificate includes a unique code. Enter it on our verification page to confirm the course, hours completed, and completion date.'],
-  ['What is your refund policy?', 'If the authority that ordered the course rejects your certificate, log into your account after the course is complete and click Apply for Refund. Upload the rejection letter. We will review your request; approved requests receive a full refund of the course price. Submit within 30 days of receiving the rejection.'],
-  ['Do you offer live classes or counseling?', 'No. All courses are self-paced educational content only.'],
-  ['How much do courses cost?', 'All courses are $1.00 per hour for a listed course length. You pay for the length you select. Zelle payments include a 10% discount, which is $0.90 per hour.'],
-];
-
-const faqEs = [
-  ['¿Mi tribunal aceptará este certificado?', 'Depende de tu tribunal u oficial de libertad condicional. Algunos aceptan cursos en línea a tu ritmo; otros no. Pregunta antes de inscribirte. Si lo rechazan, puedes solicitar un reembolso total desde tu cuenta.'],
-  ['¿Cómo registran las horas?', 'Cada lección tiene un temporizador obligatorio en nuestros servidores. El tiempo cuenta mientras la página de esa lección está abierta. Se pausa cuando la pantalla está apagada o la página está oculta, salvo que el audio grabado siga reproduciéndose. No hay un límite diario de horas.'],
-  ['¿Puedo hacer el curso en mi teléfono?', 'Sí. Los cursos funcionan en teléfonos, tabletas y computadoras. Cambia de dispositivo y continúa donde quedaste.'],
-  ['¿Hay una prueba gratis?', 'Sí. Prueba una lección breve sin crear una cuenta. La prueba no otorga crédito judicial ni certificado.'],
-  ['¿Qué pasa si necesito otra cantidad de horas?', 'Cada tema ofrece duraciones fijas, como 1, 2, 4, 8, 12, 16, 20, 24, 32, 40 o 52 horas, no todos los números intermedios. Si tu cantidad de horas no aparece, usa Mi cantidad de horas no aparece y envía un mensaje a soporte antes de pagar.'],
-  ['¿Cómo funciona la verificación?', 'Cada certificado incluye un código único. Ingrésalo en la página de verificación para confirmar el curso, las horas y la fecha de finalización.'],
-  ['¿Cuál es la política de reembolso?', 'Si la autoridad que ordenó el curso rechaza tu certificado, inicia sesión después de completar el curso y haz clic en Solicitar un reembolso. Adjunta la carta de rechazo. Revisaremos la solicitud; si se aprueba, reembolsaremos el precio total. Envíala dentro de los 30 días posteriores al rechazo.'],
-  ['¿Ofrecen clases en vivo o terapia?', 'No. Todos los cursos son contenido educativo a tu propio ritmo.'],
-  ['¿Cuánto cuestan los cursos?', 'Todos cuestan $1.00 por hora para una duración publicada. Pagas la duración que eliges. Los pagos con Zelle incluyen un descuento del 10%, es decir, $0.90 por hora.'],
-];
 
 export default function StorefrontSections({ locale = 'en', catalog = [], onOpenPortal, onApplyForHelp, onRequestCustomHours }) {
   const es = locale === 'es';
@@ -82,7 +59,7 @@ export default function StorefrontSections({ locale = 'en', catalog = [], onOpen
             <p><strong>{es ? 'Qué hacer antes de pagar:' : 'What to do before paying:'}</strong></p>
             <ol>{(es ? ['Comunícate con tu tribunal, oficial o administrador de tu caso.', 'Pregunta si aceptan cursos en línea y a tu propio ritmo de proveedores independientes.', 'Confirma las horas y el tipo de curso requerido.', 'Si es posible, pide la respuesta por escrito; un correo electrónico sirve.'] : ['Contact your court, probation officer, or case manager.', 'Ask whether they accept online, self-paced courses from independent providers.', 'Confirm the hours and course type required.', 'Get the answer in writing if possible (email is fine).']).map(item => <li key={item}>{item}</li>)}</ol>
             <p>{es ? <>Si rechazan tu certificado, inicia sesión, haz clic en <strong>Solicitar un reembolso</strong> y adjunta la carta de rechazo. Revisaremos la solicitud y, si se aprueba, reembolsaremos el precio total. Envíala dentro de los 30 días posteriores al rechazo.</> : <>If your certificate is rejected, log into your account, click <strong>Apply for Refund</strong>, and upload the rejection letter. We will review it and issue a full refund of the course price if approved. Submit your request within 30 days of receiving the rejection.</>}</p>
-            <p>{es ? 'No afirmamos tener aprobación judicial en todas las jurisdicciones. Ofrecemos contenido educativo estructurado y certificados verificables para cumplir el requisito si tu tribunal acepta este formato.' : 'We do not claim to be court-approved in every jurisdiction. We provide structured educational content and verifiable certificates so you can meet the requirement if your court accepts this format.'}</p>
+            <p>{es ? 'No afirmamos tener aprobación judicial en todas las jurisdicciones. Ofrecemos contenido educativo estructurado y certificados verificables para cumplir el requisito si tu tribunal acepta este formato.' : 'We do not claim court acceptance in every jurisdiction. We provide structured educational content and verifiable certificates so you can meet the requirement if your court accepts this format.'}</p>
             <button className="btn-secondary" onClick={() => onOpenPortal?.('classes')}>{es ? 'Ir a mi cuenta' : 'Go to my account'}</button>
           </div>
         </div>

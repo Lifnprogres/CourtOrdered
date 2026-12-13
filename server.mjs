@@ -17,6 +17,7 @@ import { apiErrorLogFields, handleApiError } from './api-error.mjs';
 import { createCatalogCache } from './catalog-cache.mjs';
 import { isRawUuid, isUnsellableCourseUuid, plannedTitleEs } from './src/catalog-display.mjs';
 import { lessonRequiredSeconds as required, orderCompleted as completed, publicOrderSummary, publicRefund } from './order-progress.mjs';
+import { classifyDocument, injectDocument, renderRobots, renderSitemap } from './src/public-seo.mjs';
 import { mountHashedAssets } from './static-assets.mjs';
 import { createStorage, readsWithoutState } from './storage.mjs';
 import { mountSupport, publicSupportList } from './support.mjs';
@@ -68,7 +69,18 @@ if (command === 'wavenet') {
   }
   process.exit(0);
 }
-app.disable('x-powered-by');app.set('trust proxy', trustProxySetting());app.use((req,res,next)=>{applySecurityHeaders(req,res);next()});
+app.disable('x-powered-by');app.set('trust proxy', trustProxySetting());
+app.use((req, res, next) => {
+  const hostname = String(req.headers.host || '').trim().replace(/:\d+$/, '').toLowerCase();
+  if (hostname === 'www.courtordered.me') {
+    const raw = req.originalUrl?.startsWith('/') ? req.originalUrl : '/';
+    const target = raw.startsWith('//') ? '/' : raw;
+    res.redirect(301, 'https://courtordered.me' + target);
+    return;
+  }
+  next();
+});
+app.use((req,res,next)=>{applySecurityHeaders(req,res);next()});
 const revisionPath = '/admin/course/revise';
 app.use('/api', (req, res, next) => {
   if (req.method === 'POST' && (req.path === revisionPath || /^\/order\/[^/]+\/refund$/.test(req.path))) return next();
@@ -549,18 +561,41 @@ app.post('/api/admin/confirm',async(req,res,next)=>{try{const o=db.orders[req.bo
 app.post('/api/admin/refund',(req,res)=>{const o=db.orders[req.body.id],reference=String(req.body.reference||'').trim();if(!o||o.refund?.status!=='requested'||!reference)return err(res,'Pending request and actual refund transaction reference required');o.refund={...o.refund,status:'refunded',reference:reference.slice(0,200),amount:o.amount,refundedAt:new Date().toISOString(),by:req.user.id};save();res.json({ok:true})});
 app.use('/api',(req,res)=>err(res,'API endpoint not found',404));
 app.use('/api', handleApiError);
-app.get('/', async (req, res, next) => {
+async function readPublicCatalog() {
+  try { return await loadPublicCatalog(); }
+  catch { return []; }
+}
+function wantsDocument(pathname) {
+  return !pathname.startsWith('/assets/') && !path.extname(pathname);
+}
+async function sendDocument(res, status, route, catalog) {
+  let shell = '<!doctype html><html lang="en"><head><meta charset="UTF-8"><title>CourtOrdered.me</title></head><body><div id="root"></div></body></html>';
+  try { shell = await fs.promises.readFile(path.resolve('dist/index.html'), 'utf8'); } catch { /* The built shell is optional in tests. */ }
+  res.status(status).set('Cache-Control', 'no-store').set('Content-Type', 'text/html; charset=utf-8');
+  res.send(injectDocument(shell, route, catalog));
+}
+app.get('/robots.txt', (_req, res) => {
+  res.status(200).set('Content-Type', 'text/plain; charset=utf-8').send(renderRobots());
+});
+app.get('/sitemap.xml', async (_req, res, next) => {
   try {
-    const html = await fs.promises.readFile(path.resolve('dist/index.html'), 'utf8');
-    const json = JSON.stringify(await loadPublicCatalog()).replace(/</g, '\\u003c');
-    res.set('Cache-Control', 'no-store');
-    res.type('html').send(html.replace('</head>', () => '<script id="initial-catalog" type="application/json">' + json + '</script></head>'));
-  } catch {
-    next();
-  }
+    res.status(200).set('Content-Type', 'application/xml; charset=utf-8').set('Cache-Control', 'no-store').send(renderSitemap(await readPublicCatalog()));
+  } catch (error) { next(error); }
+});
+app.get('*', async (req, res, next) => {
+  if (!wantsDocument(req.path)) return next();
+  try {
+    const catalog = await readPublicCatalog();
+    const route = classifyDocument(req.path, catalog);
+    await sendDocument(res, route.status, route, catalog);
+  } catch (error) { next(error); }
 });
 mountHashedAssets(app);
-app.use(express.static('dist'));app.get('*',(req,res)=>res.sendFile(path.resolve('dist/index.html')));await loadPublicCatalog().catch(()=>console.warn('Catalog warmup unavailable'));
+app.use(express.static('dist', { index: false }));
+app.get('*', (_req, res) => {
+  res.status(404).set('Content-Type', 'text/plain; charset=utf-8').send('Not found');
+});
+await loadPublicCatalog().catch(()=>console.warn('Catalog warmup unavailable'));
 app.listen(process.env.PORT||3001,()=>{
   mailer.start();
   void storage.purgeFailedEmails?.().catch(error => {

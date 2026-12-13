@@ -14,11 +14,17 @@ export default function Policies({ page, locale, onNavigate }) {
     return undefined;
   }, [page, language]);
   if (!policy) return null;
-  const links = [
-    ['/privacy', 'privacy', language === 'es' ? 'Privacidad' : 'Privacy'],
-    ['/terms', 'terms', language === 'es' ? 'Términos' : 'Terms'],
-    ['/accessibility', 'accessibility', language === 'es' ? 'Accesibilidad' : 'Accessibility'],
-  ];
+  const links = language === 'es'
+    ? [
+      ['/es/privacidad/', 'privacy', 'Privacidad'],
+      ['/es/terminos/', 'terms', 'Términos'],
+      ['/es/accesibilidad/', 'accessibility', 'Accesibilidad'],
+    ]
+    : [
+      ['/privacy', 'privacy', 'Privacy'],
+      ['/terms', 'terms', 'Terms'],
+      ['/accessibility', 'accessibility', 'Accessibility'],
+    ];
   return <main className="container section-block policy-page">
     <h1>{policy.title}</h1>
     <p className="policy-updated">{language === 'es' ? 'Actualizado' : 'Updated'} {policy.updated}</p>
