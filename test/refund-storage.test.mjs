@@ -90,6 +90,36 @@ test('an ineligible refund is rejected before the upload is parsed or locked', a
   assert.equal(res.body.error, 'Refund request unavailable');
 });
 
+test('refund upload accepts a user_sessions token that is not in the snapshot', async () => {
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+  const token = 'cd'.repeat(32);
+  const { snapshot } = snapshotFor({
+    id: 'order1', user: 'u', paid: true, index: 1,
+    course: { demo: false, lessons: [{ title: 'Hour' }] },
+  });
+  snapshot.sessions = {};
+  const req = { path: '/order/order1/refund', headers: { cookie: 'co=' + token } };
+  const res = response();
+  const ready = await prepareRefundUpload({
+    req, res, base: 'http://localhost:3001', demo: true, err: fail,
+    throttle: (_req, _res, next) => next(),
+    readSnapshot: async fn => fn(snapshot),
+    getSession: async value => {
+      assert.equal(value, token);
+      return { user: 'u', expires: Date.now() + 60_000 };
+    },
+    parseBody: async () => ({
+      rejectionDate: today,
+      reason: 'County probation rejected it. The phone number is on the letter.',
+      evidence: { name: 'letter.jpg', type: 'image/jpeg', data: jpeg.toString('base64') },
+    }),
+    saveEvidence: async record => { assert.equal(record.bytes.length, jpeg.length); },
+  });
+  assert.equal(ready, true);
+  assert.equal(req.refundPrepared.userId, 'u');
+  assert.equal(req.refundPrepared.orderId, 'order1');
+});
+
 test('password reset links are not written into the mail queue', async () => {
   const previous = process.env.ENABLE_EMAIL;
   process.env.ENABLE_EMAIL = 'false';
