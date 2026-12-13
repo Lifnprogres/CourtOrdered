@@ -104,11 +104,13 @@ export function createClientErrorHandler({
       timestamp,
       userAgent: sanitizeUserAgent(req.headers?.['user-agent']),
     });
+    let alerted = false;
     try {
-      onAccepted?.({ ...report, timestamp });
+      const result = onAccepted?.({ ...report, timestamp });
+      alerted = result?.alerted === true;
     } catch {
-      /* Alerting must not change the HTTP response. */
+      alerted = false;
     }
-    return res.status(202).json({ ok: true, refId: report.refId });
+    return res.status(202).json({ ok: true, refId: report.refId, alerted });
   };
 }

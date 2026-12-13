@@ -10,6 +10,7 @@ import {
   pairFor,
   sellableTopics,
   sitemapPairs,
+  slugify,
   staticRoute,
   topicRequest,
 } from './site-routes.mjs';
@@ -434,7 +435,37 @@ function headTags(route, meta, catalog = []) {
   return tags.join('');
 }
 
-export function injectDocument(shell, route, catalog = []) {
+export function embedCatalog(catalog = []) {
+  const seenPlanned = new Set();
+  const embedded = [];
+  for (const course of catalog) {
+    const placeholder = course && course.sellable !== true && (
+      course.planned === true || course.status === 'planned' || String(course.id || '').startsWith('plan-')
+    );
+    if (!placeholder) {
+      embedded.push(course);
+      continue;
+    }
+    const key = String(course.category || course.title || course.id);
+    if (seenPlanned.has(key)) continue;
+    seenPlanned.add(key);
+    const stub = {
+      id: course.id,
+      title: course.title,
+      category: course.category,
+      description: course.description,
+      slug: slugify(course.category || course.title || ''),
+      status: 'planned',
+      planned: true,
+      sellable: false,
+    };
+    if (course.titleEs) stub.titleEs = course.titleEs;
+    embedded.push(stub);
+  }
+  return embedded;
+}
+
+export function injectDocument(shell, route, catalog = [], options = {}) {
   const meta = pageMeta(route);
   const lang = route.locale === 'es' ? 'es' : 'en';
   let html = String(shell || '');
@@ -450,9 +481,10 @@ export function injectDocument(shell, route, catalog = []) {
   if (!/<head\b/i.test(html)) html = html.replace(/<html\b[^>]*>/i, match => match + '<head></head>');
   if (/<title>[\s\S]*?<\/title>/i.test(html)) html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(meta.title)}</title>`);
   else html = html.replace(/<head\b[^>]*>/i, match => `${match}<title>${escapeHtml(meta.title)}</title>`);
-  const catalogJson = JSON.stringify(catalog).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+  const catalogJson = JSON.stringify(embedCatalog(catalog)).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   const head = headTags(route, meta, catalog);
-  html = html.replace(/<\/head>/i, () => `${head}<script id="initial-catalog" type="application/json">${catalogJson}</script></head>`);
+  const alertMeta = `<meta name="co-error-alerts" content="${options.alerts === true ? 'on' : 'off'}">`;
+  html = html.replace(/<\/head>/i, () => `${head}${alertMeta}<script id="initial-catalog" type="application/json">${catalogJson}</script></head>`);
   const body = renderBody(route, catalog);
   if (/<div id="root">[\s\S]*?<\/div>/.test(html)) {
     html = html.replace(/<div id="root">[\s\S]*?<\/div>/, () => `<div id="root">${body}</div>`);

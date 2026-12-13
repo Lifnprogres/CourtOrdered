@@ -1,3 +1,4 @@
+import { isPurchasable } from './catalog-display.mjs';
 import { localizeLesson, localizeCourseTitle } from './lesson-language.mjs';
 import { checkoutCourseTitle, coursePriceCents } from './pricing.mjs';
 import { AboutPage, FaqPage, NotFoundPage, RefundPage } from './PublicPages.jsx';
@@ -809,6 +810,7 @@ function App() {
 
   async function checkout(course, method, user = me) {
     if (course.demo) { openTrial(); return; }
+    if (!isPurchasable(course)) return;
     if (course?.id) rememberCheckout(course.id, method);
     if (!user) { openSignIn({ course, method }); return; }
     setPending({ course, method });

@@ -193,6 +193,65 @@ test('alert recipients accept a comma list and warn without printing addresses',
   assert.equal(alertsConfigured({ ...ready, MAINTENANCE_MODE: '1' }), false);
 });
 
+test('a deduped alert stays alerted and a cap block does not', () => {
+  const sent = [];
+  let clock = Date.parse('2026-12-13T18:00:00.000Z');
+  const alerter = createErrorAlerter({
+    send: message => sent.push(message.text),
+    enabled: () => true,
+    now: () => clock,
+    globalCap: 1,
+  });
+  const report = route => ({ source: 'server', code: '42601', route, refId, timestamp: new Date(clock).toISOString() });
+  assert.equal(alerter.notify(report('/api/a')).alerted, true);
+  assert.equal(alerter.notify(report('/api/a')).alerted, true);
+  assert.equal(sent.length, 1);
+  assert.equal(alerter.notify(report('/api/b')).alerted, false);
+  assert.equal(alerter.notify(report('/api/b')).alerted, false);
+  assert.equal(sent.length, 1);
+  const quiet = createErrorAlerter({ send: () => false, enabled: () => true, now: () => clock });
+  assert.equal(quiet.notify(report('/api/a')).alerted, false);
+  const off = createErrorAlerter({ send: () => sent.push('nope'), enabled: () => false, now: () => clock });
+  assert.equal(off.notify(report('/api/a')).alerted, false);
+});
+
+test('a swept suppressed count is carried into the next alert for that key', () => {
+  const sent = [];
+  const logs = [];
+  const original = console.error;
+  console.error = (...args) => logs.push(args.join(' '));
+  let clock = Date.parse('2026-12-13T18:00:00.000Z');
+  const alerter = createErrorAlerter({
+    send: message => sent.push(message.text),
+    enabled: () => true,
+    now: () => clock,
+    maxKeys: 1,
+  });
+  const report = route => ({ source: 'server', code: '42601', route, refId, timestamp: new Date(clock).toISOString() });
+  try {
+    alerter.notify(report('/api/a'));
+    alerter.notify(report('/api/a'));
+    clock += 15 * 60 * 1000;
+    alerter.notify(report('/api/b'));
+    alerter.notify(report('/api/b'));
+    clock += 15 * 60 * 1000;
+    alerter.notify(report('/api/c'));
+    clock += 15 * 60 * 1000;
+    alerter.notify(report('/api/a'));
+    clock += 15 * 60 * 1000;
+    alerter.notify(report('/api/b'));
+  } finally {
+    console.error = original;
+  }
+  assert.equal(sent.length, 5);
+  assert.doesNotMatch(sent[1], /suppressed/);
+  assert.doesNotMatch(sent[3], /suppressed/);
+  assert.match(sent[4], /1 similar errors suppressed/);
+  assert.match(logs.join('\n'), /Error alert suppressed count dropped 1/);
+  assert.doesNotMatch(logs.join('\n'), /\/api\/|@|password/);
+  assert.equal(alerter.size(), 1);
+});
+
 test('expired alert buckets are removed even when a suppressed count is still stored', () => {
   const sent = [];
   let clock = Date.parse('2026-12-13T18:00:00.000Z');

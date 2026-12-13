@@ -9,6 +9,13 @@ export function isUnsellableCourseUuid(id, sellable) {
   return sellable === false && courseUuid.test(String(id || ''));
 }
 
+export function isPurchasable(course) {
+  if (!course || course.sellable !== true) return false;
+  if (course.planned === true || course.status === 'planned') return false;
+  if (String(course.id || '').startsWith('plan-')) return false;
+  return true;
+}
+
 export const angerCourseTitleEs = 'Manejo de la ira: reconocer, hacer una pausa y planear';
 
 export function plannedTitleEs(plan) {

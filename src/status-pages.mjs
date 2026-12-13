@@ -198,7 +198,7 @@ export function statusLocale(pathname) {
   return localeFromPath(pathname) === 'es' ? 'es' : 'en';
 }
 
-export function statusModel({ kind = 'oops', locale = 'en', path = '/', refId = '', reportState = 'sent', alerts = false } = {}) {
+export function statusModel({ kind = 'oops', locale = 'en', path = '/', refId = '', reportState = 'sent', alerts = false, alerted } = {}) {
   const lang = locale === 'es' ? 'es' : 'en';
   const pageKind = COPY[kind] ? kind : 'oops';
   const copy = COPY[pageKind][lang];
@@ -212,7 +212,9 @@ export function statusModel({ kind = 'oops', locale = 'en', path = '/', refId = 
         ? copy.leadPending
         : reportState === 'failed'
           ? copy.leadFailed
-          : copy.lead;
+          : alerted === false
+            ? copy.leadOffline
+            : copy.lead;
   const actions = pageKind === 'not-found'
     ? [
       { href: homePath(lang), label: copy.home, primary: true },

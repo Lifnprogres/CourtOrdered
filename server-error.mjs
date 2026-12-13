@@ -51,11 +51,12 @@ export function handleServerError(error, req, res, next) {
   if (Number.isInteger(given) && given >= 400 && given < 500) {
     if (wantsJson(req)) return res.status(given).json({ error: 'Invalid request' });
     const locale = localeFromPath(req.path);
-    return res.status(given).type('html').send(renderStatusPage({
+    return res.status(given).type('html').send(withAlertFlag(renderStatusPage({
       kind: given === 404 ? 'not-found' : 'rejected',
       locale,
       path: requestLogPath(req),
-    }));
+      alerts: alertsConfigured(),
+    }), alertsConfigured()));
   }
   const record = serverErrorRecord(error, req);
   console.error(JSON.stringify(record));
@@ -66,20 +67,20 @@ export function handleServerError(error, req, res, next) {
     timestamp: record.timestamp,
   });
   if (wantsJson(req)) return res.status(record.status).json({ error: 'Something went wrong', refId: record.refId });
-  return res.status(record.status).type('html').send(renderStatusPage({
+  return res.status(record.status).type('html').send(withAlertFlag(renderStatusPage({
     kind: 'oops',
     locale: localeFromPath(req.path),
     refId: record.refId,
     path: record.route,
     alerts: alertsConfigured(),
-  }));
+  }), alertsConfigured()));
 }
 
 export function withAlertFlag(html, enabled) {
   const meta = '<meta name="co-error-alerts" content="' + (enabled ? 'on' : 'off') + '">';
-  if (String(html).includes('name="co-error-alerts"')) return html;
-  if (String(html).includes('</head>')) return String(html).replace('</head>', () => meta + '</head>');
-  return html;
+  const source = String(html).replace(/<meta\b[^>]*name=["']co-error-alerts["'][^>]*>/gi, '');
+  if (/<\/head>/i.test(source)) return source.replace(/<\/head>/i, () => meta + '</head>');
+  return source + meta;
 }
 
 export function withTestHooks(html, env = process.env) {

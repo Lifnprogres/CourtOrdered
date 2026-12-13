@@ -103,13 +103,32 @@ export function createErrorAlerter({
   maxKeys = 500,
 } = {}) {
   const buckets = new Map();
+  const carried = new Map();
   const serverSentAt = [];
   const clientSentAt = [];
   let loggedSkip = false;
+  const maxSuppressed = 1000000;
+
+  function remember(key, count) {
+    const amount = Math.max(0, Math.min(maxSuppressed, Number(count) || 0));
+    if (!amount) return;
+    const total = Math.min(maxSuppressed, (carried.get(key) || 0) + amount);
+    if (carried.has(key)) carried.delete(key);
+    carried.set(key, total);
+    while (carried.size > maxKeys) {
+      const oldest = carried.keys().next().value;
+      const dropped = carried.get(oldest) || 0;
+      carried.delete(oldest);
+      if (dropped > 0) console.error('Error alert suppressed count dropped', dropped);
+    }
+  }
 
   function sweep(time, keepKey) {
     for (const [key, bucket] of buckets) {
-      if (key !== keepKey && time - bucket.lastSentAt >= windowMs) buckets.delete(key);
+      if (key !== keepKey && time - bucket.lastSentAt >= windowMs) {
+        if (bucket.suppressed > 0) remember(key, bucket.suppressed);
+        buckets.delete(key);
+      }
     }
     while (serverSentAt.length && time - serverSentAt[0] >= hourMs) serverSentAt.shift();
     while (clientSentAt.length && time - clientSentAt[0] >= hourMs) clientSentAt.shift();
@@ -123,7 +142,7 @@ export function createErrorAlerter({
 
   function notify(report) {
     try {
-      if (!enabled() || typeof send !== 'function') return;
+      if (!enabled() || typeof send !== 'function') return { alerted: false };
       const time = now();
       const source = report?.source === 'client' ? 'client' : 'server';
       const code = source === 'client' ? clientAlertCode(report?.code) : alertCode(report?.code);
@@ -135,18 +154,20 @@ export function createErrorAlerter({
       const bucket = buckets.get(key);
       if (bucket && time - bucket.lastSentAt < windowMs) {
         bucket.suppressed += 1;
-        return;
+        return { alerted: bucket.sent === true };
       }
-      if (!bucket && buckets.size >= maxKeys) return;
+      if (!bucket && buckets.size >= maxKeys) return { alerted: false };
       if (stamps.length >= cap) {
-        const current = bucket || { lastSentAt: time, suppressed: 0 };
+        const current = bucket || { lastSentAt: time, suppressed: 0, sent: false };
         current.suppressed += 1;
         current.lastSentAt = time;
+        current.sent = false;
         buckets.set(key, current);
-        return;
+        return { alerted: false };
       }
-      const suppressed = bucket?.suppressed || 0;
-      buckets.set(key, { lastSentAt: time, suppressed: 0 });
+      const suppressed = Math.min(maxSuppressed, (bucket?.suppressed || 0) + (carried.get(key) || 0));
+      carried.delete(key);
+      buckets.set(key, { lastSentAt: time, suppressed: 0, sent: true });
       stamps.push(time);
       const message = buildErrorAlert({
         source,
@@ -157,12 +178,23 @@ export function createErrorAlerter({
         suppressed,
       });
       try {
-        Promise.resolve(send(message)).catch(logSkip);
+        const result = send(message);
+        if (result === false) {
+          stamps.pop();
+          buckets.set(key, { lastSentAt: time, suppressed, sent: false });
+          return { alerted: false };
+        }
+        Promise.resolve(result).catch(logSkip);
       } catch {
+        stamps.pop();
+        buckets.set(key, { lastSentAt: time, suppressed, sent: false });
         logSkip();
+        return { alerted: false };
       }
+      return { alerted: true };
     } catch {
       logSkip();
+      return { alerted: false };
     }
   }
 

@@ -95,8 +95,11 @@ test('maintenance and catalog-outage flags stay off unless explicitly enabled', 
   assert.equal(testHooksEnabled({ NODE_ENV: 'production' }), false);
   assert.equal(testHooksEnabled({ NODE_ENV: 'test' }), true);
   assert.equal(catalogOutageEnabled({ NODE_ENV: 'production', SEO_CATALOG_OUTAGE: 'true' }), false);
+  assert.equal(catalogOutageEnabled({ NODE_ENV: 'development', SEO_CATALOG_OUTAGE: '1' }), false);
+  assert.equal(catalogOutageEnabled({ SEO_CATALOG_OUTAGE: 'true' }), false);
   assert.equal(catalogOutageEnabled({ NODE_ENV: 'test', SEO_CATALOG_OUTAGE: ' TRUE ' }), true);
   assert.equal(catalogOutageEnabled({ NODE_ENV: 'test', SEO_CATALOG_OUTAGE: 'false' }), false);
+  assert.equal(catalogOutageEnabled({ NODE_ENV: 'test' }), false);
   assert.equal(maintenanceAssetPath('/assets/app.js'), true);
   assert.equal(maintenanceAssetPath('/robots.txt'), true);
   assert.equal(maintenanceAssetPath('/faq/'), false);
@@ -258,12 +261,21 @@ test('live 5xx, 404, client-error, and sitemap routes stay PII-free', async () =
     assert.match(english, /Something went wrong/);
     assert.match(english, /Our team can use this reference ID to look into it/);
     assert.match(renderStatusPage({ kind: 'oops', locale: 'en', refId, alerts: true }), /automatically sent to our team/);
+    assert.match(statusModel({ kind: 'oops', locale: 'en', reportState: 'sent', alerts: true, alerted: true }).lead, /automatically sent to our team/);
+    assert.match(statusModel({ kind: 'oops', locale: 'en', reportState: 'sent', alerts: true, alerted: false }).lead, /Our team can use this reference ID to look into it/);
+    assert.doesNotMatch(statusModel({ kind: 'oops', locale: 'en', reportState: 'sent', alerts: true, alerted: false }).lead, /automatically sent/);
+    assert.match(statusModel({ kind: 'oops', locale: 'en', reportState: 'sent', alerts: false, alerted: true }).lead, /Our team can use this reference ID to look into it/);
+    assert.match(statusModel({ kind: 'oops', locale: 'es', reportState: 'sent', alerts: true, alerted: false }).lead, /Nuestro equipo puede usar este ID de referencia para revisarlo/);
+    assert.match(statusModel({ kind: 'oops', locale: 'es', reportState: 'sent', alerts: true, alerted: true }).lead, /Enviamos automáticamente/);
+    assert.match(statusModel({ kind: 'oops', locale: 'en', reportState: 'sent', alerts: true, alerted: false }).lead, /support@courtordered\.me/);
+    assert.match(statusModel({ kind: 'oops', locale: 'es', reportState: 'sent', alerts: true, alerted: false }).lead, /support@courtordered\.me/);
     const pendingOff = statusModel({ kind: 'oops', locale: 'en', reportState: 'pending', alerts: false });
     assert.match(pendingOff.lead, /Our team can use this reference ID to look into it/);
     assert.doesNotMatch(pendingOff.lead, /sending an error report/);
     assert.match(statusModel({ kind: 'oops', locale: 'es', reportState: 'failed', alerts: false }).lead, /Nuestro equipo puede usar este ID de referencia/);
     assert.match(statusModel({ kind: 'oops', locale: 'en', reportState: 'pending', alerts: true }).lead, /sending an error report to our team now/);
     assert.match(english, /content="noindex"/);
+    assert.equal((english.match(/name="co-error-alerts"/g) || []).length, 1);
     assert.doesNotMatch(english, /super-secret-value|ada@example\.com|sekrit-token/);
     const spanish = await fetch(base + '/es/__test/error');
     assert.equal(spanish.status, 500);
@@ -283,6 +295,8 @@ test('live 5xx, 404, client-error, and sitemap routes stay PII-free', async () =
     assert.equal(missing.status, 404);
     assert.equal(missing.headers.get('cache-control'), 'no-store');
     assert.match(missingHtml, /content="noindex"/);
+    assert.equal((missingHtml.match(/name="co-error-alerts"/g) || []).length, 1);
+    assert.match(missingHtml, /name="co-error-alerts" content="off"/);
     assert.match(missingHtml, /We can't find that page/);
     assert.match(missingHtml, /href="\/courses\/"/);
     assert.match(missingHtml, /href="\/faq\/"/);
@@ -293,11 +307,13 @@ test('live 5xx, 404, client-error, and sitemap routes stay PII-free', async () =
     assert.equal(missingEs.status, 404);
     assert.match(missingEsHtml, /No encontramos esa página/);
     assert.match(missingEsHtml, /Explorar cursos/);
+    assert.equal((missingEsHtml.match(/name="co-error-alerts"/g) || []).length, 1);
     const privacy = await fetch(base + '/privacy');
     const privacyHtml = await privacy.text();
     assert.equal(privacy.status, 200);
     assert.match(privacyHtml, /id="root"/);
     assert.match(privacyHtml, /name="co-test-hooks" content="enabled"/);
+    assert.equal((privacyHtml.match(/name="co-error-alerts"/g) || []).length, 1);
 
     const report = await fetch(base + '/api/client-error', {
       method: 'POST',
@@ -317,7 +333,7 @@ test('live 5xx, 404, client-error, and sitemap routes stay PII-free', async () =
       }),
     });
     assert.equal(report.status, 202);
-    assert.deepEqual(await report.json(), { ok: true, refId });
+    assert.deepEqual(await report.json(), { ok: true, refId, alerted: false });
     const loggedText = await waitForOutput(server, refId);
     const logged = loggedText.split('\n').map(line => {
       try { return JSON.parse(line); } catch { return null; }
@@ -398,6 +414,7 @@ test('maintenance mode returns 503 pages, keeps health and assets available, and
     assert.equal(home.headers.get('retry-after'), '300');
     assert.equal(home.headers.get('cache-control'), 'no-store');
     assert.match(homeHtml, /content="noindex"/);
+    assert.equal((homeHtml.match(/name="co-error-alerts"/g) || []).length, 1);
     assert.match(homeHtml, /Under maintenance/);
     assert.match(homeHtml, /href="tel:988"/);
     assert.match(homeHtml, /CourtOrdered/);
@@ -451,8 +468,30 @@ test('in-process client-error handler drops unexpected fields', async () => {
       body: JSON.stringify({ code: 'CLIENT_RENDER', route: '/x?email=ada@example.com', locale: 'en', refId, cookie: 'secret' }),
     });
     assert.equal(response.status, 202);
+    assert.deepEqual(await response.json(), { ok: true, refId, alerted: false });
     assert.equal(logged[0].route, '/x');
     assert.equal(Object.hasOwn(logged[0], 'cookie'), false);
+    const alerting = express();
+    alerting.use(express.json({ limit: '2kb' }));
+    alerting.post('/api/client-error', createClientErrorHandler({
+      log: () => {},
+      address: () => '203.0.113.8',
+      onAccepted: () => ({ alerted: true }),
+    }));
+    const alertingServer = await new Promise(resolve => {
+      const listening = alerting.listen(0, '127.0.0.1', () => resolve(listening));
+    });
+    try {
+      const alerted = await fetch('http://127.0.0.1:' + alertingServer.address().port + '/api/client-error', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: 'CLIENT_RENDER', route: '/faq/', locale: 'es', refId }),
+      });
+      assert.equal(alerted.status, 202);
+      assert.deepEqual(await alerted.json(), { ok: true, refId, alerted: true });
+    } finally {
+      await new Promise(resolve => alertingServer.close(resolve));
+    }
     assert.equal(logged[0].userAgent.includes('ada@example.com'), false);
   } finally {
     await new Promise(resolve => server.close(resolve));
