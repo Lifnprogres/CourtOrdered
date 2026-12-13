@@ -29,8 +29,12 @@ function StatusCard({ model, onRetry }) {
   );
 }
 
-export function StatusScreen({ kind, locale, path = '/', refId = '', reportState = 'sent', embedded = false, onRetry }) {
-  const model = statusModel({ kind, locale, path, refId, reportState });
+function alertsFromDocument() {
+  return typeof document !== 'undefined' && document.querySelector('meta[name="co-error-alerts"]')?.content === 'on';
+}
+
+export function StatusScreen({ kind, locale, path = '/', refId = '', reportState = 'sent', embedded = false, onRetry, alerts }) {
+  const model = statusModel({ kind, locale, path, refId, reportState, alerts: alerts ?? alertsFromDocument() });
   useEffect(() => {
     if (embedded) return undefined;
     const previousTitle = document.title;

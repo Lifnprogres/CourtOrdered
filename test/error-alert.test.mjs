@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import express from 'express';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
-import { buildErrorAlert, createErrorAlerter, errorAlertsEnabled } from '../error-alert.mjs';
+import { alertRecipientWarning, alertsConfigured, buildErrorAlert, createErrorAlerter, errorAlertsEnabled, parseAlertRecipients } from '../error-alert.mjs';
+import { createStorage } from '../storage.mjs';
 
 const refId = '11111111-1111-4111-8111-111111111111';
 
@@ -103,6 +108,158 @@ test('error alerts stop after 20 an hour and count the ones held back', () => {
   assert.equal(sent.length, 21);
   assert.match(sent[20], /similar errors suppressed/);
   assert.doesNotMatch(sent.join('\n'), /@|password|stack/);
+});
+
+test('varied client reports cannot use up the server alert budget', () => {
+  const sent = [];
+  let clock = Date.parse('2026-12-13T18:00:00.000Z');
+  const alerter = createErrorAlerter({
+    send: message => sent.push(message.text),
+    enabled: () => true,
+    now: () => clock,
+    windowMs: 0,
+    clientCap: 3,
+    globalCap: 20,
+  });
+  for (let index = 0; index < 12; index += 1) {
+    alerter.notify({
+      source: 'client',
+      code: index % 2 === 0 ? 'CLIENT_RENDER' : 'injected-' + index,
+      route: '/page/' + index + '?email=ada@example.com',
+      refId,
+      timestamp: new Date(clock).toISOString(),
+    });
+  }
+  const clientAlerts = sent.filter(text => text.startsWith('Source: client'));
+  assert.equal(clientAlerts.length, 3);
+  assert.ok(clientAlerts.every(text => /Code: CLIENT_RENDER|Code: CLIENT_OTHER/.test(text)));
+  assert.doesNotMatch(clientAlerts.join('\n'), /ada@example\.com|injected-/);
+  alerter.notify({ source: 'server', code: '42601', route: '/api/catalog', refId, timestamp: new Date(clock).toISOString() });
+  assert.equal(sent.filter(text => text.startsWith('Source: server')).length, 1);
+});
+
+test('client alerts with the same code share one dedupe bucket', () => {
+  const sent = [];
+  const alerter = createErrorAlerter({
+    send: message => sent.push(message.text),
+    enabled: () => true,
+    now: () => Date.parse('2026-12-13T18:00:00.000Z'),
+  });
+  alerter.notify({ source: 'client', code: 'CLIENT_RENDER', route: '/a', refId, timestamp: '2026-12-13T18:00:00.000Z' });
+  alerter.notify({ source: 'client', code: 'CLIENT_RENDER', route: '/b/abcdefghijklmnopqrstuvwxyz0123456789', refId, timestamp: '2026-12-13T18:00:00.000Z' });
+  assert.equal(sent.length, 1);
+});
+
+test('a full dedupe map does not evict an active server bucket', () => {
+  const sent = [];
+  const alerter = createErrorAlerter({
+    send: message => sent.push(message.text),
+    enabled: () => true,
+    now: () => Date.parse('2026-12-13T18:00:00.000Z'),
+    maxKeys: 2,
+  });
+  const stamp = '2026-12-13T18:00:00.000Z';
+  alerter.notify({ source: 'server', code: '42601', route: '/api/a', refId, timestamp: stamp });
+  alerter.notify({ source: 'server', code: '42601', route: '/api/b', refId, timestamp: stamp });
+  alerter.notify({ source: 'server', code: '42601', route: '/api/c', refId, timestamp: stamp });
+  alerter.notify({ source: 'server', code: '42601', route: '/api/a', refId, timestamp: stamp });
+  assert.equal(sent.length, 2);
+  assert.equal(alerter.size(), 2);
+});
+
+test('alert recipients accept a comma list and warn without printing addresses', () => {
+  const warnings = [];
+  assert.deepEqual(parseAlertRecipients(undefined, () => warnings.push('x')), ['support@courtordered.me']);
+  assert.equal(warnings.length, 0);
+  const mixed = parseAlertRecipients(' not-an-email , support@courtordered.me , also-bad ', () => warnings.push(alertRecipientWarning));
+  assert.deepEqual(mixed, ['support@courtordered.me']);
+  assert.equal(warnings.length, 1);
+  assert.doesNotMatch(warnings[0], /@|not-an-email|also-bad/);
+  assert.equal(parseAlertRecipients('').length, 0);
+  const ready = {
+    NODE_ENV: 'production',
+    ENABLE_EMAIL: 'true',
+    RESEND_API_KEY: 're_test',
+    EMAIL_FROM: 'from@courtordered.me',
+  };
+  assert.equal(alertsConfigured(ready), true);
+  assert.equal(alertsConfigured({ ...ready, RESEND_API_KEY: '' }), false);
+  assert.equal(alertsConfigured({ ...ready, NODE_ENV: 'test', ERROR_ALERTS_ENABLED: 'true' }), false);
+  assert.equal(alertsConfigured({ ...ready, MAINTENANCE_MODE: '1' }), false);
+});
+
+test('a failed write still commits its alert outside the request transaction', async () => {
+  const queries = [];
+  class Pool {
+    constructor(config) { this.name = config.application_name; }
+    on() {}
+    async end() {}
+    query(config) {
+      const text = typeof config === 'string' ? config : config.text;
+      queries.push({ pool: this.name, text, client: 'pool' });
+      if (/jsonb_typeof/.test(text)) {
+        return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
+      }
+      return { rowCount: 0, rows: [] };
+    }
+    async connect() {
+      const client = new EventEmitter();
+      client.id = this.name + '-' + (queries.length + 1);
+      client.release = () => { client.released = true; };
+      client.query = config => {
+        const text = typeof config === 'string' ? config : config.text;
+        queries.push({ pool: this.name, text, client: client.id });
+        if (/SELECT snapshot FROM/.test(text)) {
+          return Promise.resolve({ rowCount: 1, rows: [{ snapshot: { users: {}, sessions: {}, courses: {}, orders: {} } }] });
+        }
+        return Promise.resolve({ rowCount: 1, rows: [] });
+      };
+      return client;
+    }
+  }
+  const previous = process.env.DATABASE_URL;
+  process.env.DATABASE_URL = 'postgres://courtordered:courtordered@127.0.0.1:5432/courtordered';
+  let storage;
+  let server;
+  try {
+    storage = await createStorage(path.join(os.tmpdir(), 'co-detached-alert.json'), {
+      users: {}, sessions: {}, courses: {}, orders: {}, supportThreads: {},
+    }, undefined, { Pool });
+    const app = express();
+    app.use(express.json());
+    app.use('/api', storage.middleware);
+    app.post('/api/fail', async (_req, res) => {
+      await storage.enqueueDetachedEmail({
+        id: refId, from: 'from@courtordered.me', to: 'support@courtordered.me',
+        subject: 'CourtOrdered.me error Error', text: 'Source: server', html: '<p>Source: server</p>',
+        attempts: 0, next: Date.now(),
+      });
+      res.status(500).json({ error: 'failed' });
+    });
+    server = await new Promise(resolve => {
+      const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
+    });
+    const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/fail', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+    });
+    assert.equal(response.status, 500);
+    const inserts = queries.filter(entry => /INSERT INTO email_outbox/.test(entry.text));
+    assert.equal(inserts.length, 1);
+    assert.doesNotMatch(inserts[0].text, /courtordered_state/);
+    const insertClient = inserts[0].client;
+    assert.notEqual(insertClient, 'pool');
+    const sameClient = queries.filter(entry => entry.client === insertClient).map(entry => entry.text);
+    assert.ok(sameClient.includes('COMMIT'));
+    assert.equal(sameClient.includes('ROLLBACK'), false);
+    const rolledBack = queries.filter(entry => entry.text === 'ROLLBACK');
+    assert.ok(rolledBack.length >= 1);
+    assert.ok(rolledBack.every(entry => entry.client !== insertClient));
+  } finally {
+    if (server) await new Promise(resolve => server.close(resolve));
+    await storage?.close?.();
+    if (previous === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = previous;
+  }
 });
 
 test('a failed alert is logged once and does not throw', async () => {

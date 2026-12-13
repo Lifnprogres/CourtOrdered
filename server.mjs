@@ -15,8 +15,8 @@ import { applySecurityHeaders } from './src/security-headers.mjs';
 import { configureEmail } from './email.mjs';
 import { apiErrorLogFields, handleApiError, requestLogPath } from './api-error.mjs';
 import { createClientErrorHandler } from './client-error.mjs';
-import { createErrorAlerter, errorAlertsEnabled, setErrorAlerter } from './error-alert.mjs';
-import { handleServerError, testServerError, withTestHooks } from './server-error.mjs';
+import { alertsConfigured, createErrorAlerter, errorAlertsEnabled, parseAlertRecipients, alertRecipientWarning, setErrorAlerter } from './error-alert.mjs';
+import { handleServerError, testServerError, withAlertFlag, withTestHooks } from './server-error.mjs';
 import { localeFromPath } from './src/site-routes.mjs';
 import { maintenanceAssetPath, renderStatusPage, statusLocale } from './src/status-pages.mjs';
 import { catalogOutageEnabled, maintenanceEnabled, testHooksEnabled } from './src/runtime-flags.mjs';
@@ -55,12 +55,11 @@ if(command==='admin'){
 }
 const mailer=configureEmail(storage,base);
 let errorAlertLogged = false;
+const alertRecipients = parseAlertRecipients(process.env.ERROR_ALERT_TO, () => console.error(alertRecipientWarning));
 function queueErrorAlert(message) {
-  if (process.env.ENABLE_EMAIL !== 'true') return;
-  const from = process.env.EMAIL_FROM?.trim();
-  const to = String(process.env.ERROR_ALERT_TO || 'support@courtordered.me').trim();
-  if (!from || typeof storage.enqueueEmail !== 'function' || !/^\S+@\S+\.\S+$/.test(to)) return;
-  return storage.enqueueEmail({
+  if (!alertsConfigured() || typeof storage.enqueueDetachedEmail !== 'function') return;
+  const from = process.env.EMAIL_FROM.trim();
+  return Promise.all(alertRecipients.map(to => storage.enqueueDetachedEmail({
     id: crypto.randomUUID(),
     from,
     to,
@@ -69,7 +68,7 @@ function queueErrorAlert(message) {
     html: message.html,
     attempts: 0,
     next: Date.now(),
-  }).catch(error => {
+  }))).catch(() => {
     if (errorAlertLogged) return;
     errorAlertLogged = true;
     console.error('Error alert skipped');
@@ -656,12 +655,12 @@ function sendCatalogOutage(res, type = 'html', locale = 'en', route = '/catalog'
     timestamp: new Date().toISOString(),
     name: 'Error',
   }));
-  res.type('html').send(renderStatusPage({ kind: 'oops', locale, refId, path: route }));
+  res.type('html').send(renderStatusPage({ kind: 'oops', locale, refId, path: route, alerts: alertsConfigured() }));
 }
 async function sendDocument(res, status, route, catalog) {
   const shell = await readIndexShell();
   res.status(status).set('Cache-Control', 'no-store').set('Content-Type', 'text/html; charset=utf-8');
-  res.send(withTestHooks(injectDocument(shell, route, catalog)));
+  res.send(withAlertFlag(withTestHooks(injectDocument(shell, route, catalog)), alertsConfigured()));
 }
 app.get('/robots.txt', (_req, res) => {
   res.status(200).set('Content-Type', 'text/plain; charset=utf-8').send(renderRobots());

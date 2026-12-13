@@ -397,7 +397,7 @@ test('oops, maintenance, and bilingual 404 pages', async ({ page }) => {
   expect(payload.refId).toMatch(/^[0-9a-f-]{36}$/);
   expect(Object.keys(payload).sort()).toEqual(['code', 'locale', 'refId', 'route']);
   await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
-  await expect(page.getByText(/automatically sent/i)).toBeVisible();
+  await expect(page.getByText('Our team can use this reference ID to look into it.')).toBeVisible();
   await expect(page.getByText(payload.refId)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeFocused();
   await expect(page.getByRole('link', { name: 'support@courtordered.me' })).toHaveAttribute('href', 'mailto:support@courtordered.me');

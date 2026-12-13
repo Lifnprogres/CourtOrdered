@@ -23,6 +23,7 @@ const COPY = {
       eyebrow: 'Oops',
       title: 'Something went wrong',
       lead: "An error report was automatically sent to our team, and we're working on fixing it as soon as we can. If you need help, email support@courtordered.me and include this reference ID.",
+      leadOffline: 'Our team can use this reference ID to look into it. If you need help, email support@courtordered.me and include this reference ID.',
       leadPending: 'We are sending an error report to our team now.',
       leadFailed: 'We could not send the error report automatically. Email support@courtordered.me and include this reference ID.',
       reference: 'Reference ID:',
@@ -35,6 +36,7 @@ const COPY = {
       eyebrow: 'Ups',
       title: 'Algo salió mal',
       lead: 'Enviamos automáticamente un informe del error a nuestro equipo y estamos trabajando para corregirlo lo antes posible. Si necesitas ayuda, escribe a support@courtordered.me e incluye este ID de referencia.',
+      leadOffline: 'Nuestro equipo puede usar este ID de referencia para revisarlo. Si necesitas ayuda, escribe a support@courtordered.me e incluye este ID de referencia.',
       leadPending: 'Estamos enviando un informe del error a nuestro equipo.',
       leadFailed: 'No pudimos enviar el informe del error automáticamente. Escribe a support@courtordered.me e incluye este ID de referencia.',
       reference: 'ID de referencia:',
@@ -164,10 +166,15 @@ export function faqPath(locale) {
 }
 
 export function safeStatusPath(value) {
-  const raw = String(value ?? '/').split('?')[0].split('#')[0];
-  if (!raw || /\\|[\u0000-\u001f\u007f]/.test(raw)) return '/';
-  const collapsed = raw.replace(/^\/+/, '/');
-  if (!collapsed.startsWith('/') || collapsed.includes('//') || collapsed.includes(':') || collapsed.includes('@')) return '/';
+  let raw = String(value ?? '/').split('?')[0].split('#')[0];
+  try {
+    raw = decodeURIComponent(raw.replace(/\+/g, ' '));
+  } catch {
+    return '/';
+  }
+  if (!raw || /\\|[\u0000-\u001f\u007f]/.test(raw) || /%(?:2f|5c|09|0a)/i.test(raw)) return '/';
+  const collapsed = raw.replace(/^[/\\]+/, '/');
+  if (!collapsed.startsWith('/') || collapsed.includes('//') || collapsed.includes('\\') || collapsed.includes(':') || collapsed.includes('@')) return '/';
   const path = normalizePath(collapsed);
   if (!path.startsWith('/') || path.startsWith('//')) return '/';
   return path;
@@ -191,7 +198,7 @@ export function statusLocale(pathname) {
   return localeFromPath(pathname) === 'es' ? 'es' : 'en';
 }
 
-export function statusModel({ kind = 'oops', locale = 'en', path = '/', refId = '', reportState = 'sent' } = {}) {
+export function statusModel({ kind = 'oops', locale = 'en', path = '/', refId = '', reportState = 'sent', alerts = false } = {}) {
   const lang = locale === 'es' ? 'es' : 'en';
   const pageKind = COPY[kind] ? kind : 'oops';
   const copy = COPY[pageKind][lang];
@@ -203,7 +210,7 @@ export function statusModel({ kind = 'oops', locale = 'en', path = '/', refId = 
       ? copy.leadPending
       : reportState === 'failed'
         ? copy.leadFailed
-        : copy.lead;
+        : alerts ? copy.lead : copy.leadOffline;
   const actions = pageKind === 'not-found'
     ? [
       { href: homePath(lang), label: copy.home, primary: true },
@@ -256,7 +263,8 @@ export function renderStatusFragment(options) {
 export function renderStatusPage(options) {
   const model = statusModel(options);
   const fragment = renderStatusFragment(options);
-  return `<!doctype html><html lang="${model.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHtml(model.copy.documentTitle)}</title><link rel="stylesheet" href="${FONT}"></head><body>${fragment}</body></html>`;
+  const alerts = options.alerts === true ? 'on' : 'off';
+  return `<!doctype html><html lang="${model.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="co-error-alerts" content="${alerts}"><title>${escapeHtml(model.copy.documentTitle)}</title><link rel="stylesheet" href="${FONT}"></head><body>${fragment}</body></html>`;
 }
 
 export function clientTestCrashRequested(doc = globalThis.document, href = globalThis.location?.href) {

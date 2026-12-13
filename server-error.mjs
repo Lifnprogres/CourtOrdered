@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { requestLogPath } from './api-error.mjs';
-import { reportServerError } from './error-alert.mjs';
+import { alertsConfigured, reportServerError } from './error-alert.mjs';
 import { localeFromPath } from './src/site-routes.mjs';
 import { renderStatusPage } from './src/status-pages.mjs';
 import { testHooksEnabled } from './src/runtime-flags.mjs';
@@ -71,7 +71,15 @@ export function handleServerError(error, req, res, next) {
     locale: localeFromPath(req.path),
     refId: record.refId,
     path: record.route,
+    alerts: alertsConfigured(),
   }));
+}
+
+export function withAlertFlag(html, enabled) {
+  const meta = '<meta name="co-error-alerts" content="' + (enabled ? 'on' : 'off') + '">';
+  if (String(html).includes('name="co-error-alerts"')) return html;
+  if (String(html).includes('</head>')) return String(html).replace('</head>', () => meta + '</head>');
+  return html;
 }
 
 export function withTestHooks(html, env = process.env) {

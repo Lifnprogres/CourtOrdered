@@ -104,6 +104,13 @@ test('maintenance and catalog-outage flags stay off unless explicitly enabled', 
   assert.equal(maintenanceAssetPath('/api/admin/refund-evidence/x.png'), false);
   assert.equal(pathForLocale('//evil.com/x', 'en'), '/evil.com/x');
   assert.equal(pathForLocale('/\\evil.com/x', 'en'), '/');
+  assert.equal(pathForLocale('%2F%2Fevil.com/x', 'en'), '/evil.com/x');
+  assert.equal(pathForLocale('%5Cevil.com/x', 'en'), '/');
+  assert.equal(pathForLocale('/%09evil.com', 'en'), '/');
+  assert.equal(pathForLocale('/%0Aevil.com', 'en'), '/');
+  for (const sample of ['%2F%2Fevil.com/x', '%5Cevil.com', '/%09evil', '/%0Aevil']) {
+    assert.doesNotMatch(renderStatusPage({ kind: 'oops', locale: 'en', path: sample, refId }), /href="\/\/|\\evil|%2F%2F|%5C|%09|%0A/i);
+  }
   assert.equal(pathForLocale('//evil.com/x', 'es').includes('//evil.com'), false);
   const poisoned = renderStatusPage({ kind: 'oops', locale: 'en', path: '//evil.com/x', refId });
   const slashed = renderStatusPage({ kind: 'maintenance', locale: 'en', path: '/\\evil.com/x' });
@@ -206,7 +213,7 @@ test('the 5xx handler returns sanitized HTML or JSON and never logs secrets', as
     assert.equal(html.headers.get('cache-control'), 'no-store');
     assert.match(page, /<meta name="robots" content="noindex">/);
     assert.match(page, /Algo salió mal/);
-    assert.match(page, /Enviamos automáticamente un informe del error/);
+    assert.match(page, /Nuestro equipo puede usar este ID de referencia para revisarlo/);
     assert.match(page, /ID de referencia:/);
     assert.match(page, /overflow-wrap:anywhere/);
     assert.doesNotMatch(page, /word-break:break-all/);
@@ -249,7 +256,8 @@ test('live 5xx, 404, client-error, and sitemap routes stay PII-free', async () =
     assert.equal(html.status, 500);
     assert.equal(html.headers.get('cache-control'), 'no-store');
     assert.match(english, /Something went wrong/);
-    assert.match(english, /automatically sent/);
+    assert.match(english, /Our team can use this reference ID to look into it/);
+    assert.match(renderStatusPage({ kind: 'oops', locale: 'en', refId, alerts: true }), /automatically sent to our team/);
     assert.match(english, /content="noindex"/);
     assert.doesNotMatch(english, /super-secret-value|ada@example\.com|sekrit-token/);
     const spanish = await fetch(base + '/es/__test/error');
