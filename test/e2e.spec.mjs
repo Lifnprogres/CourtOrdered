@@ -601,7 +601,9 @@ test('bilingual certificates, case numbers, and focus rings', async ({ page }) =
 
   await page.getByLabel('Case number').fill('<script>');
   await page.getByRole('button', { name: 'Save case number' }).click();
-  await expect(page.getByRole('alert')).toContainText('Use only letters, digits, spaces');
+  await expect(page.getByRole('alert')).toContainText('including accented letters');
+  await expect(page.getByLabel('Case number')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.locator('#case-number-error')).toBeVisible();
   await page.getByLabel('Case number').fill('SAMPLE-2026-0001');
   await page.getByRole('button', { name: 'Save case number' }).click();
   await expect(sheet.getByText('Case number: SAMPLE-2026-0001')).toBeVisible();
@@ -613,6 +615,8 @@ test('bilingual certificates, case numbers, and focus rings', async ({ page }) =
   await expect(sheet.getByText('Certificate of Completion')).toBeVisible();
   await expect(sheet.getByText('Número de caso: SAMPLE-2026-0001')).toBeVisible();
   await expect(sheet.getByText('Se certifica que')).toBeVisible();
+  await expect(sheet.locator('[lang="es"]').first()).toBeVisible();
+  await expect(sheet.locator('[lang="en"]').first()).toBeVisible();
   await expect(page.getByText('Consulta, imprime o guarda tus certificados de finalización.')).toBeVisible();
   await expect(page.getByText(/court-ready|court-approved/i)).toHaveCount(0);
 

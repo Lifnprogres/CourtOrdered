@@ -283,11 +283,6 @@ function guardCheckedOutClients(pool) {
   return pool;
 }
 
-const certificateCaseTableSql = `CREATE TABLE IF NOT EXISTS certificate_case_numbers (
-  certificate_id text PRIMARY KEY,
-  case_number text
-)`;
-
 const evidenceTableSql = `CREATE TABLE IF NOT EXISTS refund_evidence (
   id text PRIMARY KEY CHECK (id ~ '^[0-9a-f-]{36}$'),
   mime text NOT NULL,
@@ -459,7 +454,6 @@ export async function createStorage(file, initial, command, options = {}) {
         const user = session ? db.users?.[session.user] : null;
         return user && typeof user === 'object' ? user : null;
       },
-      async mirrorCertificateCaseNumber() {},
       ...evidence };
   }
 
@@ -493,7 +487,6 @@ export async function createStorage(file, initial, command, options = {}) {
       await pool.query(`CREATE TABLE IF NOT EXISTS ${table}
         (id integer PRIMARY KEY CHECK (id = 1), snapshot jsonb NOT NULL)`);
       await pool.query(evidenceTableSql);
-      await pool.query(certificateCaseTableSql);
       await pool.query(sessionsTableSql);
       await pool.query(profilesTableSql);
       await pool.query(emailOutboxTableSql);
@@ -543,7 +536,6 @@ export async function createStorage(file, initial, command, options = {}) {
     if (!rowCount) throw new Error('Initialize or import PostgreSQL before starting CourtOrdered');
   } else {
     await pool.query(evidenceTableSql);
-    await pool.query(certificateCaseTableSql);
     await pool.query(sessionsTableSql);
     await pool.query(profilesTableSql);
     await pool.query(emailOutboxTableSql);
@@ -1109,14 +1101,6 @@ export async function createStorage(file, initial, command, options = {}) {
     close: () => {
       if (failedEmailTimer) clearInterval(failedEmailTimer);
       return Promise.all([pool.end(), readPool.end()]);
-    },
-    async mirrorCertificateCaseNumber(certificateId, caseNumber) {
-      if (typeof certificateId !== 'string' || !certificateId || certificateId.length > 80) return;
-      await pool.query(
-        `INSERT INTO certificate_case_numbers (certificate_id, case_number) VALUES ($1, $2)
-         ON CONFLICT (certificate_id) DO UPDATE SET case_number = EXCLUDED.case_number`,
-        [certificateId, caseNumber],
-      );
     },
     ...postgresEvidenceApi(pool, readPool),
   };

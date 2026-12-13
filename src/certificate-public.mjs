@@ -1,3 +1,30 @@
+import { localizeCourseTitle } from './lesson-language.mjs';
+import { slugify } from './site-routes.mjs';
+import { spanishLabelForSlug, storeText } from './store-language.js';
+
+function translatedName(label) {
+  if (!label) return '';
+  const fromStore = storeText('es', label);
+  if (fromStore !== label) return fromStore;
+  const fromTitles = localizeCourseTitle(label, 'es');
+  return fromTitles !== label ? fromTitles : '';
+}
+
+export function spanishCourseTitle(cert) {
+  const english = cert?.courseTitle || cert?.title || '';
+  const stored = cert?.courseTitleEs || cert?.titleEs;
+  if (stored) return { text: stored, lang: 'es' };
+  const fromTitle = translatedName(english);
+  if (fromTitle) return { text: fromTitle, lang: 'es' };
+  if (cert?.category && cert.category !== english) {
+    const fromCategory = translatedName(cert.category);
+    if (fromCategory) return { text: fromCategory, lang: 'es' };
+  }
+  const fromSlug = spanishLabelForSlug(cert?.courseSlug || slugify(english));
+  if (fromSlug) return { text: fromSlug, lang: 'es' };
+  return { text: english, lang: 'en' };
+}
+
 export function publicCertificate(cert) {
   if (!cert || typeof cert !== 'object') return cert;
   const safe = {

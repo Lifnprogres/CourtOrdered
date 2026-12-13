@@ -8,7 +8,7 @@ import test from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { caseNumberErrors, normalizeCaseNumber } from '../src/case-number.mjs';
-import { buildCertificate, publicCertificate, verifyCertificateLocale, certificateDisplayLocale } from '../src/certificate-public.mjs';
+import { buildCertificate, publicCertificate, spanishCourseTitle, verifyCertificateLocale, certificateDisplayLocale } from '../src/certificate-public.mjs';
 import { courseCanIssue, legacyRegulatedTopics, regulatedTopicSet } from '../src/eligibility.mjs';
 import { storeText } from '../src/store-language.js';
 
@@ -26,6 +26,7 @@ test('case number validation trims, caps length, and rejects other characters', 
   assert.equal(normalizeCaseNumber('ok_name').error, caseNumberErrors.charset);
   assert.equal(normalizeCaseNumber(12).error, caseNumberErrors.charset);
   assert.deepEqual(normalizeCaseNumber('AB-12 / 3.4 #5 (6):7'), { ok: true, value: 'AB-12 / 3.4 #5 (6):7' });
+  assert.deepEqual(normalizeCaseNumber('Núñez-2026'), { ok: true, value: 'Núñez-2026' });
 });
 
 test('certificate text is escaped and case numbers stay off the public certificate', () => {
@@ -91,6 +92,12 @@ test('certificate copy and focus rules stay neutral and visible', () => {
   assert.equal(storeText('es', 'has successfully completed all required coursework, instructional hours, and knowledge checkpoints for'), 'ha completado satisfactoriamente todo el trabajo requerido del curso, las horas lectivas y los controles de conocimientos de');
   assert.equal(storeText('es', '{count} Instructional Hours Completed'), '{count} horas lectivas completadas');
   assert.equal(storeText('es', 'Case number'), 'Número de caso');
+  assert.equal(storeText('es', 'Try again in one minute'), 'Hay demasiadas solicitudes. Espera un minuto e inténtalo de nuevo.');
+  assert.equal(storeText('es', 'The service is temporarily unavailable. Please try again.'), 'El servicio no está disponible temporalmente. Inténtalo de nuevo.');
+  assert.equal(storeText('es', 'Use only letters (including accented letters), digits, spaces, and - / . # ( ) :'), 'Usa solo letras (incluidas las acentuadas), dígitos, espacios y - / . # ( ) :');
+  assert.deepEqual(spanishCourseTitle({ courseTitle: 'Anger Management' }), { text: 'Manejo de la ira', lang: 'es' });
+  assert.deepEqual(spanishCourseTitle({ courseTitle: 'anger-management', courseSlug: 'anger-management' }), { text: 'Manejo de la ira', lang: 'es' });
+  assert.deepEqual(spanishCourseTitle({ courseTitle: 'Untitled sample course' }), { text: 'Untitled sample course', lang: 'en' });
   const portal = fs.readFileSync(path.join(root, 'src/design/client/ClientPortal.jsx'), 'utf8');
   assert.doesNotMatch(portal, /court-ready|court-approved|official/i);
   const css = fs.readFileSync(path.join(root, 'src/design/portals.css'), 'utf8') + fs.readFileSync(path.join(root, 'src/design/store.css'), 'utf8');
@@ -101,8 +108,17 @@ test('certificate copy and focus rules stay neutral and visible', () => {
   const integration = fs.readFileSync(path.join(root, 'src/design/integration.css'), 'utf8');
   assert.match(integration, /\.catalog-topic h1\[tabindex="-1"\]:focus-visible \{ outline: none; \}/);
   const storage = fs.readFileSync(path.join(root, 'storage.mjs'), 'utf8');
-  assert.match(storage, /CREATE TABLE IF NOT EXISTS certificate_case_numbers \(\s*certificate_id text PRIMARY KEY,\s*case_number text\s*\)/);
-  assert.doesNotMatch(storage, /certificate_case_numbers \([\s\S]*case_number text NOT NULL/);
+  const server = fs.readFileSync(path.join(root, 'server.mjs'), 'utf8');
+  assert.doesNotMatch(storage + server, /certificate_case_numbers|mirrorCertificateCaseNumber/);
+  const sheet = fs.readFileSync(path.join(root, 'src/design/client/CertificateSheet.jsx'), 'utf8');
+  const main = fs.readFileSync(path.join(root, 'src/main.jsx'), 'utf8');
+  assert.match(sheet, /lang="es"/);
+  assert.match(sheet, /lang="en"/);
+  assert.match(main, /lang="es"/);
+  assert.match(main, /lang="en"/);
+  assert.match(portal, /aria-invalid=\{caseError \? 'true' : undefined\}/);
+  assert.match(portal, /aria-describedby=\{caseError \? 'case-number-help case-number-error' : 'case-number-help'\}/);
+  assert.match(portal, /id="case-number-error"/);
 });
 
 function startServer(env) {
@@ -152,7 +168,7 @@ test('only the certificate owner can save a case number, and verify omits it', a
       'order-owner': {
         id: 'order-owner', user: 'owner', paid: true, method: 'stripe', amount: 400, index: 1, elapsed: 0, locale: 'es',
         course: { id: 'anger-4', title: 'Anger Management', titleEs: 'Manejo de la ira', hours: 4, demo: false, category: 'Anger Management', lessons: [{ title: 'Hour', minutes: 60 }] },
-        cert: { id: '00000000-0000-4000-8000-000000000000', name: 'Sample Client', title: 'Anger Management', titleEs: 'Manejo de la ira', hours: 4, demo: false, date: '2026-12-01', language: 'es', caseNumber: 'SHOULD-NOT-LEAK' },
+        cert: { id: '00000000-0000-4000-8000-000000000000', name: 'Sample Client', title: 'Anger Management', titleEs: 'Manejo de la ira', hours: 4, demo: false, date: '2026-12-01', language: 'es' },
       },
     },
   }));
@@ -183,23 +199,30 @@ test('only the certificate owner can save a case number, and verify omits it', a
     });
     assert.equal(saved.status, 200);
     assert.deepEqual(await saved.json(), { caseNumber: 'SAMPLE-2026-0001' });
+    const stored = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
+    assert.equal(stored.orders['order-owner'].caseNumber, 'SAMPLE-2026-0001');
+    assert.equal(stored.orders['order-owner'].cert.caseNumber, undefined);
     const verify = await fetch(base + '/api/verify/00000000-0000-4000-8000-000000000000');
     const body = await verify.json();
     assert.equal(verify.status, 200);
     assert.equal(body.caseNumber, undefined);
     assert.equal(body.language, 'es');
     assert.equal(JSON.stringify(body).includes('SAMPLE-2026-0001'), false);
-    assert.equal(JSON.stringify(body).includes('SHOULD-NOT-LEAK'), false);
     const cleared = await fetch(base + '/api/order/order-owner/case-number', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: 'co=' + ownerSession },
       body: JSON.stringify({ caseNumber: '   ' }),
     });
     assert.deepEqual(await cleared.json(), { caseNumber: null });
+    const after = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
+    assert.equal(Object.hasOwn(after.orders['order-owner'], 'caseNumber'), false);
+    assert.equal(JSON.stringify(after).includes('SAMPLE-2026-0001'), false);
     const order = await fetch(base + '/api/order/order-owner', { headers: { Cookie: 'co=' + ownerSession } });
     const orderBody = await order.json();
     assert.equal(orderBody.caseNumber, null);
     assert.equal(orderBody.cert.caseNumber, undefined);
+    const verifyAfter = await fetch(base + '/api/verify/00000000-0000-4000-8000-000000000000');
+    assert.equal(JSON.stringify(await verifyAfter.json()).includes('caseNumber'), false);
     assert.equal(server.output().includes('SAMPLE-2026-0001'), false);
   } finally {
     server.stop();

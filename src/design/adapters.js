@@ -18,7 +18,7 @@ export function certificateFromApi(cert, extra = {}) {
     id: cert.id, courseTitle: cert.title, clientName: cert.name, hoursCompleted: cert.hours,
     completionDate: cert.date, verificationCode: cert.id, demo: cert.demo,
     courseTitleEs: cert.titleEs || extra.titleEs, language: cert.language,
-    caseNumber: extra.caseNumber || null, orderId: extra.orderId,
+    category: extra.category, caseNumber: extra.caseNumber || null, orderId: extra.orderId,
   };
 }
 

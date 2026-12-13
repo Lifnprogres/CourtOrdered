@@ -1,5 +1,6 @@
 import React from 'react';
 import { OfficialSealSvg } from '../shared/Icons.jsx';
+import { spanishCourseTitle } from '../../certificate-public.mjs';
 import { storeText } from '../../store-language.js';
 
 const gloss = {
@@ -11,10 +12,6 @@ const gloss = {
   color: 'var(--slate-500)',
 };
 
-function courseTitleEs(cert) {
-  return cert.courseTitleEs || storeText('es', cert.courseTitle);
-}
-
 function es(label) {
   return storeText('es', label);
 }
@@ -22,17 +19,17 @@ function es(label) {
 function CaseLine({ locale, caseNumber }) {
   if (!caseNumber) return null;
   if (locale !== 'es') {
-    return <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--navy)', marginBottom: 18 }}>Case number: {caseNumber}</div>;
+    return <div lang="en" style={{ fontSize: 14, fontWeight: 700, color: 'var(--navy)', marginBottom: 18 }}>Case number: {caseNumber}</div>;
   }
-    return <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--navy)', marginBottom: 18 }}>
-    {es('Case number')}: {caseNumber}
-    <span style={{ ...gloss, fontSize: 12 }}>Case number</span>
+  return <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--navy)', marginBottom: 18 }}>
+    <span lang="es">{es('Case number')}: {caseNumber}</span>
+    <span lang="en" style={{ ...gloss, fontSize: 12 }}>Case number</span>
   </div>;
 }
 
-export function PortalCertificate({ cert, locale }) {
+export function PortalCertificate({ cert, locale, pageLang }) {
   if (locale !== 'es') {
-    return <div className="certificate-printable">
+    return <div className="certificate-printable" lang={pageLang === 'es' ? 'en' : undefined}>
       <div className="certificate-inner-frame">
         <OfficialSealSvg size={76} />
         <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--teal)', marginTop: 12 }}>
@@ -66,53 +63,54 @@ export function PortalCertificate({ cert, locale }) {
 
   const hoursEn = cert.hoursCompleted + ' Instructional Hours Completed';
   const hoursEs = es('{count} Instructional Hours Completed').replace('{count}', cert.hoursCompleted);
+  const courseName = spanishCourseTitle(cert);
   return <div className="certificate-printable certificate-bilingual">
     <div className="certificate-inner-frame">
       <OfficialSealSvg size={76} />
       <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--teal)', marginTop: 12 }}>
-        {cert.demo ? es('Sample Certificate') : es('Certificate of Completion')}
-        <span style={{ ...gloss, fontSize: 11, letterSpacing: '0.08em' }}>{cert.demo ? 'Sample Certificate' : 'Certificate of Completion'}</span>
+        <span lang="es">{cert.demo ? es('Sample Certificate') : es('Certificate of Completion')}</span>
+        <span lang="en" style={{ ...gloss, fontSize: 11, letterSpacing: '0.08em' }}>{cert.demo ? 'Sample Certificate' : 'Certificate of Completion'}</span>
       </div>
       <div style={{ fontSize: 14, color: 'var(--slate-500)', margin: '8px 0 18px' }}>
-        {cert.demo ? es('Demonstration only · no instructional credit') : es('Issued by CourtOrdered.me Online Education')}
-        <span style={{ ...gloss, fontSize: 12 }}>{cert.demo ? 'Demonstration only · no instructional credit' : 'Issued by CourtOrdered.me Online Education'}</span>
+        <span lang="es">{cert.demo ? es('Demonstration only · no instructional credit') : es('Issued by CourtOrdered.me Online Education')}</span>
+        <span lang="en" style={{ ...gloss, fontSize: 12 }}>{cert.demo ? 'Demonstration only · no instructional credit' : 'Issued by CourtOrdered.me Online Education'}</span>
       </div>
       <div style={{ fontSize: 14, color: 'var(--slate-700)' }}>
-        {es('This certifies that')}
-        <span style={{ ...gloss, fontSize: 12 }}>This certifies that</span>
+        <span lang="es">{es('This certifies that')}</span>
+        <span lang="en" style={{ ...gloss, fontSize: 12 }}>This certifies that</span>
       </div>
       <div style={{ fontSize: 32, fontWeight: 800, color: 'var(--navy)', margin: '8px 0' }}>
         {cert.clientName}
       </div>
       <div style={{ fontSize: 15, color: 'var(--slate-700)', maxWidth: 560, margin: '0 auto 22px' }}>
-        {es('has successfully completed all required coursework, instructional hours, and knowledge checkpoints for')}
-        <span style={{ ...gloss, fontSize: 13, fontWeight: 500 }}>
+        <span lang="es">{es('has successfully completed all required coursework, instructional hours, and knowledge checkpoints for')}</span>
+        <span lang="en" style={{ ...gloss, fontSize: 13, fontWeight: 500 }}>
           has successfully completed all required coursework, instructional hours, and knowledge checkpoints for
         </span>
       </div>
       <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--teal)', marginBottom: 6 }}>
-        {courseTitleEs(cert)}
-        <span style={{ ...gloss, fontSize: 15, fontWeight: 700 }}>{cert.courseTitle}</span>
+        <span lang={courseName.lang}>{courseName.text}</span>
+        {courseName.lang === 'es' ? <span lang="en" style={{ ...gloss, fontSize: 15, fontWeight: 700 }}>{cert.courseTitle}</span> : null}
       </div>
       <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--navy)', marginBottom: 28 }}>
-        {cert.demo ? es('No instructional credit') : hoursEs}
-        <span style={{ ...gloss, fontSize: 13 }}>{cert.demo ? 'No instructional credit' : hoursEn}</span>
+        <span lang="es">{cert.demo ? es('No instructional credit') : hoursEs}</span>
+        <span lang="en" style={{ ...gloss, fontSize: 13 }}>{cert.demo ? 'No instructional credit' : hoursEn}</span>
       </div>
       <CaseLine locale="es" caseNumber={cert.caseNumber} />
       <div className="cert-bilingual-meta" style={{ borderTop: '1px solid var(--border)', paddingTop: 18, fontSize: 13, color: 'var(--slate-500)' }}>
         <span>
-          {es('Completion Date:')}
-          <span style={{ ...gloss, fontSize: 11 }}>Completion Date:</span>
+          <span lang="es">{es('Completion Date:')}</span>
+          <span lang="en" style={{ ...gloss, fontSize: 11 }}>Completion Date:</span>
           <strong style={{ display: 'block', color: 'var(--navy)', marginTop: 4 }}>{cert.completionDate}</strong>
         </span>
         <span>
-          {es('Certificate ID:')}
-          <span style={{ ...gloss, fontSize: 11 }}>Certificate ID:</span>
+          <span lang="es">{es('Certificate ID:')}</span>
+          <span lang="en" style={{ ...gloss, fontSize: 11 }}>Certificate ID:</span>
           <strong style={{ display: 'block', color: 'var(--navy)', marginTop: 4 }}>{cert.id}</strong>
         </span>
         <a href={'/?verify=' + cert.id}>
-          {es('Verify this certificate')}
-          <span style={{ ...gloss, fontSize: 11 }}>Verify this certificate</span>
+          <span lang="es">{es('Verify this certificate')}</span>
+          <span lang="en" style={{ ...gloss, fontSize: 11 }}>Verify this certificate</span>
         </a>
       </div>
     </div>
@@ -121,6 +119,9 @@ export function PortalCertificate({ cert, locale }) {
 
 export function certificateChipLabel(cert, locale) {
   const hours = cert.hoursCompleted;
-  if (locale === 'es') return `${courseTitleEs(cert)} (${hours} h)`;
+  if (locale === 'es') {
+    const title = spanishCourseTitle(cert);
+    return <span lang={title.lang}>{title.text} ({hours} h)</span>;
+  }
   return `${cert.courseTitle} (${hours}h)`;
 }
