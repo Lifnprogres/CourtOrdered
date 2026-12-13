@@ -1,7 +1,9 @@
 import { localizeCourseTitle } from './lesson-language.mjs';
+import { isRawUuid } from './catalog-display.mjs';
 import { coursePriceCents, ZELLE_DISCOUNT_PERCENT } from './pricing.mjs';
 import { educationNotice } from './education-notices.mjs';
 import { hourLocale } from './hour-copy.mjs';
+import { textMatchesQuery } from './search-text.mjs';
 import { zelleLocale } from './zelle-copy.mjs';
 import React, { useEffect, useState } from 'react';
 import { BookIcon, HeadphonesIcon } from './design/shared/Icons.jsx';
@@ -53,12 +55,14 @@ function PaymentMark({ method }) {
   </span>;
 }
 
-function DurationPicker({ topic, checkout, locale, onRequestCustomHours }) {
+function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenPolicy }) {
   const t = label => storeText(locale, label);
-  const [selectedId, setSelectedId] = useState(() => topic.courses.find(course => course.sellable)?.id ?? topic.courses[0].id);
+  const sellableLengths = topic.courses.filter(course => course.sellable && !course.demo);
+  const choices = sellableLengths.length ? sellableLengths : topic.courses;
+  const [selectedId, setSelectedId] = useState(() => choices.find(course => course.sellable)?.id ?? choices[0].id);
   const [showDurations, setShowDurations] = useState(false);
-  const selected = topic.courses.find(course => course.id === selectedId) ?? topic.courses[0];
-  const availableCourses = topic.courses.filter(course => course.sellable && !course.demo);
+  const selected = choices.find(course => course.id === selectedId) ?? choices[0];
+  const availableCourses = sellableLengths;
   const durations = (availableCourses.length ? availableCourses : topic.courses).map(course => course.hours).filter(Number.isFinite);
   const lowHours = durations.length ? Math.min(...durations) : null;
   const highHours = durations.length ? Math.max(...durations) : null;
@@ -67,8 +71,8 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours }) {
       ? 'Este curso cubre habilidades prácticas para reconocer desencadenantes, manejar respuestas emocionales y comunicarse mejor bajo presión. Incluye lecturas o audios breves, participación cronometrada y preguntas de conocimiento.'
       : 'This course covers practical skills for recognizing triggers, managing emotional responses, and communicating more effectively under stress. Lessons include short readings or audio, timed engagement, and brief knowledge checks.')
     : selected.description;
-  const common = topic.courses.slice(0, 4);
-  const visible = showDurations ? topic.courses : [...common, ...(!common.includes(selected) ? [selected] : [])];
+  const common = choices.slice(0, 4);
+  const visible = showDurations ? choices : [...common, ...(!common.includes(selected) ? [selected] : [])];
 
   return <div>
     <section className="cat-hero"><div className="cat-hero-inner"><div>
@@ -78,7 +82,7 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours }) {
     {educationNotice(topic.name, locale) && <aside className="education-notice"><p>{educationNotice(topic.name, locale)}</p></aside>}
     <div className="duration-header">
       <h2 id="duration-label">{t("Choose your course length")}</h2>
-      {topic.courses.length > common.length && <button className="link-action" aria-expanded={showDurations} aria-controls="duration-options" onClick={() => setShowDurations(value => !value)}>{t(showDurations ? 'Show fewer durations' : 'Show all durations')}</button>}
+      {choices.length > common.length && <button className="link-action" aria-expanded={showDurations} aria-controls="duration-options" onClick={() => setShowDurations(value => !value)}>{t(showDurations ? 'Show fewer durations' : 'Show all durations')}</button>}
     </div>
     <div className="duration-track duration-grid" id="duration-options" role="group" aria-labelledby="duration-label">
       {visible.map(course => <button key={course.id} className={'duration-card' + (selected.id === course.id ? ' selected' : '') + (course.sellable ? '' : ' unavailable')} aria-pressed={selected.id === course.id} onClick={() => setSelectedId(course.id)}>
@@ -107,6 +111,11 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours }) {
         {selected.cardEnabled && <button className="payment-method payment-method-wallets" onClick={() => checkout(selected, 'stripe')} aria-label={t('Card, Apple Pay or Google Pay')}><PaymentMark method="wallets" /><span>{locale === 'es' ? 'Tarjeta y billeteras' : 'Card + wallets'}</span></button>}
         {selected.paypalEnabled && <button className="payment-method payment-method-paypal" onClick={() => checkout(selected, 'paypal')} aria-label={t('Pay with PayPal')}><PaymentMark method="paypal" /><span>PayPal</span></button>}
       </div>}
+      {!selected.demo && <p className="payment-assurance">{locale === 'es'
+        ? 'La aceptación del tribunal no está garantizada. Si completas un curso pagado y un tribunal lo rechaza, solicita el reembolso en tu cuenta dentro de 30 días y adjunta la carta de rechazo. El equipo revisa la solicitud. Si se aprueba, se reembolsa el monto total pagado. '
+        : 'Court acceptance is not guaranteed. If you complete a paid course and a court rejects it, request a refund in your account within 30 days and include the rejection letter. Staff review the request. Approved requests refund the full amount paid. '}
+        <a href="/terms#refunds" onClick={event => { event.preventDefault(); onOpenPolicy('/terms#refunds'); }}>{locale === 'es' ? 'Términos de reembolso' : 'Refund terms'}</a>
+      </p>}
     </div>}</div>
     <section className="duration-details store-course-details" aria-label={t('Course details')}>
       <p className="store-course-meta">
@@ -121,7 +130,7 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours }) {
       <ul className="course-includes">
         <li>{t('Downloadable certificate with verification code')}</li>
         <li>{t('Ability to reprint the certificate anytime')}</li>
-        <li>{t('Full refund if rejected by your supervising authority')}</li>
+        <li>{t('Refund request if a completed course is rejected, reviewed by staff')}</li>
       </ul>
     </section>
   </div>;
@@ -131,11 +140,11 @@ function readTopic() {
   return new URLSearchParams(location.hash.slice(1)).get('topic');
 }
 
-export default function Storefront({ catalog, checkout, categoryFor, query, clearSearch, locale, previewLesson, resumeOrder, onResume, onOpenPortal, onApplyForHelp, onRequestCustomHours }) {
+export default function Storefront({ catalog, checkout, categoryFor, query, clearSearch, locale, previewLesson, resumeOrder, onResume, onOpenPortal, onApplyForHelp, onRequestCustomHours, onOpenPolicy }) {
   const t = label => storeText(locale, label);
   const [showAll, setShowAll] = useState(false);
   const [activeTopic, setActiveTopic] = useState(readTopic);
-  const term = query.trim().toLowerCase();
+  const term = query.trim();
   useEffect(() => {
     const update = () => setActiveTopic(readTopic());
     window.addEventListener('hashchange', update);
@@ -150,6 +159,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
   }, [activeTopic, term, catalog.length]);
   const groups = new Map();
   for (const course of catalog) {
+    if (isRawUuid(course.id)) continue;
     const name = course.demo ? course.title : categoryFor(course);
     if (!groups.has(name)) {
       groups.set(name, { name, label: t(name), courses: [] });
@@ -165,8 +175,12 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
   }
 
   const recommendations = Object.keys(covers).map(name => groups.get(name)).filter(Boolean);
-  const matches = topics.filter(topic => [topic.name, topic.label].some(name => name.toLowerCase().includes(term)) ||
-    topic.courses.some(course => `${course.title} ${course.description ?? ''}`.toLowerCase().includes(term)));
+  const matches = topics.filter(topic => textMatchesQuery([
+    topic.name,
+    storeText('en', topic.name),
+    storeText('es', topic.name),
+    ...topic.courses.flatMap(course => [course.title, course.titleEs, course.description]),
+  ], term));
   const current = term ? null : groups.get(activeTopic);
   const openTopic = name => {
     clearSearch();
@@ -174,7 +188,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
   };
   if (current) return <div className="container catalog-topic">
     <div className="breadcrumb"><a href="#course-topics">{t("← All course topics")}</a></div>
-    <DurationPicker key={current.name} topic={current} checkout={checkout} locale={locale} onRequestCustomHours={onRequestCustomHours} />
+    <DurationPicker key={current.name} topic={current} checkout={checkout} locale={locale} onRequestCustomHours={onRequestCustomHours} onOpenPolicy={onOpenPolicy} />
   </div>;
 
   const ordered = [...matches].sort((left, right) => {
@@ -187,7 +201,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
       <div>
         <span className="hero-eyebrow">{locale === 'es' ? 'Educación en línea' : 'Online education'}</span>
         <h1 className="hero-title">{locale === 'es' ? 'Completa tus cursos ordenados por el tribunal donde quieras y cuando quieras — por $1 por hora.' : 'Complete your court-ordered courses anywhere, anytime — for $1 per hour.'}</h1>
-        <p className="hero-copy">{locale === 'es' ? 'A tu ritmo. Lee o escucha en cualquier dispositivo. Reembolso total si el tribunal rechaza el certificado.' : 'Self-paced. Read or listen on any device. Full refund if your court rejects the certificate.'}</p>
+        <p className="hero-copy">{locale === 'es' ? 'A tu ritmo. Lee o escucha en cualquier dispositivo. La aceptación del tribunal no está garantizada. Si rechazan un curso pagado ya completado, puedes solicitar un reembolso desde tu cuenta.' : 'Self-paced. Read or listen on any device. Court acceptance is not guaranteed. If a completed paid course is rejected, you can request a refund from your account.'}</p>
         <div className="hero-ctas"><a className="btn-primary" href="#course-topics">{t("Browse courses")}</a>{previewLesson && <button className="btn-secondary" onClick={previewLesson}>{locale === 'es' ? 'Curso de prueba gratuito · sin cuenta' : 'Free Trial Course · No Account Needed'}</button>}</div>
       </div>
       <div className="hero-art-card">
@@ -219,7 +233,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
         </button>;
       })}</div>
     </div></section>}
-    {!term && <StorefrontSections locale={locale} onOpenPortal={onOpenPortal} onApplyForHelp={onApplyForHelp} onRequestCustomHours={onRequestCustomHours} />}
+    {!term && <StorefrontSections locale={locale} catalog={catalog} onOpenPortal={onOpenPortal} onApplyForHelp={onApplyForHelp} onRequestCustomHours={onRequestCustomHours} />}
     {!term && <section className="benefits-strip"><div className="container benefits-grid">
       {[[t("Read or listen"),t("Choose how you work through each lesson.")],[t("Learn on your schedule"),t("Pick up where you left off.")],[t("Get your certificate"),t("Access and reprint it after completion.")]].map(([title, copy]) => <div className="benefit-block" key={title}><h3 className="benefit-title">{title}</h3><p className="benefit-desc">{copy}</p></div>)}
     </div></section>}

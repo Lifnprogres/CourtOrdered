@@ -1,0 +1,11 @@
+const rawUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isRawUuid(id) {
+  return rawUuid.test(String(id || ''));
+}
+
+export const angerCourseTitleEs = 'Manejo de la ira: reconocer, hacer una pausa y planear';
+
+export function plannedTitleEs(plan) {
+  return plan?.category === 'Anger Management' ? angerCourseTitleEs : undefined;
+}

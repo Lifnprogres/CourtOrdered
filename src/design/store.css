@@ -1054,6 +1054,31 @@
       line-height: 1.45;
     }
 
+    .checkout-reminder {
+      margin: 0 0 16px;
+      padding: 14px 16px;
+    }
+
+    .checkout-reminder h2,
+    .checkout-reminder p {
+      margin: 0 0 4px;
+    }
+
+    .payment-assurance {
+      margin: 0;
+      color: var(--slate-500);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .payment-assurance a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      color: var(--teal);
+      font-weight: 700;
+    }
+
     .payment-methods {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));

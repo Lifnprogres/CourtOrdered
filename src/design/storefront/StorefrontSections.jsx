@@ -1,4 +1,4 @@
-import { hourLocale } from '../../hour-copy.mjs';
+import { hourLocale, listedRange, liveHoursAnswer, livePriceAnswer, livePricingCopy, sellableHourValues } from '../../hour-copy.mjs';
 import { zelleLocale } from '../../zelle-copy.mjs';
 import React from 'react';
 
@@ -26,9 +26,15 @@ const faqEs = [
   ['¿Cuánto cuestan los cursos?', 'Todos cuestan $1.00 por hora para una duración publicada. Pagas la duración que eliges. Los pagos con Zelle incluyen un descuento del 10%, es decir, $0.90 por hora.'],
 ];
 
-export default function StorefrontSections({ locale = 'en', onOpenPortal, onApplyForHelp, onRequestCustomHours }) {
+export default function StorefrontSections({ locale = 'en', catalog = [], onOpenPortal, onApplyForHelp, onRequestCustomHours }) {
   const es = locale === 'es';
-  const faqs = es ? faqEs : faqEn;
+  const forSale = sellableHourValues(catalog);
+  const zelleCheckout = catalog.some(course => course.zelleEnabled);
+  const faqs = (es ? faqEs : faqEn).map(([question, answer]) => {
+    if (/different number of hours|otra cantidad de horas/.test(question)) return [question, liveHoursAnswer(forSale, locale)];
+    if (/How much do courses cost|Cuánto cuestan/.test(question)) return [question, livePriceAnswer(locale, zelleCheckout)];
+    return [question, answer];
+  });
   const hours = hourLocale(locale);
   const zelle = zelleLocale(locale);
   return <>
@@ -57,8 +63,8 @@ export default function StorefrontSections({ locale = 'en', onOpenPortal, onAppl
       <div className="container">
         <div className="section-header"><div><h2 className="section-title">{es ? 'Precios claros y sencillos' : 'Simple, transparent pricing'}</h2><p className="section-subtitle">{es ? 'Todos los cursos cuestan $1.00 por hora.' : 'All courses are $1.00 per hour.'}</p></div></div>
         <div className="store-info-panel">
-          <p>{hours.pricing}</p>
-          <p>{zelle.discount}</p>
+          <p>{livePricingCopy(forSale, locale)}</p>
+          {zelleCheckout && <p>{zelle.discount}</p>}
           <button type="button" className="link-action" onClick={onRequestCustomHours}>{hours.unlisted}</button>
           <div className="store-price-examples">{(es ? [['8 horas', '$8'], ['16 horas', '$16'], ['24 horas', '$24'], ['40 horas', '$40']] : [['8-hour course', '$8'], ['16-hour course', '$16'], ['24-hour course', '$24'], ['40-hour course', '$40']]).map(([hours, amount]) => <div className="store-price-example" key={amount}><strong>{amount}</strong><span>{hours}</span></div>)}</div>
           <p>{es ? 'El precio final se calcula automáticamente al seleccionar el curso y las horas requeridas. Incluye acceso al material, seguimiento del progreso y certificado descargable con código de verificación. Si rechazan el certificado, puedes solicitar un reembolso total desde tu cuenta.' : 'The final price is calculated automatically when you select your course and required hours. Prices include access to the material, progress tracking, and a downloadable certificate with verification code. If your court rejects the certificate, you can request a full refund directly from your account.'}</p>
@@ -87,10 +93,10 @@ export default function StorefrontSections({ locale = 'en', onOpenPortal, onAppl
         <div className="section-header"><div><h2 className="section-title">{es ? 'Detalles claros del curso' : 'Clear course details'}</h2><p className="section-subtitle">{es ? 'Ejemplo: Manejo de la ira' : 'Example: Anger Management'}</p></div></div>
         <article className="store-info-panel">
           <h3>{es ? 'Manejo de la ira' : 'Anger Management'}</h3>
-          <p className="store-course-meta">{hours.range} · {es ? 'A tu ritmo · Lee o escucha · $1 por hora' : 'Self-paced · Read or listen · $1 per hour'}</p>
+          <p className="store-course-meta">{listedRange(forSale, locale)} · {es ? 'A tu ritmo · Lee o escucha · $1 por hora' : 'Self-paced · Read or listen · $1 per hour'}</p>
           <p>{es ? 'Este curso cubre habilidades prácticas para reconocer desencadenantes, manejar respuestas emocionales y comunicarse mejor bajo presión. Las lecciones incluyen lecturas o audios breves, participación cronometrada y preguntas de conocimiento.' : 'This course covers practical skills for recognizing triggers, managing emotional responses, and communicating more effectively under stress. Lessons include short readings or audio, timed engagement, and brief knowledge checks.'}</p>
           <p>{hours.details}</p>
-          <ul className="course-includes">{(es ? ['Certificado descargable con código de verificación', 'Opción de reimprimirlo cuando quieras', 'Reembolso total si tu autoridad supervisora lo rechaza'] : ['Downloadable certificate with verification code', 'Ability to reprint the certificate anytime', 'Full refund if rejected by your supervising authority']).map(item => <li key={item}>{item}</li>)}</ul>
+          <ul className="course-includes">{(es ? ['Certificado descargable con código de verificación', 'Opción de reimprimirlo cuando quieras', 'Solicitud de reembolso si rechazan un curso completado; el equipo la revisa'] : ['Downloadable certificate with verification code', 'Ability to reprint the certificate anytime', 'Refund request if a completed course is rejected, reviewed by staff']).map(item => <li key={item}>{item}</li>)}</ul>
         </article>
       </div>
     </section>

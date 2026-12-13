@@ -1,0 +1,241 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { expect, test } from '@playwright/test';
+
+const angerTitleEs = 'Manejo de la ira: reconocer, hacer una pausa y planear';
+const password = 'correct-horse';
+
+async function signIn(page, email) {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.locator('input[name="email"]').fill(email);
+  await page.locator('input[name="password"]').fill(password);
+  await page.locator('form.card').getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('button', { name: 'Library' })).toBeVisible();
+}
+
+async function openAnger(page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Anger Management/ }).first().click();
+  await expect(page.locator('#topic-title')).toHaveText('Anger Management');
+}
+
+async function setHidden(page, hidden) {
+  await page.evaluate(flag => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (flag ? 'hidden' : 'visible') });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+}
+
+test.describe.configure({ mode: 'serial' });
+
+test('homepage hours follow the 4-hour course and hide test courses', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('Listed lengths, from 4 hours to 8 hours').first()).toBeVisible();
+  await expect(page.getByText(/from 1 hour/)).toHaveCount(0);
+  await expect(page.getByText('UUID test course')).toHaveCount(0);
+  const catalog = await page.request.get('/api/catalog');
+  const courses = await catalog.json();
+  expect(courses.some(course => course.id === '11111111-1111-4111-8111-111111111111')).toBe(false);
+  expect(courses.find(course => course.id === 'anger-4')).toMatchObject({ hours: 4, priceCents: 400, sellable: true, zelleEnabled: false });
+});
+
+test('bilingual search matches Estres and the full Spanish anger title', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: /Anger Management/ }).first()).toBeVisible();
+  await page.locator('input[aria-label="Search courses"]').first().fill('Estres');
+  await expect(page.getByRole('button', { name: /Stress Management/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Anger Management/ })).toHaveCount(0);
+  await page.locator('input[aria-label="Search courses"]').first().fill(angerTitleEs);
+  await expect(page.getByRole('button', { name: /Anger Management/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Stress Management/ })).toHaveCount(0);
+});
+
+test('4-hour Anger Management at $4 stays on the sign-in card and after email sign-in', async ({ page }) => {
+  await openAnger(page);
+  await expect(page.getByRole('button', { name: /Coming soon/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /1 hour/ })).toHaveCount(0);
+  await page.getByRole('button', { name: /4 hours/ }).click();
+  await expect(page.getByText('$4.00').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enroll with Zelle' })).toHaveCount(0);
+  await expect(page.getByText(/Save 10% with Zelle/)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Card, Apple Pay or Google Pay' }).click();
+  const summary = page.getByRole('complementary', { name: 'Order summary' });
+  await expect(summary).toContainText('Anger Management');
+  await expect(summary).toContainText('4 hours');
+  await expect(summary).toContainText('$4.00');
+  await expect(summary).toContainText('Card + wallets');
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('courtordered-checkout'))).toContain('anger-4');
+  await page.locator('input[name="email"]').fill('learner@example.com');
+  await page.locator('input[name="password"]').fill(password);
+  await page.locator('form.card').getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Client information & court acceptance' })).toBeVisible();
+  await expect(page.getByText('Anger Management (4 hours)')).toBeVisible();
+  await expect(page.getByText('$4.00')).toBeVisible();
+});
+
+test('Google success and Stripe cancel return to the same $4 checkout', async ({ page }) => {
+  const saved = JSON.stringify({ courseId: 'anger-4', method: 'stripe' });
+  await page.goto('/privacy');
+  await page.evaluate(value => sessionStorage.setItem('courtordered-checkout', value), saved);
+  await page.goto('/?google=success');
+  await expect(page.getByRole('complementary', { name: 'Order summary' })).toContainText('$4.00');
+  await expect(page.getByRole('heading', { name: 'My Classes' })).toHaveCount(0);
+
+  await signIn(page, 'learner@example.com');
+  await page.evaluate(value => sessionStorage.setItem('courtordered-checkout', value), saved);
+  await page.goto('/?google=success');
+  await expect(page.getByRole('heading', { name: 'Client information & court acceptance' })).toBeVisible();
+  await expect(page.getByText('$4.00')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'My Classes' })).toHaveCount(0);
+
+  await page.evaluate(value => sessionStorage.setItem('courtordered-checkout', value), saved);
+  await page.goto('/?checkout=cancelled');
+  await expect(page.getByRole('heading', { name: 'Client information & court acceptance' })).toBeVisible();
+  await expect(page.getByText('Anger Management (4 hours)')).toBeVisible();
+  await expect(page.getByText('$4.00')).toBeVisible();
+});
+
+test('refund terms sit under the payment buttons and open /terms#refunds', async ({ page }) => {
+  await openAnger(page);
+  const note = page.locator('.payment-assurance');
+  await expect(note).toContainText('Court acceptance is not guaranteed');
+  await expect(note).toContainText('30 days');
+  await expect(note).toContainText('full amount paid');
+  await note.getByRole('link', { name: 'Refund terms' }).click();
+  await expect(page).toHaveURL(/\/terms#refunds$/);
+  await expect(page.locator('#refunds')).toBeVisible();
+  await expect(page.locator('#refunds')).toContainText('30 days');
+  await expect(page.locator('#refunds')).toContainText('full amount paid');
+  await expect(page.locator('#refunds')).toContainText('not guaranteed');
+});
+
+test('free trial survives refresh and does not count while the tab is hidden', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Free Trial Course · No Account Needed' }).click();
+  await expect(page).toHaveURL(/trial=1/);
+  await page.waitForFunction(() => {
+    const text = document.querySelector('.timer-clock')?.textContent || '';
+    return text.length > 0 && !text.startsWith('0:00');
+  });
+  await page.addInitScript(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+  });
+  await page.reload();
+  await expect(page).toHaveURL(/trial=1/);
+  const clock = await page.locator('.timer-clock').innerText();
+  expect(clock.startsWith('0:00')).toBe(false);
+  await page.waitForTimeout(2500);
+  await expect(page.locator('.timer-clock')).toHaveText(clock);
+  await page.getByRole('button', { name: '← Browse courses' }).click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('courtordered-trial'))).toBeNull();
+  await expect(page).not.toHaveURL(/trial=1/);
+});
+
+test('paid lesson refresh resumes, and a hidden tab does not double-count', async ({ page }) => {
+  await signIn(page, 'learner@example.com');
+  await page.getByRole('button', { name: 'Library' }).click();
+  await page.getByRole('button', { name: /Resume course/ }).first().click();
+  await expect(page).toHaveURL(/order=order-live/);
+  await expect.poll(async () => page.locator('.timer-clock').innerText(), { timeout: 15000 }).not.toMatch(/^0:00/);
+  await page.waitForTimeout(500);
+  const clock = await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+    return document.querySelector('.timer-clock').textContent;
+  });
+  expect(clock.startsWith('0:00')).toBe(false);
+  await page.waitForTimeout(12000);
+  await setHidden(page, false);
+  await page.waitForTimeout(1500);
+  await expect(page.locator('.timer-clock')).toHaveText(clock);
+  await page.reload();
+  await expect(page).toHaveURL(/order=order-live/);
+  await expect(page.getByRole('heading', { name: 'Pause and plan' })).toBeVisible();
+  await expect(page.locator('.timer-clock')).toHaveText(clock);
+});
+
+test('recorded audio ticks do not add the same listening time twice', async ({ page }) => {
+  await signIn(page, 'learner@example.com');
+  const session = crypto.randomUUID();
+  const body = seconds => ({ recorded: { index: 0, voice: 'female', language: 'en', session, seconds } });
+  const first = await page.request.post('/api/order/order-audio/tick', { data: body(0) });
+  expect(first.ok()).toBeTruthy();
+  expect((await first.json()).elapsed).toBe(0);
+  await page.waitForTimeout(1100);
+  const second = await page.request.post('/api/order/order-audio/tick', { data: body(30) });
+  expect(second.ok()).toBeTruthy();
+  const progressed = await second.json();
+  expect(progressed.elapsed).toBeGreaterThan(0);
+  expect(progressed.elapsed).toBeLessThan(5);
+  const third = await page.request.post('/api/order/order-audio/tick', { data: body(30) });
+  expect((await third.json()).elapsed).toBe(progressed.elapsed);
+});
+
+test('completed-course refund upload, staff review, and sandbox refund', async ({ page }) => {
+  const letter = path.join(os.tmpdir(), 'co-e2e-rejection.pdf');
+  fs.writeFileSync(letter, '%PDF-1.1\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n');
+  await signIn(page, 'learner@example.com');
+  await page.getByRole('button', { name: 'Library' }).click();
+  await page.getByRole('button', { name: 'Apply for Refund' }).click();
+  await page.locator('#refund-date').fill(new Date().toISOString().slice(0, 10));
+  await page.locator('#refund-reason').fill('County probation rejected the certificate. The letter lists phone 555-0100.');
+  await page.locator('#refund-evidence').setInputFiles(letter);
+  await page.getByRole('button', { name: 'Submit refund request' }).click();
+  await expect(page.getByText('Refund request under review')).toBeVisible();
+
+  await page.getByText('Hi, Ada!').click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signIn(page, 'admin@example.com');
+  await page.getByRole('button', { name: 'Admin' }).click();
+  await expect(page.getByText('County probation rejected the certificate')).toBeVisible();
+  const evidence = await page.request.get('/api/admin/refund/order-refund/evidence');
+  expect(evidence.ok()).toBeTruthy();
+  expect(evidence.headers()['content-type'] || '').toContain('pdf');
+  page.once('dialog', dialog => dialog.accept('sandbox-ref-100'));
+  await page.getByRole('button', { name: 'Record refund' }).click();
+  await expect(page.getByText('Refunded').first()).toBeVisible();
+});
+
+test('existing Zelle admin confirmation still works while new checkout is hidden', async ({ page }) => {
+  await openAnger(page);
+  await expect(page.getByRole('button', { name: 'Enroll with Zelle' })).toHaveCount(0);
+  await signIn(page, 'learner@example.com');
+  const blocked = await page.request.post('/api/buy', {
+    data: {
+      id: 'anger-8', method: 'zelle',
+      acceptance: { confirmed: true, legalName: 'Ada Learner', city: 'Austin', state: 'TX', authority: 'County probation', date: '2026-12-01', paymentEmail: 'learner@example.com' },
+    },
+  });
+  expect(blocked.status()).toBe(400);
+  expect((await blocked.json()).error).toBe('Zelle not configured');
+
+  await page.getByText('Hi, Ada!').click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signIn(page, 'admin@example.com');
+  await page.getByRole('button', { name: 'Admin' }).click();
+  await expect(page.getByText('$3.60').first()).toBeVisible();
+  page.once('dialog', dialog => dialog.accept('bank-ref-sandbox'));
+  await page.getByRole('button', { name: 'Confirm Zelle' }).click();
+  await expect(page.getByRole('button', { name: 'Confirm Zelle' })).toHaveCount(0);
+});
+
+test('mobile payment controls stay inside a 390px screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAnger(page);
+  const pay = page.getByRole('button', { name: 'Card, Apple Pay or Google Pay' });
+  const box = await pay.boundingBox();
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(391);
+  const link = page.getByRole('link', { name: 'Refund terms' });
+  const linkBox = await link.boundingBox();
+  expect(linkBox.height).toBeGreaterThanOrEqual(44);
+  expect(linkBox.x + linkBox.width).toBeLessThanOrEqual(391);
+  const duration = page.getByRole('button', { name: /4 hours/ });
+  const durationBox = await duration.boundingBox();
+  expect(durationBox.height).toBeGreaterThanOrEqual(44);
+});

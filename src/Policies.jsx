@@ -1,9 +1,16 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { policyCopy } from './policy-copy.mjs';
 
 export default function Policies({ page, locale, onNavigate }) {
   const language = locale === 'es' ? 'es' : 'en';
   const policy = policyCopy[page]?.[language];
+  useEffect(() => {
+    const id = location.hash.replace(/^#/, '');
+    if (!id) return undefined;
+    const target = document.getElementById(id);
+    if (target) target.scrollIntoView();
+    return undefined;
+  }, [page, language]);
   if (!policy) return null;
   const links = [
     ['/privacy', 'privacy', language === 'es' ? 'Privacidad' : 'Privacy'],
@@ -14,7 +21,10 @@ export default function Policies({ page, locale, onNavigate }) {
     <h1>{policy.title}</h1>
     <p className="policy-updated">{language === 'es' ? 'Actualizado' : 'Updated'} {policy.updated}</p>
     <article className="store-info-panel">
-      {policy.paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+      {policy.paragraphs.map(paragraph => {
+        const refunds = /30/.test(paragraph) && /full amount paid|monto total pagado/i.test(paragraph);
+        return <p key={paragraph} id={refunds ? 'refunds' : undefined}>{paragraph}</p>;
+      })}
     </article>
     <nav className="policy-links" aria-label={language === 'es' ? 'Páginas de políticas' : 'Policy pages'}>
       {links.filter(([, id]) => id !== page).map(([href, id, label]) =>

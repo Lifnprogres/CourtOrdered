@@ -341,6 +341,7 @@ test('a course cannot be purchased unless it can issue a certificate', async () 
     DEMO: 'false',
     ENABLE_SALES: 'true',
     ENABLE_ZELLE: 'true',
+    ENABLE_ZELLE_CHECKOUT: 'true',
     ZELLE_RECIPIENT: 'payee@example.com',
     ENABLE_OFFICIAL_CERTIFICATES: 'true',
     APPROVED_CERTIFICATE_COURSES: 'approved-course',
@@ -372,6 +373,80 @@ test('a course cannot be purchased unless it can issue a certificate', async () 
     });
     assert.equal(forgot.data.resetPath, undefined);
     assert.match(forgot.data.message, /not configured/);
+  } finally {
+    server.stop();
+  }
+});
+
+test('new Zelle checkout stays off until ENABLE_ZELLE_CHECKOUT is true', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'co-zelle-gate-'));
+  const dataFile = path.join(dir, 'db.json');
+  const salt = crypto.randomBytes(16).toString('hex');
+  const buyerSession = 'ab'.repeat(32);
+  const adminSession = 'cd'.repeat(32);
+  const lesson = { title: 'Hour', text: 'Read this lesson.', question: 'Ready?', options: ['No', 'Yes'], correct: 1, minutes: 60 };
+  const uuid = '11111111-1111-4111-8111-111111111111';
+  fs.writeFileSync(dataFile, JSON.stringify({
+    users: {
+      buyer: { id: 'buyer', name: 'Ada Learner', email: 'buyer@example.com', salt, password: hashPassword('correct-horse', salt), admin: false },
+      admin: { id: 'admin', name: 'Ari Admin', email: 'admin@example.com', salt, password: hashPassword('correct-horse', salt), admin: true },
+    },
+    sessions: {
+      [buyerSession]: { user: 'buyer', expires: Date.now() + 86400000 },
+      [adminSession]: { user: 'admin', expires: Date.now() + 86400000 },
+    },
+    courses: {
+      'anger-4': { id: 'anger-4', title: 'Anger Management', titleEs: 'Manejo de la ira: reconocer, hacer una pausa y planear', hours: 4, category: 'Anger Management', published: true, reviewed: true, demo: false, lessons: Array.from({ length: 4 }, () => lesson), priceCents: 400 },
+      [uuid]: { id: uuid, title: 'UUID test course', hours: 1, category: 'Anger Management', published: true, reviewed: true, demo: false, lessons: [lesson], priceCents: 100 },
+    },
+    orders: {
+      'pending-zelle': {
+        id: 'pending-zelle', user: 'buyer', paid: false, method: 'zelle', amount: 360, index: 0, elapsed: 0,
+        course: { id: 'anger-legacy', title: 'Anger Management', hours: 4, demo: false, category: 'Anger Management', lessons: [lesson] },
+        paymentEmail: 'buyer@example.com',
+      },
+    },
+    supportThreads: {},
+  }));
+  const port = 32123;
+  const server = startServer({
+    PORT: String(port),
+    DATA_FILE: dataFile,
+    DEMO: 'false',
+    ENABLE_SALES: 'true',
+    ENABLE_ZELLE: 'true',
+    ZELLE_RECIPIENT: 'payee@example.com',
+    ENABLE_STRIPE: 'true',
+    STRIPE_SECRET_KEY: 'sk_test_51234567890',
+    STRIPE_WEBHOOK_SECRET: 'whsec_test',
+    ENABLE_OFFICIAL_CERTIFICATES: 'true',
+    APPROVED_CERTIFICATE_COURSES: 'anger-4',
+  });
+  try {
+    await server.ready;
+    const base = 'http://127.0.0.1:' + port;
+    const catalog = await jsonRequest(base + '/api/catalog');
+    const anger = catalog.data.find(course => course.id === 'anger-4');
+    assert.equal(anger.sellable, true);
+    assert.equal(anger.priceCents, 400);
+    assert.equal(anger.zelleEnabled, false);
+    assert.equal(anger.cardEnabled, true);
+    assert.equal(catalog.data.some(course => course.id === uuid), false);
+    const acceptance = { confirmed: true, legalName: 'Ada Learner', city: 'Austin', state: 'TX', authority: 'County probation', date: '2026-12-01', paymentEmail: 'buyer@example.com' };
+    const blocked = await jsonRequest(base + '/api/buy', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: 'co=' + buyerSession },
+      body: JSON.stringify({ id: 'anger-4', method: 'zelle', acceptance }),
+    });
+    assert.equal(blocked.response.status, 400);
+    assert.equal(blocked.data.error, 'Zelle not configured');
+    const confirmed = await jsonRequest(base + '/api/admin/confirm', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: 'co=' + adminSession },
+      body: JSON.stringify({ id: 'pending-zelle', reference: 'bank-ref-1' }),
+    });
+    assert.equal(confirmed.response.status, 200, confirmed.data.error);
+    const stored = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
+    assert.equal(stored.orders['pending-zelle'].paid, true);
+    assert.equal(stored.orders['pending-zelle'].amount, 360);
   } finally {
     server.stop();
   }

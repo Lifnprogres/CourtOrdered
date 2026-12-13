@@ -408,6 +408,7 @@ export async function createStorage(file, initial, command, options = {}) {
       },
       async purgeFailedEmails() { return 0; },
       readUnlocked: async fn => fn(db),
+      deferUntilCommit: () => false,
       change: async fn => { if (await fn(db) !== false) save(); },
       readPool: null,
       async createSession(token, userId, expires) {
@@ -836,19 +837,37 @@ export async function createStorage(file, initial, command, options = {}) {
 
   async function writeOrderProgress(orderId, userId, before, after) {
     const { patch, remove } = progressDelta(before, after);
-    const result = await readTimed(pool, orderProgressSql, [
-      orderId,
-      userId,
-      jsonbParam(before.elapsed),
-      remove.length ? remove : null,
-      JSON.stringify(patch),
-      jsonbParam(before.last),
-      jsonbParam(before.recordedTiming),
-      jsonbParam(before.index),
-      jsonbParam(before.paid),
-      jsonbParam(before.cert),
-    ]);
-    return result.rowCount > 0;
+    const client = await pool.connect();
+    let failure;
+    try {
+      await client.query('BEGIN');
+      await client.query("SET LOCAL lock_timeout = '4s'");
+      await client.query("SET LOCAL statement_timeout = '8s'");
+      const result = await client.query({
+        text: orderProgressSql,
+        values: [
+          orderId,
+          userId,
+          jsonbParam(before.elapsed),
+          remove.length ? remove : null,
+          JSON.stringify(patch),
+          jsonbParam(before.last),
+          jsonbParam(before.recordedTiming),
+          jsonbParam(before.index),
+          jsonbParam(before.paid),
+          jsonbParam(before.cert),
+        ],
+        query_timeout: 8000,
+      });
+      await client.query('COMMIT');
+      return result.rowCount > 0;
+    } catch (error) {
+      failure = error;
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release(failure ?? client.__coConnectionError);
+    }
   }
 
   async function tickOrder(orderId, userId, body, now = Date.now()) {
@@ -889,9 +908,17 @@ export async function createStorage(file, initial, command, options = {}) {
     },
   });
   const save = () => { scope.getStore().dirty = true; };
+  function deferUntilCommit(fn) {
+    const store = scope.getStore();
+    if (!store?.client || typeof fn !== 'function') return false;
+    (store.afterCommit ??= []).push(fn);
+    return true;
+  }
+
   async function withSnapshot(write, work) {
     if (!write) return scope.run({ snapshot: await read(readPool) }, work);
     const client = await pool.connect();
+    let failure;
     try {
       await client.query('BEGIN');
       await client.query("SET LOCAL lock_timeout = '5s'");
@@ -905,11 +932,18 @@ export async function createStorage(file, initial, command, options = {}) {
         await client.query(`UPDATE ${table} SET snapshot = $1 WHERE id = 1`, [context.snapshot]);
       }
       await client.query('COMMIT');
+      if (context.dirty) {
+        for (const fn of context.afterCommit || []) {
+          try { fn(); }
+          catch (error) { console.error('Post-commit task failed', apiErrorLogFields(error)); }
+        }
+      }
     } catch (error) {
+      failure = error;
       await client.query('ROLLBACK').catch(() => {});
       throw error;
     } finally {
-      client.release();
+      client.release(failure ?? client.__coConnectionError);
     }
   }
 
@@ -1038,6 +1072,7 @@ export async function createStorage(file, initial, command, options = {}) {
       return rowCount === 1;
     },
     readUnlocked: fn => withSnapshot(false, () => fn(scope.getStore().snapshot)),
+    deferUntilCommit,
     change: fn => withSnapshot(true, async () => { if (await fn(scope.getStore().snapshot) !== false) save(); }),
     close: () => {
       if (failedEmailTimer) clearInterval(failedEmailTimer);
