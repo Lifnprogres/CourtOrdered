@@ -15,7 +15,7 @@ import { applySecurityHeaders } from './src/security-headers.mjs';
 import { configureEmail } from './email.mjs';
 import { apiErrorLogFields, handleApiError } from './api-error.mjs';
 import { createCatalogCache } from './catalog-cache.mjs';
-import { isRawUuid, plannedTitleEs } from './src/catalog-display.mjs';
+import { isRawUuid, isUnsellableCourseUuid, plannedTitleEs } from './src/catalog-display.mjs';
 import { lessonRequiredSeconds as required, orderCompleted as completed, publicOrderSummary, publicRefund } from './order-progress.mjs';
 import { mountHashedAssets } from './static-assets.mjs';
 import { createStorage, readsWithoutState } from './storage.mjs';
@@ -75,7 +75,7 @@ app.use('/api', (req, res, next) => {
   const parse = req.path === '/webhook' ? express.raw({type:'application/json'}) : express.json({limit:'2mb'});
   return parse(req, res, next);
 });
-const publicCatalog = courses => [...Object.values(courses).filter(c=>c.published&&(demo||!c.demo)&&!isRawUuid(c.id)).map(c=>({id:c.id,title:c.title,titleEs:c.titleEs,hours:c.hours,category:c.category,demo:c.demo,description:c.description,sellable:sellable(c),priceCents:c.priceCents??c.hours*100,icon:c.icon,color:c.color,cardEnabled,zelleEnabled:zelleCheckoutEnabled,paypalEnabled:Boolean(paypal)})),...planned.filter(p=>!courses['plan-'+p.id]?.published).map(p=>({id:'plan-'+p.id,title:p.hours?`${p.hours}-Hour ${p.name}`:p.name,titleEs:plannedTitleEs(p),category:p.category,hours:p.hours||0,description:p.regulated?`${p.format}. Not yet available; provider authorization and delivery arrangements required.`:p.desc,icon:p.icon,color:p.color,priceCents:regulated.has(p.category)?null:p.price*100,sellable:false,planned:true}))];
+const publicCatalog = courses => [...Object.values(courses).filter(c=>c.published&&(demo||!c.demo)&&!isRawUuid(c.id)).map(c=>({id:c.id,title:c.title,titleEs:c.titleEs,hours:c.hours,category:c.category,demo:c.demo,description:c.description,sellable:sellable(c),priceCents:c.priceCents??c.hours*100,icon:c.icon,color:c.color,cardEnabled,zelleEnabled:zelleCheckoutEnabled,paypalEnabled:Boolean(paypal)})).filter(c=>!isUnsellableCourseUuid(c.id,c.sellable)),...planned.filter(p=>!courses['plan-'+p.id]?.published).map(p=>({id:'plan-'+p.id,title:p.hours?`${p.hours}-Hour ${p.name}`:p.name,titleEs:plannedTitleEs(p),category:p.category,hours:p.hours||0,description:p.regulated?`${p.format}. Not yet available; provider authorization and delivery arrangements required.`:p.desc,icon:p.icon,color:p.color,priceCents:regulated.has(p.category)?null:p.price*100,sellable:false,planned:true}))];
 const catalogCache = createCatalogCache({
   load: async () => publicCatalog(await storage.readCatalog()),
 });
@@ -309,7 +309,7 @@ if(!c.demo&&method==='zelle'){
   o.approvalUrl=session.url;
   save();
   return res.json({url:session.url});
-}if(o.method==='stripe'){const s=await stripe.checkout.sessions.create({mode:'payment',line_items:[{price_data:{currency:'usd',product_data:{name:checkoutCourseTitle(c,req.body.locale)},unit_amount:o.amount},quantity:1}],metadata:{order:o.id},success_url:base+'/?order='+o.id,cancel_url:base+'/?checkout=cancelled'});o.checkout=s.id;save();return res.json({url:s.url})}res.json({id:o.id,zelle:o.method==='zelle'?process.env.ZELLE_RECIPIENT:null})}catch{err(res,'Payment setup failed',503)}});
+}if(o.method==='stripe'){const s=await stripe.checkout.sessions.create({mode:'payment',line_items:[{price_data:{currency:'usd',product_data:{name:checkoutCourseTitle(c,req.body.locale)},unit_amount:o.amount},quantity:1}],metadata:{order:o.id},success_url:base+'/?order='+o.id,cancel_url:base+'/?checkout=cancelled&course='+encodeURIComponent(c.id)+'&method=stripe'});o.checkout=s.id;save();return res.json({url:s.url})}res.json({id:o.id,zelle:o.method==='zelle'?process.env.ZELLE_RECIPIENT:null})}catch{err(res,'Payment setup failed',503)}});
 const canIssue=o=>orderCanIssue(o,certificateOptions());
 const state=(o,viewer)=>({id:o.id,reference:o.paymentCode??(!o.paid?o.reference:undefined)??o.id,zelleRequestSentAt:o.zelleRequestSentAt,paid:o.paid,method:o.method,amount:o.amount,approvalUrl:o.method==='paypal'&&!o.paid?o.approvalUrl:undefined,refund:publicRefund(o.refund),index:o.index,elapsed:o.elapsed,required:required(o),cert:o.cert,completed:completed(o),course:o.paid?publicCourse(o.course):{title:o.course.title,titleEs:o.course.titleEs,hours:o.course.hours,lessons:[]},paymentEmail:o.method==='zelle'&&!o.paid?o.paymentEmail??(viewer?viewer.email:db.users[o.user]?.email):undefined,zelle:o.method==='zelle'&&!o.paid&&zelleEnabled?process.env.ZELLE_RECIPIENT:null});app.use('/api/order/:id',(req,res,next)=>{const o=db.orders[req.params.id];if(!o||o.user!==req.user.id)return err(res,'Order not found',404);req.order=o;next()});app.get('/api/order/:id/chirp/:voice/:segment',(req,res)=>{
   const order=req.order;

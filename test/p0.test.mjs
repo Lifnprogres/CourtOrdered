@@ -398,6 +398,10 @@ test('new Zelle checkout stays off until ENABLE_ZELLE_CHECKOUT is true', async (
     courses: {
       'anger-4': { id: 'anger-4', title: 'Anger Management', titleEs: 'Manejo de la ira: reconocer, hacer una pausa y planear', hours: 4, category: 'Anger Management', published: true, reviewed: true, demo: false, lessons: Array.from({ length: 4 }, () => lesson), priceCents: 400 },
       [uuid]: { id: uuid, title: 'UUID test course', hours: 1, category: 'Anger Management', published: true, reviewed: true, demo: false, lessons: [lesson], priceCents: 100 },
+      'course-4e659669-1111-4111-8111-111111111111': { id: 'course-4e659669-1111-4111-8111-111111111111', title: 'Hidden UUID test A', hours: 1, category: 'Anger Management', published: true, reviewed: true, demo: false, lessons: [lesson], priceCents: 100 },
+      'course-6db8a82d-2222-4222-8222-222222222222': { id: 'course-6db8a82d-2222-4222-8222-222222222222', title: 'Hidden UUID test B', hours: 1, category: 'Anger Management', published: true, reviewed: true, demo: false, lessons: [lesson], priceCents: 100 },
+      'course-967ee702-3333-4333-8333-333333333333': { id: 'course-967ee702-3333-4333-8333-333333333333', title: 'Hidden UUID test C', hours: 1, category: 'Anger Management', published: true, reviewed: true, demo: false, lessons: [lesson], priceCents: 100 },
+      'course-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa': { id: 'course-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', title: 'Sellable UUID course', hours: 2, category: 'Life Skills', published: true, reviewed: true, demo: false, lessons: [lesson, lesson], priceCents: 200 },
     },
     orders: {
       'pending-zelle': {
@@ -420,7 +424,7 @@ test('new Zelle checkout stays off until ENABLE_ZELLE_CHECKOUT is true', async (
     STRIPE_SECRET_KEY: 'sk_test_51234567890',
     STRIPE_WEBHOOK_SECRET: 'whsec_test',
     ENABLE_OFFICIAL_CERTIFICATES: 'true',
-    APPROVED_CERTIFICATE_COURSES: 'anger-4',
+    APPROVED_CERTIFICATE_COURSES: 'anger-4,course-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   });
   try {
     await server.ready;
@@ -432,6 +436,16 @@ test('new Zelle checkout stays off until ENABLE_ZELLE_CHECKOUT is true', async (
     assert.equal(anger.zelleEnabled, false);
     assert.equal(anger.cardEnabled, true);
     assert.equal(catalog.data.some(course => course.id === uuid), false);
+    for (const hidden of [
+      'course-4e659669-1111-4111-8111-111111111111',
+      'course-6db8a82d-2222-4222-8222-222222222222',
+      'course-967ee702-3333-4333-8333-333333333333',
+    ]) {
+      assert.equal(catalog.data.some(course => course.id === hidden), false, hidden);
+    }
+    const sellableUuid = catalog.data.find(course => course.id === 'course-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    assert.equal(sellableUuid.sellable, true);
+    assert.equal(sellableUuid.hours, 2);
     const acceptance = { confirmed: true, legalName: 'Ada Learner', city: 'Austin', state: 'TX', authority: 'County probation', date: '2026-12-01', paymentEmail: 'buyer@example.com' };
     const blocked = await jsonRequest(base + '/api/buy', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: 'co=' + buyerSession },

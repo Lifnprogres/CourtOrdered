@@ -29,6 +29,7 @@ const faqEs = [
 export default function StorefrontSections({ locale = 'en', catalog = [], onOpenPortal, onApplyForHelp, onRequestCustomHours }) {
   const es = locale === 'es';
   const forSale = sellableHourValues(catalog);
+  const angerExampleHours = sellableHourValues(catalog.filter(course => course.category === 'Anger Management'));
   const zelleCheckout = catalog.some(course => course.zelleEnabled);
   const faqs = (es ? faqEs : faqEn).map(([question, answer]) => {
     if (/different number of hours|otra cantidad de horas/.test(question)) return [question, liveHoursAnswer(forSale, locale)];
@@ -93,7 +94,7 @@ export default function StorefrontSections({ locale = 'en', catalog = [], onOpen
         <div className="section-header"><div><h2 className="section-title">{es ? 'Detalles claros del curso' : 'Clear course details'}</h2><p className="section-subtitle">{es ? 'Ejemplo: Manejo de la ira' : 'Example: Anger Management'}</p></div></div>
         <article className="store-info-panel">
           <h3>{es ? 'Manejo de la ira' : 'Anger Management'}</h3>
-          <p className="store-course-meta">{listedRange(forSale, locale)} · {es ? 'A tu ritmo · Lee o escucha · $1 por hora' : 'Self-paced · Read or listen · $1 per hour'}</p>
+          <p className="store-course-meta">{listedRange(angerExampleHours, locale)} · {es ? 'A tu ritmo · Lee o escucha · $1 por hora' : 'Self-paced · Read or listen · $1 per hour'}</p>
           <p>{es ? 'Este curso cubre habilidades prácticas para reconocer desencadenantes, manejar respuestas emocionales y comunicarse mejor bajo presión. Las lecciones incluyen lecturas o audios breves, participación cronometrada y preguntas de conocimiento.' : 'This course covers practical skills for recognizing triggers, managing emotional responses, and communicating more effectively under stress. Lessons include short readings or audio, timed engagement, and brief knowledge checks.'}</p>
           <p>{hours.details}</p>
           <ul className="course-includes">{(es ? ['Certificado descargable con código de verificación', 'Opción de reimprimirlo cuando quieras', 'Solicitud de reembolso si rechazan un curso completado; el equipo la revisa'] : ['Downloadable certificate with verification code', 'Ability to reprint the certificate anytime', 'Refund request if a completed course is rejected, reviewed by staff']).map(item => <li key={item}>{item}</li>)}</ul>

@@ -8,7 +8,9 @@ export default function Policies({ page, locale, onNavigate }) {
     const id = location.hash.replace(/^#/, '');
     if (!id) return undefined;
     const target = document.getElementById(id);
-    if (target) target.scrollIntoView();
+    if (!target) return undefined;
+    target.scrollIntoView();
+    if (id === 'refunds') target.focus({ preventScroll: true });
     return undefined;
   }, [page, language]);
   if (!policy) return null;
@@ -23,7 +25,8 @@ export default function Policies({ page, locale, onNavigate }) {
     <article className="store-info-panel">
       {policy.paragraphs.map(paragraph => {
         const refunds = /30/.test(paragraph) && /full amount paid|monto total pagado/i.test(paragraph);
-        return <p key={paragraph} id={refunds ? 'refunds' : undefined}>{paragraph}</p>;
+        if (!refunds) return <p key={paragraph}>{paragraph}</p>;
+        return <p key={paragraph} id="refunds" tabIndex={-1}>{paragraph}</p>;
       })}
     </article>
     <nav className="policy-links" aria-label={language === 'es' ? 'Páginas de políticas' : 'Policy pages'}>
