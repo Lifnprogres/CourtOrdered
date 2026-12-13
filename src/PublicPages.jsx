@@ -1,5 +1,6 @@
 import { faqFor } from './faq-copy.mjs';
 import { aboutEn, aboutEs, acceptanceEn, acceptanceEs, refundParagraphEn, refundParagraphEs } from './public-copy.mjs';
+import { StatusScreen } from './StatusPages.jsx';
 import React from 'react';
 
 export function FaqPage({ locale = 'en', catalog = [] }) {
@@ -37,10 +38,6 @@ export function RefundPage({ locale = 'en' }) {
 }
 
 export function NotFoundPage({ locale = 'en' }) {
-  const es = locale === 'es';
-  return <main className="container section-block">
-    <h1>{es ? 'Página no encontrada' : 'Page not found'}</h1>
-    <p>{es ? 'Esa página no está disponible.' : 'That page is not available.'}</p>
-    <p><a href={es ? '/es/' : '/'}>{es ? 'Inicio' : 'Home'}</a></p>
-  </main>;
+  const path = typeof window === 'undefined' ? '/' : window.location.pathname;
+  return <StatusScreen kind="not-found" locale={locale} path={path} embedded />;
 }

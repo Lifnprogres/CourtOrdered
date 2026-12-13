@@ -1,8 +1,10 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import { expect, test } from '@playwright/test';
 
 const angerTitleEs = 'Manejo de la ira: reconocer, hacer una pausa y planear';
@@ -371,4 +373,117 @@ test('topic hash and the language toggle use the sibling URL', async ({ page }) 
   await page.getByRole('link', { name: 'English' }).click();
   await expect(page).toHaveURL(/\/courses\/anger-management\/$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+});
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+test('oops, maintenance, and bilingual 404 pages', async ({ page }) => {
+  const [report] = await Promise.all([
+    page.waitForResponse(response => response.url().includes('/api/client-error') && response.request().method() === 'POST'),
+    page.goto('/?clientError=1'),
+  ]);
+  expect(report.status()).toBe(202);
+  const payload = report.request().postDataJSON();
+  expect(payload).toEqual({ code: 'CLIENT_RENDER', route: '/', locale: 'en', refId: payload.refId });
+  expect(payload.refId).toMatch(/^[0-9a-f-]{36}$/);
+  expect(Object.keys(payload).sort()).toEqual(['code', 'locale', 'refId', 'route']);
+  await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
+  await expect(page.getByText(/automatically logged/i)).toBeVisible();
+  await expect(page.getByText(payload.refId)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'support@courtordered.me' })).toHaveAttribute('href', 'mailto:support@courtordered.me');
+  await expect(page.getByRole('link', { name: 'Call 988' })).toHaveAttribute('href', 'tel:988');
+  await expect(page.getByRole('link', { name: 'Text 988' })).toHaveAttribute('href', 'sms:988');
+  await expect(page.getByRole('link', { name: 'Text 838255' })).toHaveAttribute('href', 'sms:838255');
+  await expect(page.getByRole('link', { name: 'Try again' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Reload' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to home' })).toBeVisible();
+
+  const serverError = await page.goto('/__test/error');
+  expect(serverError.status()).toBe(500);
+  expect(serverError.headers()['cache-control']).toContain('no-store');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+  await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
+  expect(await page.content()).not.toContain('super-secret-value');
+  const spanishError = await page.goto('/es/__test/error');
+  expect(spanishError.status()).toBe(500);
+  await expect(page.getByRole('heading', { name: 'Algo salió mal' })).toBeVisible();
+
+  const missing = await page.goto('/nonexistent-xyz');
+  expect(missing.status()).toBe(404);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  await expect(page.getByRole('heading', { name: "We can't find that page" })).toBeVisible();
+  const card = page.locator('.status-root');
+  await expect(card.getByRole('link', { name: 'Home' })).toBeVisible();
+  await expect(card.getByRole('link', { name: 'Browse courses' })).toBeVisible();
+  await expect(card.getByRole('link', { name: 'FAQ' })).toBeVisible();
+  await expect(card.getByRole('link', { name: 'support@courtordered.me' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Call 988' })).toBeVisible();
+  const spanishMissing = await page.goto('/es/pagina-que-no-existe');
+  expect(spanishMissing.status()).toBe(404);
+  await expect(page.getByRole('heading', { name: 'No encontramos esa página' })).toBeVisible();
+  await expect(page.locator('.status-root').getByRole('link', { name: 'Explorar cursos' })).toBeVisible();
+  await expect(page.locator('.status-root').getByRole('link', { name: 'Preguntas frecuentes' })).toBeVisible();
+
+  const port = await freePort();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'co-e2e-maint-'));
+  fs.writeFileSync(path.join(dir, 'db.json'), JSON.stringify({ users: {}, sessions: {}, courses: {}, orders: {}, supportThreads: {} }));
+  const child = spawn(process.execPath, ['server.mjs'], {
+    cwd: path.resolve(import.meta.dirname, '..'),
+    env: {
+      PATH: process.env.PATH,
+      HOME: process.env.HOME,
+      NODE_ENV: 'test',
+      PORT: String(port),
+      DATA_FILE: path.join(dir, 'db.json'),
+      DEMO: 'true',
+      MAINTENANCE_MODE: 'true',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(output || 'maintenance server did not start')), 15000);
+      const onData = chunk => {
+        output += chunk;
+        if (output.includes('CourtOrdered.me running')) {
+          clearTimeout(timer);
+          resolve();
+        }
+      };
+      child.stdout.on('data', onData);
+      child.stderr.on('data', onData);
+    });
+    const origin = 'http://127.0.0.1:' + port;
+    const health = await page.request.get(origin + '/api/health');
+    expect(health.status()).toBe(200);
+    expect(await health.json()).toEqual({ ok: true, maintenance: true });
+    const down = await page.goto(origin + '/');
+    expect(down.status()).toBe(503);
+    expect(down.headers()['retry-after']).toBe('300');
+    expect(down.headers()['cache-control']).toContain('no-store');
+    await expect(page.getByRole('heading', { name: 'Under maintenance' })).toBeVisible();
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+    await expect(page.getByRole('link', { name: 'Call 988' })).toBeVisible();
+    const spanishDown = await page.goto(origin + '/es');
+    expect(spanishDown.status()).toBe(503);
+    await expect(page.getByRole('heading', { name: 'En mantenimiento' })).toBeVisible();
+    const api = await page.request.get(origin + '/api/catalog');
+    expect(api.status()).toBe(503);
+    expect(api.headers()['retry-after']).toBe('300');
+    expect(await api.json()).toEqual({ error: 'Service temporarily under maintenance', maintenance: true });
+    const robots = await page.request.get(origin + '/robots.txt');
+    expect(robots.status()).toBe(200);
+  } finally {
+    child.kill('SIGTERM');
+  }
 });

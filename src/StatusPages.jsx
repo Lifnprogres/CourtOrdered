@@ -1,0 +1,118 @@
+import { localeFromPath } from './site-routes.mjs';
+import { statusModel, STATUS_PAGE_CSS } from './status-pages.mjs';
+import { BrandLogoIcon } from './design/shared/Icons.jsx';
+import React, { useEffect } from 'react';
+
+const FONT = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap';
+
+function StatusCard({ model }) {
+  const actions = model.actions.map(action => (
+    <a key={action.label} className={'status-btn' + (action.primary ? ' status-btn-primary' : '')} href={action.href}>{action.label}</a>
+  ));
+  return (
+    <article className="status-card">
+      <p className="status-eyebrow">{model.copy.eyebrow}</p>
+      <h1>{model.copy.title}</h1>
+      <p className="status-lead" aria-live="polite">{model.lead}</p>
+      {model.kind === 'oops' && model.refId ? <p className="status-ref">{model.copy.reference} <code>{model.refId}</code></p> : null}
+      {model.kind === 'not-found'
+        ? <nav className="status-links" aria-label={model.lang === 'es' ? 'Enlaces útiles' : 'Helpful links'}>{actions}</nav>
+        : <div className="status-actions">{actions}</div>}
+      <p className="status-support"><a href={'mailto:' + model.support}>{model.support}</a></p>
+    </article>
+  );
+}
+
+export function StatusScreen({ kind, locale, path = '/', refId = '', reportState = 'sent', embedded = false }) {
+  const model = statusModel({ kind, locale, path, refId, reportState });
+  useEffect(() => {
+    if (embedded) return undefined;
+    const previousTitle = document.title;
+    document.title = model.copy.documentTitle;
+    document.documentElement.lang = model.lang;
+    const meta = document.createElement('meta');
+    meta.name = 'robots';
+    meta.content = 'noindex';
+    meta.dataset.statusPage = 'boundary';
+    document.head.appendChild(meta);
+    return () => {
+      meta.remove();
+      document.title = previousTitle;
+    };
+  }, [embedded, model.copy.documentTitle, model.lang]);
+  if (embedded) {
+    return (
+      <main className="status-root status-embedded container section-block" data-status={model.kind} lang={model.lang}>
+        <style>{STATUS_PAGE_CSS}</style>
+        <StatusCard model={model} />
+      </main>
+    );
+  }
+  return (
+    <div className="status-root status-document" data-status={model.kind} lang={model.lang}>
+      <link rel="stylesheet" href={FONT} />
+      <style>{STATUS_PAGE_CSS}</style>
+      <header className="status-top">
+        <a className="status-brand" href={model.home}>
+          <span className="status-mark"><BrandLogoIcon /></span>
+          <span>CourtOrdered<span className="status-dot">.me</span></span>
+        </a>
+        <nav className="status-lang" aria-label={model.lang === 'es' ? 'Idioma' : 'Language'}>
+          {model.languages.map(language => (
+            <a key={language.lang} href={language.href} lang={language.lang} aria-current={language.current ? 'page' : undefined}>{language.label}</a>
+          ))}
+        </nav>
+      </header>
+      <main className="status-main">
+        <StatusCard model={model} />
+      </main>
+      <footer className="status-foot">
+        <p className="status-crisis">
+          {model.crisis.text}{' '}
+          <a href="tel:988">{model.crisis.call}</a>
+          {' · '}
+          <a href="sms:988">{model.crisis.text988}</a>
+          {' · '}
+          <a href="sms:838255">{model.crisis.veterans}</a>
+        </p>
+      </footer>
+    </div>
+  );
+}
+
+export class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { crashed: false, refId: '', locale: 'en', reportState: 'pending' };
+  }
+
+  static getDerivedStateFromError() {
+    return { crashed: true };
+  }
+
+  componentDidCatch() {
+    if (this.sent) return;
+    this.sent = true;
+    const refId = crypto.randomUUID();
+    const lang = document.documentElement.lang;
+    const locale = lang === 'es' || lang === 'en' ? lang : localeFromPath(window.location.pathname);
+    const route = String(window.location.pathname || '/').split('?')[0].split('#')[0].slice(0, 180);
+    this.setState({ refId, locale, reportState: 'pending' });
+    fetch('/api/client-error', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ code: 'CLIENT_RENDER', route, locale, refId }),
+      keepalive: true,
+    }).then(response => {
+      this.setState({ reportState: response.status === 202 ? 'sent' : 'failed' });
+    }).catch(() => {
+      this.setState({ reportState: 'failed' });
+    });
+  }
+
+  render() {
+    if (!this.state.crashed) return this.props.children;
+    const path = typeof window === 'undefined' ? '/' : window.location.pathname;
+    return <StatusScreen kind="oops" locale={this.state.locale} path={path} refId={this.state.refId} reportState={this.state.reportState} />;
+  }
+}

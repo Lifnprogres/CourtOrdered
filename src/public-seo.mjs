@@ -2,6 +2,7 @@ import { faqFor } from './faq-copy.mjs';
 import { aboutEn, aboutEs, acceptanceEn, acceptanceEs, refundParagraphEn, refundParagraphEs } from './public-copy.mjs';
 import { educationNotice } from './education-notices.mjs';
 import { policyCopy } from './policy-copy.mjs';
+import { renderStatusFragment } from './status-pages.mjs';
 import {
   absoluteUrl,
   findSellableTopic,
@@ -25,7 +26,7 @@ function escapeXml(value) {
   return escapeHtml(value);
 }
 
-function notFound(locale) {
+function notFound(locale, pathname) {
   return {
     id: 'not-found',
     status: 404,
@@ -35,6 +36,7 @@ function notFound(locale) {
     topic: null,
     robots: 'noindex',
     pending: false,
+    requestPath: pathname || (locale === 'es' ? '/es/' : '/'),
   };
 }
 
@@ -56,7 +58,7 @@ export function classifyDocument(pathname, catalog = [], options = {}) {
       };
     }
     const found = findSellableTopic(catalog, topic.locale, topic.slug);
-    if (!found) return notFound(topic.locale);
+    if (!found) return notFound(topic.locale, pathname);
     const en = `/courses/${found.slug}/`;
     const es = `/es/cursos/${found.slugEs}/`;
     return {
@@ -71,7 +73,7 @@ export function classifyDocument(pathname, catalog = [], options = {}) {
     };
   }
   const entry = staticRoute(pathname);
-  if (!entry) return notFound(localeFromPath(pathname));
+  if (!entry) return notFound(localeFromPath(pathname), pathname);
   if (entry.id === 'forgot-password' || entry.id === 'reset-password') {
     return {
       id: entry.id,
@@ -142,7 +144,7 @@ export function pageMeta(route) {
       terms: ['Términos de uso | CourtOrdered.me', 'Términos de los cursos a tu ritmo a $1 por hora. La aceptación varía: confirma con tu tribunal o autoridad supervisora antes de inscribirte.'],
       accessibility: ['Accesibilidad | CourtOrdered.me', 'Información de accesibilidad de los cursos de CourtOrdered.me. Lee o escucha en un teléfono, una tableta o una computadora. La aceptación varía.'],
       verify: ['Verificar un certificado | CourtOrdered.me', 'Busca un certificado de CourtOrdered.me con su ID. La aceptación varía: confirma con tu tribunal o autoridad supervisora antes de inscribirte.'],
-      'not-found': ['Página no encontrada | CourtOrdered.me', 'Esa página no está disponible.'],
+      'not-found': ['No encontramos esa página · CourtOrdered.me', 'Es posible que el enlace esté desactualizado o que la página se haya movido.'],
       'forgot-password': ['Restablecer contraseña | CourtOrdered.me', 'Solicita un enlace para restablecer la contraseña de tu cuenta de CourtOrdered.me.'],
       'reset-password': ['Elegir una contraseña nueva | CourtOrdered.me', 'Elige una contraseña nueva para tu cuenta de CourtOrdered.me.'],
     }
@@ -155,7 +157,7 @@ export function pageMeta(route) {
       terms: ['Terms of Use | CourtOrdered.me', 'Terms for self-paced courses at $1 per hour. Court acceptance varies — confirm with your court or supervising authority before you enroll.'],
       accessibility: ['Accessibility | CourtOrdered.me', 'Accessibility information for CourtOrdered.me courses. Read or listen on a phone, tablet, or computer. Court acceptance varies.'],
       verify: ['Verify a Certificate | CourtOrdered.me', 'Look up a CourtOrdered.me certificate by its ID. Court acceptance varies — confirm with your court or supervising authority before you enroll.'],
-      'not-found': ['Page not found | CourtOrdered.me', 'That page is not available.'],
+      'not-found': ["We can't find that page · CourtOrdered.me", 'That link may be out of date, or the page may have moved.'],
       'forgot-password': ['Reset your password | CourtOrdered.me', 'Request a link to reset the password for your CourtOrdered.me account.'],
       'reset-password': ['Choose a new password | CourtOrdered.me', 'Choose a new password for your CourtOrdered.me account.'],
     };
@@ -341,7 +343,7 @@ function renderPage(route, catalog = []) {
     ? publicLinks(route.locale, topics)
     : '';
   if (route.id === 'not-found') {
-    return `<main><h1>${es ? 'Página no encontrada' : 'Page not found'}</h1><p>${es ? 'Esa página no está disponible.' : 'That page is not available.'}</p><p><a href="${es ? '/es/' : '/'}">${es ? 'Inicio' : 'Home'}</a></p></main>`;
+    return renderStatusFragment({ kind: 'not-found', locale: route.locale, path: route.requestPath });
   }
   if (route.id === 'forgot-password') {
     return '<main><h1>Reset your password</h1><p>Enter the email on your CourtOrdered.me account. If email delivery is available, we will send a one-hour reset link.</p></main>';
@@ -397,7 +399,7 @@ function renderPage(route, catalog = []) {
     const copy = policyCopy[route.id][es ? 'es' : 'en'];
     return `${nav}<main><h1>${escapeHtml(copy.title)}</h1><p>${es ? 'Actualizado' : 'Updated'} ${escapeHtml(copy.updated)}</p><p>${escapeHtml(acceptance)}</p><section>${policyBody(route.id, route.locale)}</section></main>`;
   }
-  return `<main><h1>${es ? 'Página no encontrada' : 'Page not found'}</h1></main>`;
+  return renderStatusFragment({ kind: 'not-found', locale: route.locale, path: route.requestPath });
 }
 
 export function renderBody(route, catalog = []) {
