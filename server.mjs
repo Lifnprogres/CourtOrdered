@@ -18,6 +18,7 @@ import { stripeReturnUrls } from './src/storefront-return.mjs';
 import { trailingSlashLocation } from './src/trailing-slash.mjs';
 import { configureEmail } from './email.mjs';
 import { apiErrorLogFields, handleApiError, requestLogPath } from './api-error.mjs';
+import { observeApiDuration } from './identity-log.mjs';
 import { createClientErrorHandler } from './client-error.mjs';
 import { alertsConfigured, createErrorAlerter, errorAlertsEnabled, parseAlertRecipients, alertRecipientWarning, setErrorAlerter } from './error-alert.mjs';
 import { handleServerError, testServerError, withAlertFlag, withTestHooks } from './server-error.mjs';
@@ -125,6 +126,7 @@ app.use(async (req, res, next) => {
   }
 });
 app.use((req,res,next)=>{applySecurityHeaders(req,res);next()});
+app.use(observeApiDuration);
 const clientErrorHandler = createClientErrorHandler({
   onAccepted(report) {
     return errorAlerter.notify({ source: 'client', code: report.code, route: report.route, refId: report.refId, timestamp: report.timestamp });
@@ -752,4 +754,7 @@ app.listen(process.env.PORT||3001,()=>{
     console.error('Failed email cleanup failed', apiErrorLogFields(error));
   });
   console.log('CourtOrdered.me running');
+  setImmediate(() => {
+    void storage.logIdentityReadCounts?.();
+  });
 });

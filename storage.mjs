@@ -1,8 +1,10 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import fs from 'node:fs';
 import path from 'node:path';
+import { performance } from 'node:perf_hooks';
 import { apiErrorLogFields } from './api-error.mjs';
 import { googleRequestSkipsState } from './google-auth.mjs';
+import { logIdentityReadCounts as emitIdentityReadCounts, noteSnapshotFallback, rememberIdentityStep, stampIdentityError } from './identity-log.mjs';
 import { applyOrderTick } from './order-progress.mjs';
 
 const table = 'courtordered_state';
@@ -531,6 +533,7 @@ export async function createStorage(file, initial, command, options = {}) {
   }
 
   let profilesBackfilled = false;
+  let profileBackfillSettled = false;
   if (command === 'wavenet') {
     const { rowCount } = await readPool.query(`SELECT 1 FROM ${table} WHERE id = 1`);
     if (!rowCount) throw new Error('Initialize or import PostgreSQL before starting CourtOrdered');
@@ -549,6 +552,7 @@ export async function createStorage(file, initial, command, options = {}) {
     } catch (error) {
       console.error('User profile refresh failed', error?.code || 'unknown');
     }
+    profileBackfillSettled = true;
   }
 
   function sessionWriter() {
@@ -769,18 +773,48 @@ export async function createStorage(file, initial, command, options = {}) {
     }
   }
 
+  async function timeIdentityRead(step, run, describe) {
+    const started = performance.now();
+    const fallback = step === 'snapshot_session' || step === 'snapshot_user';
+    try {
+      const result = await run();
+      const found = describe ? describe(result) : undefined;
+      rememberIdentityStep({
+        step,
+        pool: 'read',
+        elapsedMs: Math.max(0, Math.round(performance.now() - started)),
+        timeoutMs: identityQueryTimeoutMs,
+        fallback,
+        ...(typeof found === 'boolean' ? { found } : {}),
+      });
+      if (fallback && typeof found === 'boolean') noteSnapshotFallback(step, found);
+      return result;
+    } catch (error) {
+      stampIdentityError(error, {
+        step,
+        pool: 'read',
+        elapsedMs: Math.max(0, Math.round(performance.now() - started)),
+        timeoutMs: identityQueryTimeoutMs,
+        fallback,
+      });
+      throw error;
+    }
+  }
+
   async function readIdentity(token) {
     if (!validToken(token)) return null;
-    const sessionResult = await readTimed(readPool, 'SELECT user_id, expires_at FROM user_sessions WHERE token = $1', [token]);
+    const sessionResult = await timeIdentityRead('user_sessions', () =>
+      readTimed(readPool, 'SELECT user_id, expires_at FROM user_sessions WHERE token = $1', [token]));
     const sessionRow = sessionResult.rows[0];
     if (sessionRow) {
       if (!(Number(sessionRow.expires_at) > Date.now())) return null;
-      const profileResult = await readTimed(readPool, `SELECT name, email, admin,
+      const profileResult = await timeIdentityRead('user_profiles', () =>
+        readTimed(readPool, `SELECT name, email, admin,
         (COALESCE(google_subject, '') <> '') AS google_linked
-        FROM user_profiles WHERE user_id = $1 AND email IS NOT NULL`, [sessionRow.user_id]);
+        FROM user_profiles WHERE user_id = $1 AND email IS NOT NULL`, [sessionRow.user_id]));
       const cached = accountFromRow(profileResult.rows[0]);
       if (cached?.email) return cached;
-      const user = await readUserById(sessionRow.user_id);
+      const user = await timeIdentityRead('snapshot_user', () => readUserById(sessionRow.user_id), foundUser => Boolean(foundUser?.id));
       if (!user?.email) return null;
       await upsertProfile(user);
       return {
@@ -790,7 +824,8 @@ export async function createStorage(file, initial, command, options = {}) {
         googleLinked: typeof user.googleSubject === 'string' && user.googleSubject.length > 0,
       };
     }
-    const result = await readTimed(readPool, identityReadSql, [token, Date.now()]);
+    const result = await timeIdentityRead('snapshot_session', () =>
+      readTimed(readPool, identityReadSql, [token, Date.now()]), row => Boolean(row.rows[0]));
     return accountFromRow(result.rows[0]);
   }
 
@@ -1026,6 +1061,7 @@ export async function createStorage(file, initial, command, options = {}) {
     readSupportForUser,
     tickOrder,
     purgeFailedEmails,
+    logIdentityReadCounts: () => profileBackfillSettled ? emitIdentityReadCounts(readPool) : Promise.resolve(),
     createSession,
     getSession,
     deleteSession,
