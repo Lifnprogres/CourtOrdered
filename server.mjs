@@ -13,7 +13,13 @@ import { mountLockFreeAuth, originRejected } from './session-auth.mjs';
 import { clientAddress, trustProxySetting } from './src/client-address.mjs';
 import { applySecurityHeaders } from './src/security-headers.mjs';
 import { configureEmail } from './email.mjs';
-import { apiErrorLogFields, handleApiError } from './api-error.mjs';
+import { apiErrorLogFields, handleApiError, requestLogPath } from './api-error.mjs';
+import { createClientErrorHandler } from './client-error.mjs';
+import { alertsConfigured, createErrorAlerter, errorAlertsEnabled, parseAlertRecipients, alertRecipientWarning, setErrorAlerter } from './error-alert.mjs';
+import { handleServerError, testServerError, withAlertFlag, withTestHooks } from './server-error.mjs';
+import { localeFromPath } from './src/site-routes.mjs';
+import { maintenanceAssetPath, renderStatusPage, statusLocale } from './src/status-pages.mjs';
+import { catalogOutageEnabled, maintenanceEnabled, testHooksEnabled } from './src/runtime-flags.mjs';
 import { createCatalogCache } from './catalog-cache.mjs';
 import { isRawUuid, isUnsellableCourseUuid, plannedTitleEs } from './src/catalog-display.mjs';
 import { lessonRequiredSeconds as required, orderCompleted as completed, publicOrderSummary, publicRefund } from './order-progress.mjs';
@@ -48,6 +54,28 @@ if(command==='admin'){
   process.exit(0);
 }
 const mailer=configureEmail(storage,base);
+let errorAlertLogged = false;
+const alertRecipients = parseAlertRecipients(process.env.ERROR_ALERT_TO, () => console.error(alertRecipientWarning));
+function queueErrorAlert(message) {
+  if (!alertsConfigured() || typeof storage.enqueueDetachedEmail !== 'function') return;
+  const from = process.env.EMAIL_FROM.trim();
+  return Promise.all(alertRecipients.map(to => storage.enqueueDetachedEmail({
+    id: crypto.randomUUID(),
+    from,
+    to,
+    subject: message.subject,
+    text: message.text,
+    html: message.html,
+    attempts: 0,
+    next: Date.now(),
+  }))).catch(() => {
+    if (errorAlertLogged) return;
+    errorAlertLogged = true;
+    console.error('Error alert skipped');
+  });
+}
+const errorAlerter = createErrorAlerter({ send: queueErrorAlert, enabled: () => errorAlertsEnabled() });
+setErrorAlerter(errorAlerter);
 const uid=()=>crypto.randomUUID();const hash=(p,s)=>crypto.scryptSync(p,s,64).toString('hex');const err=(res,msg,status=400)=>res.status(status).json({error:msg});const publicQuiz=quiz=>quiz?.map(({question,options})=>({question,options}));const publicCourse=c=>({id:c.id,title:c.title,titleEs:c.titleEs,hours:c.hours,category:c.category,demo:c.demo,description:c.description||'Read or listen, then complete knowledge checkpoints.',lessons:c.lessons.map(({correct,es,quiz,...l})=>({...l,quiz:publicQuiz(quiz),es:es?{title:es.title,text:es.text,narrationScript:es.narrationScript,question:es.question,options:es.options,quiz:publicQuiz(es.quiz)}:undefined}))});/* ENABLE_ZELLE=true with ZELLE_RECIPIENT keeps existing Zelle orders, the 10% discount on those orders, and admin confirmation. ENABLE_ZELLE_CHECKOUT=true is also required to show Zelle checkout, discount copy, and to create new Zelle orders. Unset or any value other than 'true' hides new Zelle checkout. */
 const zelleEnabled=process.env.ENABLE_ZELLE==='true'&&Boolean(process.env.ZELLE_RECIPIENT?.trim());const zelleCheckoutEnabled=zelleEnabled&&process.env.ENABLE_ZELLE_CHECKOUT==='true';const cardEnabled=Boolean(stripe&&process.env.STRIPE_WEBHOOK_SECRET?.trim())&&process.env.ENABLE_STRIPE==='true';const policy='2026-11-29-v2';const planned=JSON.parse(fs.readFileSync('src/catalog.json'));const regulated=new Set(planned.slice(-7).map(c=>c.category));
 const certificateOptions=()=>({certificatesEnabled:process.env.ENABLE_OFFICIAL_CERTIFICATES==='true',approvedIds:new Set((process.env.APPROVED_CERTIFICATE_COURSES||'').split(',').map(id=>id.trim()).filter(Boolean)),regulated,demo});
@@ -81,16 +109,36 @@ app.use((req, res, next) => {
   next();
 });
 app.use((req,res,next)=>{applySecurityHeaders(req,res);next()});
+const clientErrorHandler = createClientErrorHandler({
+  onAccepted(report) {
+    errorAlerter.notify({ source: 'client', code: report.code, route: report.route, refId: report.refId, timestamp: report.timestamp });
+  },
+});
+app.use((req, res, next) => {
+  // Maintenance blocks every non-health API route, including Stripe webhooks and admin calls.
+  // Stripe retries webhooks on its own. Letting signed webhooks or admin routes through is a future option.
+  if (!maintenanceEnabled()) return next();
+  const urlPath = requestLogPath(req);
+  if ((req.method === 'GET' || req.method === 'HEAD') && urlPath === '/api/health') return next();
+  if (maintenanceAssetPath(urlPath)) return next();
+  res.set('Cache-Control', 'no-store');
+  res.set('Retry-After', '300');
+  if (urlPath === '/api' || urlPath.startsWith('/api/')) {
+    return res.status(503).json({ error: 'Service temporarily under maintenance', maintenance: true });
+  }
+  const locale = statusLocale(urlPath);
+  return res.status(503).type('html').send(renderStatusPage({ kind: 'maintenance', locale, path: urlPath }));
+});
 const revisionPath = '/admin/course/revise';
 app.use('/api', (req, res, next) => {
-  if (req.method === 'POST' && (req.path === revisionPath || /^\/order\/[^/]+\/refund$/.test(req.path))) return next();
+  if (req.method === 'POST' && (req.path === revisionPath || req.path === '/client-error' || /^\/order\/[^/]+\/refund$/.test(req.path))) return next();
   const parse = req.path === '/webhook' ? express.raw({type:'application/json'}) : express.json({limit:'2mb'});
   return parse(req, res, next);
 });
 const publicCatalog = courses => [...Object.values(courses).filter(c=>c.published&&(demo||!c.demo)&&!isRawUuid(c.id)).map(c=>({id:c.id,title:c.title,titleEs:c.titleEs,hours:c.hours,category:c.category,demo:c.demo,description:c.description,sellable:sellable(c),priceCents:c.priceCents??c.hours*100,icon:c.icon,color:c.color,cardEnabled,zelleEnabled:zelleCheckoutEnabled,paypalEnabled:Boolean(paypal)})).filter(c=>!isUnsellableCourseUuid(c.id,c.sellable)),...planned.filter(p=>!courses['plan-'+p.id]?.published).map(p=>({id:'plan-'+p.id,title:p.hours?`${p.hours}-Hour ${p.name}`:p.name,titleEs:plannedTitleEs(p),category:p.category,hours:p.hours||0,description:p.regulated?`${p.format}. Not yet available; provider authorization and delivery arrangements required.`:p.desc,icon:p.icon,color:p.color,priceCents:regulated.has(p.category)?null:p.price*100,sellable:false,planned:true}))];
 const catalogCache = createCatalogCache({
   load: async () => {
-    if (process.env.SEO_CATALOG_OUTAGE === 'true') throw new Error('Catalog unavailable');
+    if (catalogOutageEnabled()) throw new Error('Catalog unavailable');
     return publicCatalog(await storage.readCatalog());
   },
 });
@@ -123,8 +171,22 @@ app.get('/api/auth/providers', (_req, res) => {
   res.json({ google: googleAuthEnabled(base) });
 });
 app.get('/api/health', (_req, res) => {
+  if (maintenanceEnabled()) return res.json({ ok: true, maintenance: true });
   res.json({ ok: true });
 });
+app.post('/api/client-error', (req, res) => {
+  express.json({ limit: '2kb' })(req, res, error => {
+    if (error) {
+      const status = Number(error.status || error.statusCode) === 413 ? 413 : 400;
+      res.set('Cache-Control', 'no-store');
+      return res.status(status).json({ error: status === 413 ? 'Payload too large' : 'Invalid request body' });
+    }
+    return clientErrorHandler(req, res);
+  });
+});
+if (testHooksEnabled()) {
+  app.get('/api/__test/error', (req, res, next) => handleServerError(testServerError(), req, res, next));
+}
 app.get('/api/me', async (req, res, next) => {
   try {
     const token = (req.headers.cookie || '').match(/(?:^|; )co=([a-f0-9]{64})(?:;|$)/)?.[1];
@@ -577,18 +639,28 @@ async function readIndexShell() {
 function wantsDocument(pathname) {
   return !pathname.startsWith('/assets/') && !path.extname(pathname);
 }
-function sendCatalogOutage(res, type = 'html') {
+function sendCatalogOutage(res, type = 'html', locale = 'en', route = '/catalog') {
   res.status(503).set('Retry-After', '60').set('Cache-Control', 'no-store');
   if (type === 'xml') {
     res.set('Content-Type', 'text/plain; charset=utf-8').send('Catalog temporarily unavailable\n');
     return;
   }
-  res.set('Content-Type', 'text/html; charset=utf-8').send('<!doctype html><html lang="en"><head><meta name="robots" content="noindex"><title>Temporarily unavailable | CourtOrdered.me</title></head><body><main><h1>Temporarily unavailable</h1><p>Course information is temporarily unavailable. Please try again shortly.</p></main></body></html>');
+  const refId = crypto.randomUUID();
+  console.error(JSON.stringify({
+    refId,
+    status: 503,
+    code: 'CATALOG_OUTAGE',
+    route,
+    method: 'GET',
+    timestamp: new Date().toISOString(),
+    name: 'Error',
+  }));
+  res.type('html').send(renderStatusPage({ kind: 'oops', locale, refId, path: route, alerts: alertsConfigured() }));
 }
 async function sendDocument(res, status, route, catalog) {
   const shell = await readIndexShell();
   res.status(status).set('Cache-Control', 'no-store').set('Content-Type', 'text/html; charset=utf-8');
-  res.send(injectDocument(shell, route, catalog));
+  res.send(withAlertFlag(withTestHooks(injectDocument(shell, route, catalog)), alertsConfigured()));
 }
 app.get('/robots.txt', (_req, res) => {
   res.status(200).set('Content-Type', 'text/plain; charset=utf-8').send(renderRobots());
@@ -601,6 +673,13 @@ app.get('/sitemap.xml', async (_req, res) => {
     sendCatalogOutage(res, 'xml');
   }
 });
+if (testHooksEnabled()) {
+  app.get(['/__test/error', '/es/__test/error'], (req, res, next) => {
+    const error = testServerError();
+    error.code = 'TEST_FAILURE';
+    next(error);
+  });
+}
 app.get('*', async (req, res, next) => {
   if (!wantsDocument(req.path)) return next();
   const preview = classifyDocument(req.path, [], { catalogReady: false });
@@ -620,7 +699,7 @@ app.get('*', async (req, res, next) => {
       return;
     }
     console.error('Public catalog unavailable', apiErrorLogFields(error));
-    sendCatalogOutage(res);
+    sendCatalogOutage(res, 'html', localeFromPath(req.path), requestLogPath(req));
   }
 });
 mountHashedAssets(app);
@@ -628,6 +707,7 @@ app.use(express.static('dist', { index: false }));
 app.get('*', (_req, res) => {
   res.status(404).set('Content-Type', 'text/plain; charset=utf-8').send('Not found');
 });
+app.use(handleServerError);
 await loadPublicCatalog().catch(()=>console.warn('Catalog warmup unavailable'));
 app.listen(process.env.PORT||3001,()=>{
   mailer.start();

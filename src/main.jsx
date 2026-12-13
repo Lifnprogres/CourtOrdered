@@ -1,6 +1,8 @@
 import { localizeLesson, localizeCourseTitle } from './lesson-language.mjs';
 import { checkoutCourseTitle, coursePriceCents } from './pricing.mjs';
 import { AboutPage, FaqPage, NotFoundPage, RefundPage } from './PublicPages.jsx';
+import { ErrorBoundary } from './StatusPages.jsx';
+import { clientTestCrashRequested } from './status-pages.mjs';
 import { documentId, localeFromPath, pageFromLocation, publicTopicPath, siblingUrl } from './public-routes.js';
 import { classifyDocument, syncDocumentHead } from './public-seo.mjs';
 import { zelleLocale } from './zelle-copy.mjs';
@@ -894,6 +896,7 @@ function App() {
 
   const demo = { ...trialCourse, demo: true, sellable: true };
   const t = label => storeText(locale, label);
+  if (clientTestCrashRequested()) throw new Error('Test client render crash');
   const route = classifyDocument(location.pathname, catalog, { catalogReady: catalogStatus === 'ready' });
   const pathTopicName = route.id === 'topic' && route.topic ? route.topic.name : null;
   const appFlow = ['account', 'lesson', 'portal', 'admin', 'trial', 'acceptance'].includes(page);
@@ -1138,4 +1141,4 @@ function App() {
   </>;
 }
 
-createRoot(document.getElementById('root')).render(<App />);
+createRoot(document.getElementById('root')).render(<ErrorBoundary><App /></ErrorBoundary>);

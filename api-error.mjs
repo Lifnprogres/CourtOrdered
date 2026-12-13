@@ -1,3 +1,6 @@
+import crypto from 'node:crypto';
+import { reportServerError } from './error-alert.mjs';
+
 const emailPattern = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const connectionUrl = /\b[a-z][a-z0-9+.-]*:\/\/[^\s]+/gi;
 const authorizationBasic = /\bAuthorization\s*:\s*Basic\s+\S+/gi;
@@ -64,6 +67,14 @@ export function handleApiError(error, req, res, next) {
   if (res.headersSent) return next(error);
   const status = Number(error?.status ?? error?.statusCode);
   if (status === 400 || status === 413) return res.status(status).json({ error: 'Invalid request body' });
-  console.error('API request failed', apiErrorLogFields(error, req));
-  return res.status(503).json({ error: 'Service temporarily unavailable' });
+  const refId = crypto.randomUUID();
+  const fields = { ...apiErrorLogFields(error, req), refId };
+  console.error('API request failed', fields);
+  reportServerError({
+    code: fields.code || fields.name,
+    route: fields.route,
+    refId,
+    timestamp: new Date().toISOString(),
+  });
+  return res.status(503).json({ error: 'Service temporarily unavailable', refId });
 }

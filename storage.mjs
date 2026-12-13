@@ -658,13 +658,35 @@ export async function createStorage(file, initial, command, options = {}) {
     return typeof value === 'string' && value.length > 0 ? value : null;
   }
 
-  async function enqueueEmail(message) {
-    await readTimed(sessionWriter(), `INSERT INTO email_outbox
+  const emailInsertSql = `INSERT INTO email_outbox
       (id, sender, recipient, subject, body_text, body_html, attempts, next_at)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, [
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`;
+
+  function emailInsertValues(message) {
+    return [
       message.id, message.from, message.to, message.subject, message.text, outboxHtml(message.html),
       message.attempts || 0, message.next,
-    ]);
+    ];
+  }
+
+  async function enqueueEmail(message) {
+    await readTimed(sessionWriter(), emailInsertSql, emailInsertValues(message));
+  }
+
+  async function enqueueDetachedEmail(message) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("SET LOCAL statement_timeout = '3s'");
+      await client.query("SET LOCAL lock_timeout = '2s'");
+      await client.query({ text: emailInsertSql, values: emailInsertValues(message), query_timeout: 3000 });
+      await client.query('COMMIT');
+      client.release();
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      client.release(error);
+      throw error;
+    }
   }
 
   async function peekDueEmail(now) {
@@ -987,6 +1009,7 @@ export async function createStorage(file, initial, command, options = {}) {
       for (const name of res.getHeaderNames()) {
         if (['set-cookie', 'location', 'content-length', 'content-type', 'etag'].includes(name)) res.removeHeader(name);
       }
+      // This 503 cannot send an error alert: alerts are inserted into email_outbox on this same database.
       res.status(503).json({ error: 'Storage temporarily unavailable' });
     });
   }
@@ -1011,6 +1034,7 @@ export async function createStorage(file, initial, command, options = {}) {
     readUserByEmail,
     readUserByGoogleSubject,
     enqueueEmail,
+    enqueueDetachedEmail,
     peekDueEmail,
     claimEmail,
     failEmail,
