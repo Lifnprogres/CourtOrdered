@@ -117,6 +117,10 @@ test('public routes, policy copy, Zelle wording, and education notices', () => {
   assert.match(policyCopy.accessibility.en.paragraphs.join('\n'), /Call or text 988 — Veterans: call 988 and press 1, or text 838255/);
   assert.match(policyCopy.privacy.en.paragraphs.join('\n'), /legal name on the certificate/);
   assert.match(policyCopy.privacy.es.paragraphs.join('\n'), /nombre legal del certificado/);
+  assert.equal(policyCopy.privacy.en.updated, 'December 13, 2026');
+  assert.equal(policyCopy.privacy.es.updated, '13 de diciembre de 2026');
+  assert.ok(policyCopy.privacy.en.paragraphs.includes('If you choose to enter a case number for your certificate, we store it with your order only to show it on your certificate. It is visible only to you and never appears on the public verification page. You can remove it at any time in your client portal; a removed case number may remain in our backups for a limited time before it is deleted.'));
+  assert.ok(policyCopy.privacy.es.paragraphs.includes('Si decides escribir un número de caso para tu certificado, lo guardamos con tu pedido solo para mostrarlo en tu certificado. Solo tú puedes verlo y nunca aparece en la página pública de verificación. Puedes eliminarlo en cualquier momento desde tu portal de cliente; un número de caso eliminado puede permanecer en nuestras copias de seguridad durante un tiempo limitado antes de borrarse.'));
   assert.match(zelleCopy.en.payee, /Company Pro LLC \(Develup Consulting LLC\)/);
   assert.match(zelleCopy.en.timing, /not instant/);
   assert.match(zelleCopy.en.discount, /\$1 per hour/);

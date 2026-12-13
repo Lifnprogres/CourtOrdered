@@ -97,7 +97,15 @@ test('certificate copy and focus rules stay neutral and visible', () => {
   assert.equal(storeText('es', 'Use only letters (including accented letters), digits, spaces, and - / . # ( ) :'), 'Usa solo letras (incluidas las acentuadas), dígitos, espacios y - / . # ( ) :');
   assert.deepEqual(spanishCourseTitle({ courseTitle: 'Anger Management' }), { text: 'Manejo de la ira', lang: 'es' });
   assert.deepEqual(spanishCourseTitle({ courseTitle: 'anger-management', courseSlug: 'anger-management' }), { text: 'Manejo de la ira', lang: 'es' });
+  assert.deepEqual(spanishCourseTitle({ courseTitle: 'Not a real course', courseSlug: 'sign-in' }), { text: 'Not a real course', lang: 'en' });
   assert.deepEqual(spanishCourseTitle({ courseTitle: 'Untitled sample course' }), { text: 'Untitled sample course', lang: 'en' });
+  assert.equal(storeText('es', 'Sign in first'), 'Inicia sesión primero.');
+  assert.equal(storeText('es', 'Order not found'), 'No se encontró el pedido.');
+  assert.equal(storeText('es', 'Origin not allowed'), 'Origen no permitido.');
+  assert.equal(storeText('es', 'No certificate was issued for this enrollment.'), 'No se emitió un certificado para esta inscripción.');
+  const serverSource = fs.readFileSync(path.join(root, 'server.mjs'), 'utf8');
+  assert.match(serverSource, /'No certificate was issued for this enrollment\.'/);
+  assert.doesNotMatch(serverSource, /'No certificate was issued for this enrollment',/);
   const portal = fs.readFileSync(path.join(root, 'src/design/client/ClientPortal.jsx'), 'utf8');
   assert.doesNotMatch(portal, /court-ready|court-approved|official/i);
   const css = fs.readFileSync(path.join(root, 'src/design/portals.css'), 'utf8') + fs.readFileSync(path.join(root, 'src/design/store.css'), 'utf8');

@@ -1,26 +1,39 @@
-import { localizeCourseTitle } from './lesson-language.mjs';
+import catalog from './catalog.json' with { type: 'json' };
+import { localizeCourseTitle, spanishLessonTitleForSlug } from './lesson-language.mjs';
 import { slugify } from './site-routes.mjs';
-import { spanishLabelForSlug, storeText } from './store-language.js';
+import { storeText } from './store-language.js';
 
-function translatedName(label) {
-  if (!label) return '';
+const courseLabels = [...new Set(catalog.flatMap(item => [item?.category, item?.name].filter(Boolean)))];
+
+function translatedCourseName(label) {
+  if (!label || !courseLabels.includes(label)) {
+    const fromTitles = localizeCourseTitle(label, 'es');
+    return label && fromTitles !== label ? fromTitles : '';
+  }
   const fromStore = storeText('es', label);
   if (fromStore !== label) return fromStore;
   const fromTitles = localizeCourseTitle(label, 'es');
   return fromTitles !== label ? fromTitles : '';
 }
 
+function courseTitleFromSlug(slug) {
+  if (!slug) return '';
+  for (const label of courseLabels) {
+    if (slugify(label) === slug) {
+      const translated = translatedCourseName(label);
+      if (translated) return translated;
+    }
+  }
+  return spanishLessonTitleForSlug(english => slugify(english) === slug);
+}
+
 export function spanishCourseTitle(cert) {
   const english = cert?.courseTitle || cert?.title || '';
   const stored = cert?.courseTitleEs || cert?.titleEs;
   if (stored) return { text: stored, lang: 'es' };
-  const fromTitle = translatedName(english);
+  const fromTitle = translatedCourseName(english);
   if (fromTitle) return { text: fromTitle, lang: 'es' };
-  if (cert?.category && cert.category !== english) {
-    const fromCategory = translatedName(cert.category);
-    if (fromCategory) return { text: fromCategory, lang: 'es' };
-  }
-  const fromSlug = spanishLabelForSlug(cert?.courseSlug || slugify(english));
+  const fromSlug = courseTitleFromSlug(cert?.courseSlug || slugify(english));
   if (fromSlug) return { text: fromSlug, lang: 'es' };
   return { text: english, lang: 'en' };
 }

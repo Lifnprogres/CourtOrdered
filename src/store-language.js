@@ -17,6 +17,9 @@ const spanish = {
   "Certificates": "Certificados",
   "Verify": "Verificar",
   "Sign in": "Iniciar sesión",
+  "Sign in first": "Inicia sesión primero.",
+  "Order not found": "No se encontró el pedido.",
+  "Origin not allowed": "Origen no permitido.",
   "Sign out": "Cerrar sesión",
   "Language": "Idioma",
   "Search courses": "Buscar cursos",
@@ -393,27 +396,6 @@ const spanish = {
   "The server could not accept this upload. Check your connection and try a PDF, JPG, or PNG under 10 MB.": "El servidor no pudo aceptar este archivo. Revisa tu conexión y prueba con un PDF, JPG o PNG de menos de 10 MB.",
   "Choose a valid refund request.": "Elige una solicitud de reembolso válida.",
 };
-
-function foldSlug(value) {
-  return String(value || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/&/g, ' and ')
-    .replace(/['’]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
-
-export function spanishLabelForSlug(slug) {
-  const key = foldSlug(slug);
-  if (!key) return '';
-  for (const [english, translated] of Object.entries(spanish)) {
-    if (!translated || translated === english || /[.?!{]/.test(english)) continue;
-    if (foldSlug(english) === key) return translated;
-  }
-  return '';
-}
 
 export function storeText(locale, label) {
   return locale === 'es' && Object.hasOwn(spanish, label) ? spanish[label] : label;
