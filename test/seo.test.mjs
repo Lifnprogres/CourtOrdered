@@ -406,7 +406,15 @@ test('robots, sitemap, 404s, and www redirect are real HTTP responses', async ()
     assert.match(rootHtml(await notice.text()), /not a certified batterer intervention program/);
     const privacy = await fetch(base + '/privacy');
     assert.equal(privacy.status, 200);
-    assert.match(await privacy.text(), /rel="canonical" href="https:\/\/courtordered\.me\/privacy\/"/);
+    const privacyHtml = await privacy.text();
+    assert.match(privacyHtml, /rel="canonical" href="https:\/\/courtordered\.me\/privacy\/"/);
+    assert.match(privacyHtml, /If you choose to enter a case number for your certificate/);
+    assert.match(privacyHtml, /Updated December 13, 2026/);
+    const privacyEs = await fetch(base + '/es/privacidad/');
+    assert.equal(privacyEs.status, 200);
+    const privacyEsHtml = await privacyEs.text();
+    assert.match(privacyEsHtml, /Si decides escribir un número de caso para tu certificado/);
+    assert.match(privacyEsHtml, /Actualizado 13 de diciembre de 2026/);
     for (const host of ['www.courtordered.me', 'WWW.CourtOrdered.me:444']) {
       const redirected = await new Promise((resolve, reject) => {
         const req = http.request({

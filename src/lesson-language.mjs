@@ -165,6 +165,13 @@ export function localizeLesson(lesson, locale) {
   return { ...lesson, title, text, question, options, quiz, narrationScript: narrationScript || text, narration: translated.narration, language: 'es' };
 }
 
+export function spanishLessonTitleForSlug(matches) {
+  for (const [english, translated] of Object.entries(spanishTitles)) {
+    if (matches(english)) return translated;
+  }
+  return '';
+}
+
 export function localizeCourseTitle(title, locale, titleEs) {
   if (locale !== 'es') return title;
   return titleEs || (Object.hasOwn(spanishTitles, title) ? spanishTitles[title] : title);

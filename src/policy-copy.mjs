@@ -4,12 +4,13 @@ export const policyCopy = {
   privacy: {
     en: {
       title: 'Privacy Policy',
-      updated: 'December 12, 2026',
+      updated: 'December 13, 2026',
       paragraphs: [
         'This policy describes how CourtOrdered.me handles information when you use this education website. It is not legal advice.',
         'CourtOrdered.me offers self-paced educational courses priced at $1 per hour for a listed course length. We are an independent education provider. Completing a course does not guarantee that a court or supervising authority will accept the certificate.',
         'When you create an account, we store your name, email address, and a salted hash of your password. We do not store the password itself. A sign-in cookie keeps you signed in on this browser. If you use Google sign-in, we store the link needed to recognize that Google account.',
         'When you enroll, we store the course, the hours you selected, your progress, and the court-acceptance details you submit: legal name, court city, court state, supervising authority, and the date you confirmed acceptance. We use that information to run the course and, when a certificate is issued, to print it.',
+        'If you choose to enter a case number for your certificate, we store it with your order only to show it on your certificate. It is visible only to you and never appears on the public verification page. You can remove it at any time in your client portal; a removed case number may remain in our backups for a limited time before it is deleted.',
         'Anyone with a certificate ID can open the public verification page at /api/verify. That page shows the legal name on the certificate, the course title, the hours, and the completion date. It does not show an email address, payment details, or the rejection letter.',
         'If a supervising authority rejects a certificate, you can request a full refund of the amount paid from your account. The request asks for the rejection date, a short description with authority contact information, and an upload of the rejection letter (PDF, JPG, PNG, or a phone photo). We store that upload so staff can review the request. A request is not an automatic refund.',
         'The standard price is $1 per hour. Zelle, when offered, includes a 10% discount. Those payments go to Company Pro LLC (Develup Consulting LLC), the company that receives CourtOrdered.me payments. Your bank may show that name. Card and wallet payments are processed by Stripe. PayPal payments are processed by PayPal. We store the payment method, amount, and the references needed to match a payment or a refund. We do not store full card numbers.',
@@ -21,12 +22,13 @@ export const policyCopy = {
     },
     es: {
       title: 'Política de privacidad',
-      updated: '12 de diciembre de 2026',
+      updated: '13 de diciembre de 2026',
       paragraphs: [
         'Esta política describe cómo CourtOrdered.me maneja la información cuando usas este sitio educativo. No es asesoría legal.',
         'CourtOrdered.me ofrece cursos educativos a tu propio ritmo a $1 por hora para una duración publicada. Somos un proveedor educativo independiente. Completar un curso no garantiza que un tribunal o autoridad supervisora acepte el certificado.',
         'Cuando creas una cuenta, guardamos tu nombre, correo y un hash con sal de tu contraseña. No guardamos la contraseña en texto. Una cookie de sesión mantiene la sesión en este navegador. Si usas el inicio de sesión con Google, guardamos el enlace necesario para reconocer esa cuenta.',
         'Cuando te inscribes, guardamos el curso, las horas que elegiste, tu progreso y los datos de aceptación que envías: nombre legal, ciudad, estado, autoridad supervisora y la fecha en que confirmaste la aceptación. Usamos esos datos para impartir el curso y, si se emite un certificado, para imprimirlo.',
+        'Si decides escribir un número de caso para tu certificado, lo guardamos con tu pedido solo para mostrarlo en tu certificado. Solo tú puedes verlo y nunca aparece en la página pública de verificación. Puedes eliminarlo en cualquier momento desde tu portal de cliente; un número de caso eliminado puede permanecer en nuestras copias de seguridad durante un tiempo limitado antes de borrarse.',
         'Cualquier persona con el ID de un certificado puede abrir la página pública de verificación en /api/verify. Esa página muestra el nombre legal del certificado, el título del curso, las horas y la fecha de finalización. No muestra el correo, los datos de pago ni la carta de rechazo.',
         'Si una autoridad supervisora rechaza el certificado, puedes solicitar el reembolso total del precio del curso desde tu cuenta después de completar el curso. La solicitud pide la fecha del rechazo, un breve detalle de contacto de la autoridad y la carta de rechazo. Guardamos ese archivo fuera del registro principal de la cuenta para que el equipo pueda revisarlo. Enviar la solicitud no es un reembolso automático.',
         'El precio estándar es $1 por hora. Zelle, cuando se ofrece, incluye un descuento del 10%. Esos pagos se envían a Company Pro LLC (Develup Consulting LLC), la empresa que recibe los pagos de CourtOrdered.me. Tu banco puede mostrar ese nombre. Stripe procesa pagos con tarjeta y billetera. PayPal procesa pagos de PayPal. Guardamos el método de pago, el monto y las referencias necesarias. No guardamos números completos de tarjeta.',
