@@ -153,7 +153,7 @@ app.get('/api/verify/:id',(req,res)=>{const o=Object.values(db.orders).find(o=>o
   const index = req.query.trial === undefined ? -1 : Number(req.query.trial);
   if (!Number.isInteger(index) || index < 0 || !seed.lessons[index]) return res.json({ chirp: Boolean(chirp) });
   try {
-    const googleFemale = await availableTrialWaveNet(storage.pool, seed.lessons, index);
+    const googleFemale = await availableTrialWaveNet(storage.readPool || storage.pool, seed.lessons, index);
     return res.json({ chirp: Boolean(chirp), googleFemale });
   } catch (error) {
     next(error);
@@ -189,9 +189,9 @@ app.get('/api/trial/audio/:index/googleFemale', async (req, res, next) => {
   const index = Number(req.params.index);
   if (!Number.isInteger(index) || index < 0 || req.query.lang === 'es') return err(res, 'Audio unavailable', 404);
   try {
-    const file = await availableTrialWaveNet(storage.pool, seed.lessons, index);
+    const file = await availableTrialWaveNet(storage.readPool || storage.pool, seed.lessons, index);
     if (!file) return err(res, 'Audio unavailable', 404);
-    await sendWaveNetTrack(storage.pool, file, req, res);
+    await sendWaveNetTrack(storage.readPool || storage.pool, file, req, res);
   } catch (error) {
     next(error);
   }
