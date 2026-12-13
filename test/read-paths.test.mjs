@@ -7,7 +7,7 @@ import test from 'node:test';
 import express from 'express';
 import { apiErrorLogFields, handleApiError, sanitizeErrorMessage } from '../api-error.mjs';
 import { googleAuthEnabled } from '../google-auth.mjs';
-import { catalogReadQuery, createStorage, identityReadSql, publicIdentity } from '../storage.mjs';
+import { catalogReadQuery, createStorage, identityReadSql, publicIdentity, readsWithoutState } from '../storage.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const hugeLesson = 'HUGE-LESSON-' + 'x'.repeat(4000);
@@ -260,6 +260,12 @@ test('storefront read routes are mounted ahead of the state lock', () => {
   assert.ok(server.indexOf("app.get('/api/catalog'") < mounted);
   assert.ok(server.indexOf("app.get('/api/auth/providers'") < mounted);
   assert.ok(server.indexOf("app.get('/api/me'") < mounted);
+  const healthAt = server.indexOf("app.get('/api/health'");
+  assert.ok(healthAt !== -1 && healthAt < mounted);
+  assert.match(server.slice(healthAt, healthAt + 220), /res\.json\(\{ ok: true \}\)/);
+  assert.equal(readsWithoutState({ method: 'GET', path: '/health' }), true);
+  assert.equal(readsWithoutState({ method: 'HEAD', path: '/health' }), true);
+  assert.equal(readsWithoutState({ method: 'POST', path: '/health' }), false);
   assert.equal(server.split("app.get('/api/me'").length - 1, 1);
   assert.equal(server.split("app.get('/api/auth/providers'").length - 1, 1);
   assert.match(server, /handleApiError/);
@@ -342,6 +348,11 @@ test('live read routes return the public account and catalog', async () => {
     assert.equal(anonymous, null);
     const stale = await (await fetch(base + '/api/me', { headers: { Cookie: 'co=' + expired } })).json();
     assert.equal(stale, null);
+    const healthStarted = Date.now();
+    const healthResponse = await fetch(base + '/api/health');
+    assert.ok(Date.now() - healthStarted < 1000);
+    assert.equal(healthResponse.status, 200);
+    assert.deepEqual(await healthResponse.json(), { ok: true });
     const providers = await (await fetch(base + '/api/auth/providers')).json();
     assert.deepEqual(providers, { google: false });
     const catalog = await (await fetch(base + '/api/catalog')).json();

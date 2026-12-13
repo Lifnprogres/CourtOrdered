@@ -1734,8 +1734,18 @@
       background: #f4f7f8;
     }
     .store-help-panel { background: #f2f6f4; }
-    .store-acceptance-panel ol, .store-help-panel ul, .store-course-details ul { padding-left: 22px; margin: 10px 0 14px; }
-    .store-acceptance-panel li, .store-help-panel li, .store-course-details li { margin: 5px 0; }
+    .store-acceptance-panel ol, .store-help-panel ul { padding-left: 22px; margin: 10px 0 14px; }
+    .store-acceptance-panel li, .store-help-panel li { margin: 5px 0; }
+    .store-course-details ul,
+    .store-info-panel > ul,
+    .course-includes {
+      list-style: disc outside;
+      margin: 12px 0 14px;
+      padding-left: 1.5rem;
+    }
+    .store-course-details li,
+    .store-info-panel > ul > li,
+    .course-includes li { margin: 6px 0; }
     .store-faq details { border-top: 1px solid var(--border); padding: 14px 0; }
     .store-faq details:first-child { border-top: 0; padding-top: 0; }
     .store-faq summary { cursor: pointer; font-weight: 700; }
@@ -1748,4 +1758,7 @@
       .store-price-examples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .store-acceptance-panel, .store-help-panel { grid-template-columns: 1fr; gap: 14px; }
       .store-info-card, .store-info-panel { padding: 16px; }
+      .store-course-details ul,
+      .store-info-panel > ul,
+      .course-includes { margin-top: 12px; padding-left: 1.5rem; }
     }

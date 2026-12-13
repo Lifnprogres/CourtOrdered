@@ -105,6 +105,9 @@ app.get('/api/catalog', async (req, res, next) => {
 app.get('/api/auth/providers', (_req, res) => {
   res.json({ google: googleAuthEnabled(base) });
 });
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true });
+});
 app.get('/api/me', async (req, res, next) => {
   try {
     const token = (req.headers.cookie || '').match(/(?:^|; )co=([a-f0-9]{64})(?:;|$)/)?.[1];
@@ -133,9 +136,9 @@ const { issueLogin } = mountLockFreeAuth(app, {
   storage, throttle, err, base, demo, hashPassword: hash, allowedOrigins,
 });
 if(storage.middleware) app.use('/api',storage.middleware);
-app.post('/api/webhook',(req,res)=>{try{const e=stripe.webhooks.constructEvent(req.body,req.headers['stripe-signature'],process.env.STRIPE_WEBHOOK_SECRET);if(['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(e.type)){const p=e.data.object,o=db.orders[p.metadata?.order];if(o&&o.method==='stripe'&&p.id===o.checkout&&p.payment_status==='paid'&&p.amount_total===o.amount&&p.currency==='usd'){if(!o.paid)mailer.enqueue('payment',db.users[o.user]?.email);o.paid=true;o.paidAt??=new Date().toISOString();save()}}res.sendStatus(200)}catch{res.sendStatus(400)}});app.use('/api',async(req,res,next)=>{if(originRejected(req,{base,demo,allowedOrigins}))return err(res,'Origin not allowed',403);const token=(req.headers.cookie||'').match(/(?:^|; )co=([a-f0-9]{64})(?:;|$)/)?.[1];req.token=token;if(readsWithoutState(req)||googleRequestSkipsState(req)){req.user=null;return next()}try{req.user=await storage.resolveUser(token);next()}catch(error){next(error)}});
+app.post('/api/webhook',async(req,res)=>{try{const e=stripe.webhooks.constructEvent(req.body,req.headers['stripe-signature'],process.env.STRIPE_WEBHOOK_SECRET);if(['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(e.type)){const p=e.data.object,o=db.orders[p.metadata?.order];if(o&&o.method==='stripe'&&p.id===o.checkout&&p.payment_status==='paid'&&p.amount_total===o.amount&&p.currency==='usd'){if(!o.paid)await mailer.enqueue('payment',db.users[o.user]?.email);o.paid=true;o.paidAt??=new Date().toISOString();save()}}res.sendStatus(200)}catch{res.sendStatus(400)}});app.use('/api',async(req,res,next)=>{if(originRejected(req,{base,demo,allowedOrigins}))return err(res,'Origin not allowed',403);const token=(req.headers.cookie||'').match(/(?:^|; )co=([a-f0-9]{64})(?:;|$)/)?.[1];req.token=token;if(readsWithoutState(req)||googleRequestSkipsState(req)){req.user=null;return next()}try{req.user=await storage.resolveUser(token);next()}catch(error){next(error)}});
 mountGoogleAuth(app, { base, storage, throttle });
-app.post('/api/register',throttle,async(req,res,next)=>{try{const {name,email,password}=req.body;const e=String(email||'').trim().toLowerCase();if(!String(name||'').trim()||!/^\S+@\S+\.\S+$/.test(e)||typeof password!=='string'||password.length<8||password.length>200)return err(res,'Name, valid email and password of 8–200 characters required');if(Object.values(db.users).some(u=>u.email===e))return err(res,'Account already exists');const salt=crypto.randomBytes(16).toString('hex'),u={id:uid(),name:String(name).trim().slice(0,120),email:e,salt,password:hash(password,salt),admin:false};db.users[u.id]=u;mailer.enqueue('welcome',u.email);save();await issueLogin(req,res,u)}catch(error){if(!res.headersSent)next(error)}});const resetMessage = emailOn => emailOn
+app.post('/api/register',throttle,async(req,res,next)=>{try{const {name,email,password}=req.body;const e=String(email||'').trim().toLowerCase();if(!String(name||'').trim()||!/^\S+@\S+\.\S+$/.test(e)||typeof password!=='string'||password.length<8||password.length>200)return err(res,'Name, valid email and password of 8–200 characters required');if(Object.values(db.users).some(u=>u.email===e))return err(res,'Account already exists');const salt=crypto.randomBytes(16).toString('hex'),u={id:uid(),name:String(name).trim().slice(0,120),email:e,salt,password:hash(password,salt),admin:false};db.users[u.id]=u;await mailer.enqueue('welcome',u.email);save();await issueLogin(req,res,u)}catch(error){if(!res.headersSent)next(error)}});const resetMessage = emailOn => emailOn
   ? 'If an account exists for that email, we sent password reset instructions. The link expires in one hour and can be used once.'
   : 'If an account exists for that email, password reset email is not configured on this server, so no message was sent. Contact support@courtordered.me if you need help signing in.';
 app.post('/api/password/forgot', throttle, (req, res) => {
@@ -221,10 +224,10 @@ function newOrderReference(orders) {
 
 function publicRefund(refund){if(!refund)return undefined;const {evidence,evidenceId,...safe}=refund;return {...safe,evidenceName:refund.evidenceName||evidence?.name};}
 app.get('/api/orders',(req,res)=>res.json(Object.values(db.orders).filter(o=>o.user===req.user.id).map(o=>({id:o.id,title:o.course.title,hours:o.course.hours,category:o.course.category,demo:o.course.demo,progress:completed(o)?100:Math.min(99,Math.floor(100*(o.index+(o.elapsed/(required(o)||1)))/o.course.lessons.length)),paid:o.paid,method:o.method,amount:o.amount,totalLessons:o.course.lessons.length,completedLessons:o.index,currentLessonTitle:o.paid?o.course.lessons[o.index]?.title:undefined,currentLessonTitleEs:o.paid?o.course.lessons[o.index]?.es?.title:undefined,titleEs:o.course.titleEs,lastActivity:Math.max(o.lastActivity||0,o.last||0),completedMinutes:o.course.lessons.slice(0,o.index).reduce((sum,lesson)=>sum+lesson.minutes,0),refund:publicRefund(o.refund),completed:completed(o),cert:o.cert}))));app.post('/api/buy',async(req,res)=>{try{const c=db.courses[req.body.id],method=req.body.method;if(!c||!sellable(c))return err(res,'Course not available for purchase');const existing=Object.values(db.orders).find(o=>o.user===req.user.id&&o.course.id===c.id&&o.paid);if(existing)return res.json({id:existing.id});if(!c.demo&&!['stripe','zelle','paypal'].includes(method))return err(res,'Choose a payment method');if(!c.demo&&method==='zelle'&&!zelleEnabled)return err(res,'Zelle not configured');if(!c.demo&&(req.body.acceptance?.confirmed!==true||!String(req.body.acceptance?.legalName||'').trim()||!String(req.body.acceptance?.city||'').trim()||!String(req.body.acceptance?.state||'').trim()||!String(req.body.acceptance?.authority||'').trim()||!req.body.acceptance?.date||req.body.acceptance.date>new Date().toISOString().slice(0,10)))return err(res,'Confirm court acceptance before purchase');if(!c.demo&&method==='paypal'&&!paypal)return err(res,'PayPal not configured');if(!c.demo&&method==='stripe'&&!cardEnabled)return err(res,'Stripe not configured');let paymentEmail;
-const queueZelleReceipt=order=>{
+const queueZelleReceipt=async order=>{
   if(order.zelleRequestSentAt||order.zelleReceiptEmail===order.paymentEmail) return;
   order.paymentLocale=req.body.locale==='es'?'es':'en';
-  if(mailer.enqueue('zelleOrder',order.paymentEmail,order)){
+  if(await mailer.enqueue('zelleOrder',order.paymentEmail,order)){
     order.zelleReceiptEmail=order.paymentEmail;
     save();
   }
@@ -238,10 +241,10 @@ if(!c.demo&&method==='zelle'){
       pending.paymentEmail=paymentEmail;
       save();
     }
-    queueZelleReceipt(pending);
+    await queueZelleReceipt(pending);
     return res.json({id:pending.id});
   }
-}const o={id:uid(),user:req.user.id,course:structuredClone(c),amount:coursePriceCents(c,c.demo?'demo':method),method:c.demo?'demo':method,paid:c.demo,index:0,elapsed:0,last:0,acceptance:c.demo?null:{legalName:String(req.body.acceptance.legalName).trim().slice(0,120),city:String(req.body.acceptance.city).trim().slice(0,120),state:String(req.body.acceptance.state).trim().slice(0,40),authority:String(req.body.acceptance.authority).slice(0,200),date:String(req.body.acceptance.date).slice(0,10),confirmed:true,policy,recordedAt:new Date().toISOString()},created:new Date().toISOString()};if(o.method==='zelle'){o.paymentCode=newOrderReference(db.orders);o.paymentEmail=paymentEmail;}db.orders[o.id]=o;save();if(o.method==='zelle')queueZelleReceipt(o);if(o.method==='paypal'){
+}const o={id:uid(),user:req.user.id,course:structuredClone(c),amount:coursePriceCents(c,c.demo?'demo':method),method:c.demo?'demo':method,paid:c.demo,index:0,elapsed:0,last:0,acceptance:c.demo?null:{legalName:String(req.body.acceptance.legalName).trim().slice(0,120),city:String(req.body.acceptance.city).trim().slice(0,120),state:String(req.body.acceptance.state).trim().slice(0,40),authority:String(req.body.acceptance.authority).slice(0,200),date:String(req.body.acceptance.date).slice(0,10),confirmed:true,policy,recordedAt:new Date().toISOString()},created:new Date().toISOString()};if(o.method==='zelle'){o.paymentCode=newOrderReference(db.orders);o.paymentEmail=paymentEmail;}db.orders[o.id]=o;save();if(o.method==='zelle')await queueZelleReceipt(o);if(o.method==='paypal'){
   const session=await paypal.create(o,base,req.body.locale);
   o.checkout=session.id;
   o.approvalUrl=session.url;
@@ -325,7 +328,7 @@ app.post('/api/order/:id/paypal-confirm',async(req,res)=>{
       o.paidAt=new Date().toISOString();
       o.paypalCapture=capture;
       save();
-      mailer.enqueue('payment',req.user.email);
+      await mailer.enqueue('payment',req.user.email);
     }
     res.json(state(o));
   }catch{err(res,'PayPal confirmation unavailable. Check payment status again.',503)}
@@ -490,19 +493,23 @@ app.post('/api/admin/course/approve', (req, res) => {
   return res.json({ ok: true });
 });
 
-app.post('/api/admin/zelle-request-sent',(req,res)=>{
-  const order=db.orders[req.body.id];
-  if(!zelleEnabled||!order||order.method!=='zelle'||order.paid) return err(res,'Pending Zelle order required');
-  order.paymentEmail??=db.users[order.user]?.email;
-  if(!order.paymentEmail) return err(res,'Customer email unavailable');
-  if(!order.zelleRequestSentAt){
-    order.zelleRequestSentAt=new Date().toISOString();
-    mailer.enqueue('zelleRequestSent',order.paymentEmail,order);
+app.post('/api/admin/zelle-request-sent',async(req,res,next)=>{
+  try {
+    const order=db.orders[req.body.id];
+    if(!zelleEnabled||!order||order.method!=='zelle'||order.paid) return err(res,'Pending Zelle order required');
+    order.paymentEmail??=db.users[order.user]?.email;
+    if(!order.paymentEmail) return err(res,'Customer email unavailable');
+    if(!order.zelleRequestSentAt){
+      order.zelleRequestSentAt=new Date().toISOString();
+      await mailer.enqueue('zelleRequestSent',order.paymentEmail,order);
+    }
+    save();
+    res.json({ok:true});
+  } catch (error) {
+    if (!res.headersSent) next(error);
   }
-  save();
-  res.json({ok:true});
 });
-app.post('/api/admin/confirm',(req,res)=>{const o=db.orders[req.body.id];if(!zelleEnabled||!o||o.method!=='zelle'||o.paid||!String(req.body.reference||'').trim())return err(res,'Valid pending Zelle order and bank reference required');const ref=String(req.body.reference).trim().slice(0,200);if(Object.values(db.orders).some(x=>x.id!==o.id&&x.method==='zelle'&&x.paid&&x.reference===ref))return err(res,'Bank reference already used',409);o.paymentCode??=o.reference;o.paid=true;o.paidAt??=new Date().toISOString();o.reference=ref;o.confirmedBy=req.user.id;mailer.enqueue('payment',db.users[o.user]?.email);save();res.json({ok:true})});
+app.post('/api/admin/confirm',async(req,res,next)=>{try{const o=db.orders[req.body.id];if(!zelleEnabled||!o||o.method!=='zelle'||o.paid||!String(req.body.reference||'').trim())return err(res,'Valid pending Zelle order and bank reference required');const ref=String(req.body.reference).trim().slice(0,200);if(Object.values(db.orders).some(x=>x.id!==o.id&&x.method==='zelle'&&x.paid&&x.reference===ref))return err(res,'Bank reference already used',409);o.paymentCode??=o.reference;o.paid=true;o.paidAt??=new Date().toISOString();o.reference=ref;o.confirmedBy=req.user.id;await mailer.enqueue('payment',db.users[o.user]?.email);save();res.json({ok:true})}catch(error){if(!res.headersSent)next(error)}});
 app.post('/api/admin/refund',(req,res)=>{const o=db.orders[req.body.id],reference=String(req.body.reference||'').trim();if(!o||o.refund?.status!=='requested'||!reference)return err(res,'Pending request and actual refund transaction reference required');o.refund={...o.refund,status:'refunded',reference:reference.slice(0,200),amount:o.amount,refundedAt:new Date().toISOString(),by:req.user.id};save();res.json({ok:true})});
 app.use('/api',(req,res)=>err(res,'API endpoint not found',404));
 app.use('/api', handleApiError);

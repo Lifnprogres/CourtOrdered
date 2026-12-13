@@ -7,6 +7,7 @@ const messages = {
   support: ['You have a support reply', 'Sign in to CourtOrdered.me to read your reply.'],
   payment: ['Your enrollment is ready', 'Your payment was confirmed. Sign in to CourtOrdered.me to open your course.'],
 };
+const retryWindowMs = 12 * 60 * 60 * 1000;
 
 function escapeHtml(value) {
   const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -79,9 +80,19 @@ function zelleMessage(kind, order, base, recipient) {
   return { subject, text, html };
 }
 
+export function emailFailureFields(error) {
+  const status = Number(error?.status ?? error?.statusCode);
+  const fields = {
+    name: typeof error?.name === 'string' && error.name ? error.name.slice(0, 80) : 'Error',
+  };
+  if (error?.code !== undefined && error?.code !== null && error?.code !== '') fields.code = String(error.code).slice(0, 40);
+  if (Number.isInteger(status)) fields.status = status;
+  return fields;
+}
+
 export function configureEmail(storage, base = 'https://courtordered.me') {
   if (process.env.ENABLE_EMAIL !== 'true') {
-    return { enqueue() { return false; }, async sendPasswordReset() { return false; }, start() {} };
+    return { enqueue() { return false; }, async sendPasswordReset() { return false; }, start() {}, async poll() {} };
   }
 
   const key = process.env.RESEND_API_KEY?.trim();
@@ -89,8 +100,11 @@ export function configureEmail(storage, base = 'https://courtordered.me') {
   if (!key || !from || !process.env.DATABASE_URL) {
     throw new Error('Automated email requires PostgreSQL, RESEND_API_KEY and EMAIL_FROM');
   }
+  if (typeof storage.peekDueEmail !== 'function' || typeof storage.enqueueEmail !== 'function') {
+    throw new Error('Automated email requires the PostgreSQL email outbox');
+  }
 
-  function enqueue(kind, to, order) {
+  async function enqueue(kind, to, order) {
     if (!to) return false;
     const id = randomUUID();
     const recipient = process.env.ZELLE_RECIPIENT?.trim();
@@ -99,8 +113,7 @@ export function configureEmail(storage, base = 'https://courtordered.me') {
     const content = order
       ? zelleMessage(kind, order, base, recipient)
       : kind === 'payment' ? enrollmentReady(base) : { subject: messages[kind][0], text: messages[kind][1] };
-    storage.db.emailOutbox[id] = { id, from, to, ...content, attempts: 0, next: Date.now() };
-    storage.save();
+    await storage.enqueueEmail({ id, from, to, ...content, attempts: 0, next: Date.now() });
     return true;
   }
 
@@ -108,23 +121,17 @@ export function configureEmail(storage, base = 'https://courtordered.me') {
   async function deliver() {
     if (busy) return;
     busy = true;
-    let message;
     try {
-      await storage.change(snapshot => {
-        const now = Date.now();
-        const item = Object.values(snapshot.emailOutbox ?? {}).find(item => item.next <= now);
-        if (!item) return false;
-        if (item.attempts >= 6 || (item.firstAttempt && now - item.firstAttempt >= 12 * 60 * 60 * 1000)) {
-          delete item.next;
-          item.failedAt = now;
-          return true;
-        }
-        item.firstAttempt ??= now;
-        item.attempts++;
-        item.next = now + Math.min(60, 2 ** item.attempts) * 60000;
-        message = structuredClone(item);
-        return true;
-      });
+      const now = Date.now();
+      const due = await storage.peekDueEmail(now);
+      if (!due) return;
+      if (due.attempts >= 6 || (due.firstAttempt && now - Number(due.firstAttempt) >= retryWindowMs)) {
+        await storage.failEmail(due.id, now);
+        return;
+      }
+      const attempts = Number(due.attempts) + 1;
+      const next = now + Math.min(60, 2 ** attempts) * 60000;
+      const message = await storage.claimEmail(due.id, attempts, next, now, Number(due.attempts));
       if (!message) return;
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
@@ -138,15 +145,13 @@ export function configureEmail(storage, base = 'https://courtordered.me') {
       });
       if (!response.ok) {
         await response.body?.cancel();
-        console.error('Transactional email provider returned', response.status);
+        console.error('Transactional email provider returned', { status: response.status });
         return;
       }
       await response.body?.cancel();
-      await storage.change(snapshot => {
-        delete snapshot.emailOutbox[message.id];
-      });
-    } catch {
-      console.error('Transactional email delivery attempt failed');
+      await storage.completeEmail(message.id);
+    } catch (error) {
+      console.error('Transactional email delivery attempt failed', emailFailureFields(error));
     } finally {
       busy = false;
     }
@@ -164,8 +169,8 @@ export function configureEmail(storage, base = 'https://courtordered.me') {
       });
       await response.body?.cancel();
       return response.ok;
-    } catch {
-      console.error('Password reset email could not be sent');
+    } catch (error) {
+      console.error('Password reset email could not be sent', emailFailureFields(error));
       return false;
     }
   }
@@ -173,7 +178,11 @@ export function configureEmail(storage, base = 'https://courtordered.me') {
   return {
     enqueue,
     sendPasswordReset,
+    poll: deliver,
     start() {
+      void storage.migrateEmailOutbox().catch(error => {
+        console.error('Transactional email outbox setup failed', emailFailureFields(error));
+      });
       setInterval(() => { void deliver(); }, 5000).unref();
     },
   };

@@ -24,7 +24,7 @@ export function mountSupport(app, db, save, notify) {
     author: staff ? 'Support' : req.user.name,
   });
 
-  function addReply(req, res, staff) {
+  async function addReply(req, res, staff) {
     const thread = Object.hasOwn(threads(), req.params.id) && threads()[req.params.id];
     if (!thread || (!staff && thread.owner !== req.user.id)) return res.status(404).json({ error: 'Conversation not found' });
     const body = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
@@ -33,7 +33,7 @@ export function mountSupport(app, db, save, notify) {
     thread.messages.push(reply);
     thread.status = staff ? 'open' : 'unread';
     thread.updatedAt = reply.time;
-    if (staff) notify('support', db.users[thread.owner]?.email);
+    if (staff) await notify('support', db.users[thread.owner]?.email);
     save();
     res.json(view(thread, staff));
   }
@@ -51,9 +51,12 @@ export function mountSupport(app, db, save, notify) {
     save();
     res.status(201).json(view(thread));
   });
-  app.post('/api/support/:id/reply', (req, res) => addReply(req, res, false));
+  const reply = staff => (req, res, next) => {
+    Promise.resolve(addReply(req, res, staff)).catch(error => { if (!res.headersSent) next(error); });
+  };
+  app.post('/api/support/:id/reply', reply(false));
   app.get('/api/admin/support', (req, res) => res.json(list(req, true)));
-  app.post('/api/admin/support/:id/reply', (req, res) => addReply(req, res, true));
+  app.post('/api/admin/support/:id/reply', reply(true));
   app.post('/api/admin/support/:id/resolve', (req, res) => {
     const thread = Object.hasOwn(threads(), req.params.id) && threads()[req.params.id];
     if (!thread) return res.status(404).json({ error: 'Conversation not found' });

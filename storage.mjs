@@ -72,7 +72,7 @@ function accountFromRow(row) {
 export function readsWithoutState(req) {
   if (!req || !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return false;
   const path = req.path || '';
-  return path === '/auth/providers' || path === '/narration/voices' || path.startsWith('/trial/');
+  return path === '/auth/providers' || path === '/health' || path === '/narration/voices' || path.startsWith('/trial/');
 }
 const sessionsTableSql = `CREATE TABLE IF NOT EXISTS user_sessions (
   token text PRIMARY KEY,
@@ -196,6 +196,28 @@ function lookupUserSql(where) {
     WHERE id = 1 AND ${where}
     LIMIT 1`;
 }
+
+const emailOutboxTableSql = `CREATE TABLE IF NOT EXISTS email_outbox (
+  id text PRIMARY KEY,
+  sender text NOT NULL,
+  recipient text NOT NULL,
+  subject text NOT NULL,
+  body_text text NOT NULL,
+  body_html text NOT NULL,
+  attempts integer NOT NULL DEFAULT 0,
+  next_at bigint,
+  first_attempt bigint,
+  failed_at bigint,
+  created_at timestamptz NOT NULL DEFAULT now()
+)`;
+const emailOutboxIndexSql = `CREATE INDEX IF NOT EXISTS email_outbox_due_idx
+  ON email_outbox (next_at)
+  WHERE failed_at IS NULL AND next_at IS NOT NULL`;
+const emailOutboxDueSql = `SELECT id, attempts, first_attempt AS "firstAttempt"
+  FROM email_outbox
+  WHERE failed_at IS NULL AND next_at IS NOT NULL AND next_at <= $1
+  ORDER BY next_at
+  LIMIT 1`;
 
 const evidenceTableSql = `CREATE TABLE IF NOT EXISTS refund_evidence (
   id text PRIMARY KEY CHECK (id ~ '^[0-9a-f-]{36}$'),
@@ -375,7 +397,9 @@ export async function createStorage(file, initial, command, options = {}) {
       await pool.query(evidenceTableSql);
       await pool.query(sessionsTableSql);
       await pool.query(profilesTableSql);
+      await pool.query(emailOutboxTableSql);
       for (const indexSql of sessionIndexSql) await pool.query(indexSql);
+      await pool.query(emailOutboxIndexSql);
       const result = await pool.query(
         `INSERT INTO ${table} (id, snapshot) VALUES (1, $1) ON CONFLICT DO NOTHING`, [snapshot],
       );
@@ -421,7 +445,9 @@ export async function createStorage(file, initial, command, options = {}) {
     await pool.query(evidenceTableSql);
     await pool.query(sessionsTableSql);
     await pool.query(profilesTableSql);
+    await pool.query(emailOutboxTableSql);
     for (const indexSql of sessionIndexSql) await pool.query(indexSql);
+    await pool.query(emailOutboxIndexSql);
     await assertReady();
     try {
       await pool.query({ text: profileBackfillSql, query_timeout: 20000 });
@@ -532,6 +558,95 @@ export async function createStorage(file, initial, command, options = {}) {
 
   async function readUserById(userId) {
     return lookupUser('user_entry.key = $1', userId);
+  }
+
+  async function enqueueEmail(message) {
+    await readTimed(sessionWriter(), `INSERT INTO email_outbox
+      (id, sender, recipient, subject, body_text, body_html, attempts, next_at)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, [
+      message.id, message.from, message.to, message.subject, message.text, message.html,
+      message.attempts || 0, message.next,
+    ]);
+  }
+
+  async function peekDueEmail(now) {
+    const result = await readTimed(readPool, emailOutboxDueSql, [now]);
+    return result.rows[0] || null;
+  }
+
+  async function claimEmail(id, attempts, nextAt, now, expectedAttempts) {
+    const result = await readTimed(pool, `UPDATE email_outbox
+      SET attempts = $2,
+          first_attempt = COALESCE(first_attempt, $4),
+          next_at = $3
+      WHERE id = $1
+        AND failed_at IS NULL
+        AND next_at IS NOT NULL
+        AND next_at <= $4
+        AND attempts = $5
+      RETURNING id, sender, recipient, subject, body_text, body_html`, [
+      id, attempts, nextAt, now, expectedAttempts,
+    ]);
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      id: row.id, from: row.sender, to: row.recipient, subject: row.subject,
+      text: row.body_text, html: row.body_html, attempts,
+    };
+  }
+
+  async function failEmail(id, now) {
+    await readTimed(pool, `UPDATE email_outbox
+      SET failed_at = $2, next_at = NULL
+      WHERE id = $1 AND failed_at IS NULL`, [id, now]);
+  }
+
+  async function completeEmail(id) {
+    await readTimed(pool, 'DELETE FROM email_outbox WHERE id = $1', [id]);
+  }
+
+  async function migrateEmailOutbox() {
+    const found = await readTimed(readPool, `SELECT
+        jsonb_typeof(snapshot -> 'emailOutbox') = 'object'
+        AND snapshot -> 'emailOutbox' <> '{}'::jsonb AS pending
+      FROM ${table} WHERE id = 1`);
+    if (found.rows[0]?.pending !== true) return 0;
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("SET LOCAL lock_timeout = '8s'");
+      const inserted = await client.query(`INSERT INTO email_outbox
+        (id, sender, recipient, subject, body_text, body_html, attempts, next_at, first_attempt)
+        SELECT item.key,
+               item.value->>'from',
+               item.value->>'to',
+               item.value->>'subject',
+               COALESCE(item.value->>'text', ''),
+               COALESCE(item.value->>'html', ''),
+               COALESCE((item.value->>'attempts')::integer, 0),
+               (item.value->>'next')::bigint,
+               (item.value->>'firstAttempt')::bigint
+        FROM ${table}
+        CROSS JOIN LATERAL jsonb_each(snapshot -> 'emailOutbox') AS item
+        WHERE id = 1
+          AND jsonb_typeof(snapshot -> 'emailOutbox') = 'object'
+          AND item.value ? 'next'
+          AND (item.value->'failedAt') IS NULL
+          AND COALESCE(item.value->>'from', '') <> ''
+          AND COALESCE(item.value->>'to', '') <> ''
+          AND COALESCE(item.value->>'subject', '') <> ''
+        ON CONFLICT (id) DO NOTHING`);
+      await client.query(`UPDATE ${table}
+        SET snapshot = snapshot - 'emailOutbox'
+        WHERE id = 1 AND jsonb_typeof(snapshot -> 'emailOutbox') = 'object'`);
+      await client.query('COMMIT');
+      return inserted.rowCount || 0;
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async function readIdentity(token) {
@@ -656,6 +771,12 @@ export async function createStorage(file, initial, command, options = {}) {
     deleteLegacySession,
     readUserByEmail,
     readUserByGoogleSubject,
+    enqueueEmail,
+    peekDueEmail,
+    claimEmail,
+    failEmail,
+    completeEmail,
+    migrateEmailOutbox,
     upsertProfile,
     resolveUser,
     async readCourses(ids) {
