@@ -1,4 +1,4 @@
-import { faqEn, faqEs } from './faq-copy.mjs';
+import { faqFor } from './faq-copy.mjs';
 import { aboutEn, aboutEs, acceptanceEn, acceptanceEs, refundParagraphEn, refundParagraphEs } from './public-copy.mjs';
 import { educationNotice } from './education-notices.mjs';
 import { policyCopy } from './policy-copy.mjs';
@@ -191,7 +191,7 @@ function courseJson(course, locale, pageUrl) {
   };
 }
 
-export function jsonLdBlocks(route) {
+export function jsonLdBlocks(route, catalog = []) {
   if (route.id === 'home') {
     return [
       {
@@ -247,7 +247,7 @@ export function jsonLdBlocks(route) {
     ];
   }
   if (route.id === 'faq') {
-    const pairs = route.locale === 'es' ? faqEs : faqEn;
+    const pairs = faqFor(route.locale, catalog);
     return [{
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
@@ -325,7 +325,15 @@ function policyBody(page, locale) {
   return paragraphs;
 }
 
-export function renderBody(route, catalog = []) {
+function crisisFooter(locale) {
+  const es = locale === 'es';
+  const text = es
+    ? '¿Necesitas hablar con alguien ahora? Llama o envía un mensaje al 988 — Veteranos: llama al 988 y marca 1, o envía un mensaje al 838255'
+    : 'Need to talk to someone now? Call or text 988 — Veterans: call 988 and press 1, or text 838255';
+  return `<footer><p>${escapeHtml(text)} <a href="tel:988">${es ? 'Llamar al 988' : 'Call 988'}</a> · <a href="sms:988">${es ? 'Enviar mensaje al 988' : 'Text 988'}</a> · <a href="sms:838255">${es ? 'Mensaje para veteranos al 838255' : 'Text 838255'}</a></p></footer>`;
+}
+
+function renderPage(route, catalog = []) {
   const es = route.locale === 'es';
   const topics = sellableTopics(catalog);
   const acceptance = es ? acceptanceEs : acceptanceEn;
@@ -371,7 +379,7 @@ export function renderBody(route, catalog = []) {
     return `${nav}<main><p><a href="${coursesHref}">${es ? '← Todos los temas' : '← All course topics'}</a></p><h1>${escapeHtml(name)}</h1><p>${escapeHtml(acceptance)}</p>${notice ? `<aside class="education-notice"><p>${escapeHtml(notice)}</p></aside>` : ''}<section>${lengthPriceTable(route.topic, route.locale)}<p>${es ? 'El precio publicado es $1 por hora. CourtOrdered.me es un proveedor educativo independiente.' : 'The listed price is $1 per hour. CourtOrdered.me is an independent education provider.'}</p></section></main>`;
   }
   if (route.id === 'faq') {
-    const pairs = es ? faqEs : faqEn;
+    const pairs = faqFor(route.locale, catalog);
     const heading = es ? 'Preguntas frecuentes' : 'Frequently Asked Questions';
     return `${nav}<main><h1>${heading}</h1><p>${escapeHtml(acceptance)}</p>${pairs.map(([question, answer]) => `<section><h2>${escapeHtml(question)}</h2><p>${escapeHtml(answer)}</p></section>`).join('')}</main>`;
   }
@@ -392,7 +400,13 @@ export function renderBody(route, catalog = []) {
   return `<main><h1>${es ? 'Página no encontrada' : 'Page not found'}</h1></main>`;
 }
 
-function headTags(route, meta) {
+export function renderBody(route, catalog = []) {
+  const body = renderPage(route, catalog);
+  if (route.id === 'not-found' || route.id === 'forgot-password' || route.id === 'reset-password') return body;
+  return body + crisisFooter(route.locale);
+}
+
+function headTags(route, meta, catalog = []) {
   const tags = [`<meta name="description" content="${escapeHtml(meta.description)}" data-seo="description">`];
   if (route.robots) tags.push(`<meta name="robots" content="${escapeHtml(route.robots)}" data-seo="robots">`);
   if (route.canonicalPath) {
@@ -414,7 +428,7 @@ function headTags(route, meta) {
   tags.push(`<meta property="og:description" content="${escapeHtml(meta.description)}" data-seo="og">`);
   tags.push(`<meta property="og:locale" content="${route.locale === 'es' ? 'es_ES' : 'en_US'}" data-seo="og">`);
   tags.push('<meta name="twitter:card" content="summary" data-seo="twitter">');
-  for (const block of jsonLdBlocks(route)) tags.push(jsonScript(block));
+  for (const block of jsonLdBlocks(route, catalog)) tags.push(jsonScript(block));
   return tags.join('');
 }
 
@@ -435,7 +449,7 @@ export function injectDocument(shell, route, catalog = []) {
   if (/<title>[\s\S]*?<\/title>/i.test(html)) html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(meta.title)}</title>`);
   else html = html.replace(/<head\b[^>]*>/i, match => `${match}<title>${escapeHtml(meta.title)}</title>`);
   const catalogJson = JSON.stringify(catalog).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
-  const head = headTags(route, meta);
+  const head = headTags(route, meta, catalog);
   html = html.replace(/<\/head>/i, () => `${head}<script id="initial-catalog" type="application/json">${catalogJson}</script></head>`);
   const body = renderBody(route, catalog);
   if (/<div id="root">[\s\S]*?<\/div>/.test(html)) {
@@ -470,7 +484,7 @@ export function syncDocumentHead(route, catalog = []) {
   document.title = meta.title;
   document.querySelectorAll('[data-seo]').forEach(node => node.remove());
   const wrapper = document.createElement('div');
-  wrapper.innerHTML = headTags(route, meta);
+  wrapper.innerHTML = headTags(route, meta, catalog);
   while (wrapper.firstChild) document.head.appendChild(wrapper.firstChild);
   const root = document.getElementById('root');
   if (root && route.pending) return;

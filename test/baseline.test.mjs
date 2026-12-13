@@ -43,7 +43,7 @@ test('dialog focus cycles inside the refund modal and escape is handled by the c
 });
 
 test('FAQ describes the real timer and the Zelle discount', () => {
-  const sections = fs.readFileSync(path.join(root, 'src/faq-copy.mjs'), 'utf8') + fs.readFileSync(path.join(root, 'src/design/storefront/StorefrontSections.jsx'), 'utf8');
+  const sections = fs.readFileSync(path.join(root, 'src/faq-copy.mjs'), 'utf8') + fs.readFileSync(path.join(root, 'src/hour-copy.mjs'), 'utf8') + fs.readFileSync(path.join(root, 'src/design/storefront/StorefrontSections.jsx'), 'utf8');
   assert.match(sections, /There is no daily hour limit\./);
   assert.match(sections, /No hay un límite diario de horas\./);
   assert.doesNotMatch(sections, /set number of hours per day|participas activamente|límite diario establecido/);

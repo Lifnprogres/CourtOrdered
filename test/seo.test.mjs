@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import test from 'node:test';
 import planned from '../src/catalog.json' with { type: 'json' };
 import { educationNotice } from '../src/education-notices.mjs';
-import { faqEn, faqEs } from '../src/faq-copy.mjs';
+import { faqFor } from '../src/faq-copy.mjs';
 import { refundExactEn } from '../src/public-copy.mjs';
 import {
   classifyDocument,
@@ -140,12 +140,27 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   assert.equal(home.find(block => block['@type'] === 'WebSite')['@id'], 'https://courtordered.me/#website');
   assert.equal(JSON.stringify(home).includes('aggregateRating'), false);
 
-  const faq = blocks(injectDocument(shell, classifyDocument('/faq/', catalog), catalog))[0];
+  const faqHtml = injectDocument(shell, classifyDocument('/faq/', catalog), catalog);
+  const faqEsHtml = injectDocument(shell, classifyDocument('/es/preguntas-frecuentes/', catalog), catalog);
+  const faq = blocks(faqHtml)[0];
   assert.equal(faq['@type'], 'FAQPage');
-  assert.deepEqual(faq.mainEntity.map(item => [item.name, item.acceptedAnswer.text]), faqEn);
-  const faqEsLd = blocks(injectDocument(shell, classifyDocument('/es/preguntas-frecuentes/', catalog), catalog))[0];
-  assert.deepEqual(faqEsLd.mainEntity.map(item => [item.name, item.acceptedAnswer.text]), faqEs);
-  assert.match(rootHtml(injectDocument(shell, classifyDocument('/faq/', catalog), catalog)), /There is no daily hour limit/);
+  assert.deepEqual(faq.mainEntity.map(item => [item.name, item.acceptedAnswer.text]), faqFor('en', catalog));
+  const faqEsLd = blocks(faqEsHtml)[0];
+  assert.deepEqual(faqEsLd.mainEntity.map(item => [item.name, item.acceptedAnswer.text]), faqFor('es', catalog));
+  const quietFaq = rootHtml(faqHtml) + JSON.stringify(faq) + rootHtml(faqEsHtml) + JSON.stringify(faqEsLd);
+  assert.doesNotMatch(quietFaq, /Zelle|10%|0\.90/);
+  assert.doesNotMatch(quietFaq, /\b1 hour\b|\b1 hora\b/);
+  assert.match(quietFaq, /4 hours, or 8 hours/);
+  assert.match(quietFaq, /full refund of the amount paid/);
+  assert.match(quietFaq, /monto total pagado/);
+  const zelleCatalog = catalog.map(course => course.sellable && !course.demo ? { ...course, zelleEnabled: true } : course);
+  const zelleFaq = rootHtml(injectDocument(shell, classifyDocument('/faq/', catalog), zelleCatalog)) + JSON.stringify(blocks(injectDocument(shell, classifyDocument('/faq/', catalog), zelleCatalog)));
+  const zelleFaqEs = rootHtml(injectDocument(shell, classifyDocument('/es/preguntas-frecuentes/', catalog), zelleCatalog));
+  assert.match(zelleFaq, /10% discount, which is \$0\.90 per hour/);
+  assert.match(zelleFaqEs, /descuento del 10%/);
+  assert.match(rootHtml(faqHtml), /There is no daily hour limit/);
+  assert.match(injectDocument(shell, classifyDocument('/', catalog), catalog), /Call or text 988/);
+  assert.match(injectDocument(shell, classifyDocument('/es/', catalog), catalog), /838255/);
 
   const about = rootHtml(injectDocument(shell, classifyDocument('/about/', catalog), catalog));
   assert.match(about, /100% veteran-owned/);
@@ -179,7 +194,7 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   assert.doesNotMatch(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /translate="no"|notranslate/);
 });
 
-function startServer(port, dataFile) {
+function startServer(port, dataFile, extra = {}) {
   const child = spawn(process.execPath, ['server.mjs'], {
     cwd: root,
     env: {
@@ -198,6 +213,7 @@ function startServer(port, dataFile) {
       ENABLE_ZELLE: 'true',
       ENABLE_ZELLE_CHECKOUT: 'false',
       ZELLE_RECIPIENT: 'payee@example.com',
+      ...extra,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -271,6 +287,15 @@ test('robots, sitemap, 404s, and www redirect are real HTTP responses', async ()
     assert.match(rootHtml(angerHtml), /<h1>Anger Management<\/h1>/);
     assert.match(angerHtml, /<html lang="en"/);
     assert.doesNotMatch(blocks(angerHtml).flatMap(block => JSON.stringify(block)).join(''), /1-Hour Anger|Official DUI/);
+    for (const path of ['/faq/', '/es/preguntas-frecuentes/']) {
+      const faq = await fetch(base + path);
+      assert.equal(faq.status, 200, path);
+      const html = await faq.text();
+      const visible = rootHtml(html) + JSON.stringify(blocks(html).filter(block => block['@type'] === 'FAQPage'));
+      assert.doesNotMatch(visible, /Zelle|10%|0\.90/, path);
+      assert.doesNotMatch(visible, /\b1 hour\b|\b1 hora\b/, path);
+      assert.match(html, /Call or text 988|838255/);
+    }
     const notice = await fetch(base + '/courses/domestic-violence-awareness-education-only/');
     assert.match(rootHtml(await notice.text()), /not a certified batterer intervention program/);
     const privacy = await fetch(base + '/privacy');
@@ -291,6 +316,36 @@ test('robots, sitemap, 404s, and www redirect are real HTTP responses', async ()
       assert.equal(redirected.status, 301, host);
       assert.equal(redirected.location, 'https://courtordered.me/courses/anger-management/?trial=1');
     }
+  } finally {
+    server.stop();
+  }
+});
+
+test('a catalog outage returns 503 instead of empty SEO pages', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'co-seo-outage-'));
+  const dataFile = path.join(dir, 'db.json');
+  fs.writeFileSync(dataFile, JSON.stringify({ users: {}, sessions: {}, courses: {}, orders: {}, supportThreads: {} }));
+  const index = path.join(root, 'dist/index.html');
+  if (!fs.existsSync(index)) {
+    fs.mkdirSync(path.dirname(index), { recursive: true });
+    fs.writeFileSync(index, shell);
+  }
+  const port = 32141;
+  const server = startServer(port, dataFile, { SEO_CATALOG_OUTAGE: 'true' });
+  try {
+    await server.ready;
+    const base = 'http://127.0.0.1:' + port;
+    for (const path of ['/faq/', '/courses/anger-management/', '/sitemap.xml']) {
+      const response = await fetch(base + path);
+      assert.equal(response.status, 503, path);
+      assert.equal(response.headers.get('retry-after'), '60', path);
+    }
+    const missing = await fetch(base + '/nonexistent-xyz');
+    assert.equal(missing.status, 404);
+    const reset = await fetch(base + '/forgot-password');
+    assert.equal(reset.status, 200);
+    const robots = await fetch(base + '/robots.txt');
+    assert.equal(robots.status, 200);
   } finally {
     server.stop();
   }

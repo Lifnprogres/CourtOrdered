@@ -116,7 +116,7 @@ function AccountMenu({ me, googleEnabled, locale, openPortal, onSignOut }) {
     <div className="header-account-panel">
       <button type="button" onClick={() => { close(); openPortal('billing'); }}>{t('Billing information')}</button>
       {me.googleLinked ? <span>{t('Google account linked')}</span> : googleEnabled
-        ? <a href="/api/auth/google?link=1" target="_self">{t('Link Google account')}</a>
+        ? <a href={'/api/auth/google?link=1' + (locale === 'es' ? '&lang=es' : '')} target="_self">{t('Link Google account')}</a>
         : <span>{t('Google linking unavailable')}</span>}
       <button type="button" disabled>{t('Link Apple account')} · {t('Coming soon')}</button>
       <button type="button" onClick={() => { close(); onSignOut(); }}>{t('Sign out')}</button>
@@ -924,7 +924,7 @@ function App() {
       </>}
     </section>}</main>}
     {showNotFound && <NotFoundPage locale={locale} />}
-    {!showNotFound && page === 'faq' && <FaqPage locale={locale} />}
+    {!showNotFound && page === 'faq' && <FaqPage locale={locale} catalog={catalog} />}
     {!showNotFound && page === 'about' && <AboutPage locale={locale} />}
     {!showNotFound && page === 'refunds' && <RefundPage locale={locale} />}
     {page === 'trial' && <GuestTrial locale={locale} onExit={browse} onRegister={() => { if (me) {browse(); return;} setIntent(null); setRegister(true); navigate('account'); }} />}
@@ -990,7 +990,7 @@ function App() {
       onViewRefundEvidence={id => window.open('/api/admin/refund/' + encodeURIComponent(id) + '/evidence', '_blank', 'noopener')} />}
     {page === 'account' && <main className="container design-form"><h1>{register ? t("Create account") : t("Sign in")}</h1>
       {intent?.course && <CheckoutReminder course={intent.course} method={intent.method} locale={locale} />}
-      {googleEnabled && <a className="google-sign-in" href="/api/auth/google" target="_self">
+      {googleEnabled && <a className="google-sign-in" href={'/api/auth/google' + (locale === 'es' ? '?lang=es' : '')} target="_self">
         <img src="/google-g.svg" width="18" height="18" alt="" />
         <span>{t('Continue with Google')}</span>
       </a>}

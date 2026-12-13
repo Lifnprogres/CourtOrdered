@@ -29,7 +29,10 @@ export function mountGoogleAuth(app, { base, storage, throttle }) {
   const callback = base.replace(/\/$/, '') + '/api/auth/google/callback';
   const cookieOptions = { path: '/api/auth/google', httpOnly: true, secure: true, sameSite: 'lax' };
   const sign = value => crypto.createHmac('sha256', clientSecret).update(value).digest('base64url');
-  const finish = (res, status) => res.redirect(303, '/?google=' + status);
+  const finish = (res, status) => {
+    const home = res.locals?.googleLocale === 'es' ? '/es/' : '/';
+    res.redirect(303, home + '?google=' + status);
+  };
   const sessionCookie = { httpOnly: true, secure: true, sameSite: 'lax', maxAge: sessionLifetime };
 
   function reject(res, reason, extra = {}) {
@@ -49,13 +52,15 @@ export function mountGoogleAuth(app, { base, storage, throttle }) {
   }
 
   app.get('/api/auth/google', throttle, (req, res) => {
+    const locale = req.query.lang === 'es' ? 'es' : 'en';
+    res.locals.googleLocale = locale;
     if (!enabled) return finish(res, 'unavailable');
     const linking = req.query.link === '1';
     if (linking && !req.user) return finish(res, 'sign-in-first');
     const state = random();
     const verifier = random();
     const data = Buffer.from(JSON.stringify({
-      state, verifier, expires: Date.now() + flowLifetime, linkUser: linking ? req.user.id : null
+      state, verifier, expires: Date.now() + flowLifetime, linkUser: linking ? req.user.id : null, locale
     })).toString('base64url');
     res.cookie(cookieName, data + '.' + sign(data), { ...cookieOptions, maxAge: flowLifetime });
     const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
@@ -87,6 +92,7 @@ export function mountGoogleAuth(app, { base, storage, throttle }) {
         return reject(res, 'bad_signature');
       }
       if (!flow || typeof flow !== 'object') return reject(res, 'bad_signature');
+      res.locals.googleLocale = flow.locale === 'es' ? 'es' : 'en';
       if (!(Number(flow.expires) > Date.now())) return reject(res, 'expired_flow');
       if (req.query.state !== flow.state) return reject(res, 'state_mismatch');
       if (typeof req.query.error === 'string' && req.query.error) {

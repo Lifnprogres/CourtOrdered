@@ -1,5 +1,5 @@
-import { faqEn, faqEs } from '../../faq-copy.mjs';
-import { hourLocale, listedRange, liveHoursAnswer, livePriceAnswer, livePricingCopy, sellableHourValues } from '../../hour-copy.mjs';
+import { faqFor, sellableZelleCheckout } from '../../faq-copy.mjs';
+import { hourLocale, listedRange, livePricingCopy, sellableHourValues } from '../../hour-copy.mjs';
 import { zelleLocale } from '../../zelle-copy.mjs';
 import React from 'react';
 
@@ -7,12 +7,8 @@ export default function StorefrontSections({ locale = 'en', catalog = [], onOpen
   const es = locale === 'es';
   const forSale = sellableHourValues(catalog);
   const angerExampleHours = sellableHourValues(catalog.filter(course => course.category === 'Anger Management'));
-  const zelleCheckout = catalog.some(course => course.zelleEnabled);
-  const faqs = (es ? faqEs : faqEn).map(([question, answer]) => {
-    if (/different number of hours|otra cantidad de horas/.test(question)) return [question, liveHoursAnswer(forSale, locale)];
-    if (/How much do courses cost|Cuánto cuestan/.test(question)) return [question, livePriceAnswer(locale, zelleCheckout)];
-    return [question, answer];
-  });
+  const zelleCheckout = sellableZelleCheckout(catalog);
+  const faqs = faqFor(locale, catalog);
   const hours = hourLocale(locale);
   const zelle = zelleLocale(locale);
   return <>

@@ -1,10 +1,10 @@
-import { faqEn, faqEs } from './faq-copy.mjs';
+import { faqFor } from './faq-copy.mjs';
 import { aboutEn, aboutEs, acceptanceEn, acceptanceEs, refundParagraphEn, refundParagraphEs } from './public-copy.mjs';
 import React from 'react';
 
-export function FaqPage({ locale = 'en' }) {
+export function FaqPage({ locale = 'en', catalog = [] }) {
   const es = locale === 'es';
-  const pairs = es ? faqEs : faqEn;
+  const pairs = faqFor(locale, catalog);
   return <main className="container section-block">
     <h1>{es ? 'Preguntas frecuentes' : 'Frequently Asked Questions'}</h1>
     <p>{es ? acceptanceEs : acceptanceEn}</p>
