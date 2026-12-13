@@ -119,7 +119,8 @@ function fileEvidenceApi(directory) {
   };
 }
 
-function postgresEvidenceApi(pool) {
+function postgresEvidenceApi(pool, readPool = pool) {
+  const reads = readPool || pool;
   return {
     async putEvidence(record) {
       if (!evidenceIdOk(record.id)) throw new Error('Invalid evidence id');
@@ -130,7 +131,7 @@ function postgresEvidenceApi(pool) {
     },
     async getEvidence(id) {
       if (!evidenceIdOk(id)) return null;
-      const result = await pool.query('SELECT mime, name, ext, bytes FROM refund_evidence WHERE id = $1', [id]);
+      const result = await reads.query('SELECT mime, name, ext, bytes FROM refund_evidence WHERE id = $1', [id]);
       if (!result.rowCount) return null;
       return result.rows[0];
     },
@@ -170,6 +171,7 @@ export async function createStorage(file, initial, command, options = {}) {
       readIdentity: async token => publicIdentity(db, token),
       readUnlocked: async fn => fn(db),
       change: async fn => { fn(db); save(); },
+      readPool: null,
       ...evidence };
   }
 
@@ -324,7 +326,7 @@ export async function createStorage(file, initial, command, options = {}) {
     });
   }
   return {
-    db, save, middleware, pool,
+    db, save, middleware, pool, readPool,
     async readCatalog() {
       const result = await readPool.query(catalogReadQuery());
       return Object.fromEntries(result.rows.map(({ key, value }) => [key, value]));
@@ -386,6 +388,6 @@ export async function createStorage(file, initial, command, options = {}) {
     readUnlocked: fn => withSnapshot(false, () => fn(scope.getStore().snapshot)),
     change: fn => withSnapshot(true, () => { if (fn(scope.getStore().snapshot) !== false) save(); }),
     close: () => Promise.all([pool.end(), readPool.end()]),
-    ...postgresEvidenceApi(pool),
+    ...postgresEvidenceApi(pool, readPool),
   };
 }

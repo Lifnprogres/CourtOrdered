@@ -1,6 +1,9 @@
 const emailPattern = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+const connectionUrl = /\b[a-z][a-z0-9+.-]*:\/\/[^\s]+/gi;
+const authorizationBasic = /\bAuthorization\s*:\s*Basic\s+\S+/gi;
+const basicCredential = /\bBasic\s+[A-Za-z0-9+/=]{8,}/gi;
 const bearerPattern = /Bearer\s+[A-Za-z0-9\-._~+/=]+/gi;
-const secretAssignment = /\b(token|secret|password|passwd|authorization|cookie|api[_-]?key|reset)\b\s*[:=]\s*(?:"[^"]*"|'[^']*'|\S+)/gi;
+const secretAssignment = /\b(token|secret|password|passwd|authorization|cookie|api[_-]?key|reset)\b\s*[:=]\s*(?:"[^"]*"|'[^']*'|Basic\s+\S+|\S+)/gi;
 const querySecret = /([?&](?:token|code|reset|password|secret|email)=)[^&\s]+/gi;
 const bindValue = /\$\d+\s*=\s*(?:'[^']*'|"[^"]*"|\S+)/g;
 const longToken = /\b[A-Za-z0-9_-]{32,}\b/g;
@@ -21,6 +24,9 @@ export function sanitizeErrorMessage(message) {
   return String(message ?? '')
     .replace(/[\u0000-\u001f\u007f]/g, ' ')
     .replace(/\s+at\s+\S+(?:\s+\([^)]*\))?/g, ' ')
+    .replace(connectionUrl, '[redacted-url]')
+    .replace(authorizationBasic, 'Authorization: Basic [redacted]')
+    .replace(basicCredential, 'Basic [redacted]')
     .replace(emailPattern, '[redacted-email]')
     .replace(bearerPattern, 'Bearer [redacted]')
     .replace(querySecret, '$1[redacted]')
