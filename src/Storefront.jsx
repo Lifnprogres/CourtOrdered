@@ -1,5 +1,5 @@
 import { localizeCourseTitle } from './lesson-language.mjs';
-import { isRawUuid, isUnsellableCourseUuid } from './catalog-display.mjs';
+import { isPurchasable, isRawUuid, isUnsellableCourseUuid } from './catalog-display.mjs';
 import { coursePriceCents, ZELLE_DISCOUNT_PERCENT } from './pricing.mjs';
 import { educationNotice } from './education-notices.mjs';
 import { hourLocale } from './hour-copy.mjs';
@@ -94,16 +94,16 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
       {locale === 'es' && !selected.titleEs && <p>Algunas lecciones solo están disponibles en inglés.</p>}
       <h3 lang={selected.planned || selected.titleEs ? locale : 'en'}>{selected.planned ? topic.label : localizeCourseTitle(selected.title, locale, selected.titleEs)}</h3>
       {selected.description && !selected.planned && <p lang="en">{selected.description}</p>}
-      {selected.planned && selected.description && selected.priceCents === null && <p>{selected.description}</p>}
+      {(selected.planned || selected.status === 'planned') && selected.description && <p>{selected.description}</p>}
       {selected.demo && <p>{t("Free demo · no court credit")}</p>}
-      {selected.sellable && !selected.demo && <p className="enroll-total-price">{selected.hours} {t(selected.hours === 1 ? "hour" : "hours")} · {price.format(coursePriceCents(selected) / 100)}</p>}
-      {selected.sellable && !selected.demo && selected.zelleEnabled && <p>{zelleLocale(locale).discount}</p>}
-      {selected.sellable && !selected.demo && selected.zelleEnabled && <p>{t('Save {percent}% with Zelle').replace('{percent}', ZELLE_DISCOUNT_PERCENT)} · {price.format(coursePriceCents(selected, 'zelle') / 100)}</p>}
-      {selected.sellable && !selected.demo && selected.zelleEnabled && <p>{zelleLocale(locale).payee}</p>}
-      {selected.sellable && !selected.demo && selected.zelleEnabled && <p>{zelleLocale(locale).timing}</p>}
-      {!selected.sellable && <p>{t("Enrollment is currently unavailable for this option.")}</p>}
+      {isPurchasable(selected) && !selected.demo && <p className="enroll-total-price">{selected.hours} {t(selected.hours === 1 ? "hour" : "hours")} · {price.format(coursePriceCents(selected) / 100)}</p>}
+      {isPurchasable(selected) && !selected.demo && selected.zelleEnabled && <p>{zelleLocale(locale).discount}</p>}
+      {isPurchasable(selected) && !selected.demo && selected.zelleEnabled && <p>{t('Save {percent}% with Zelle').replace('{percent}', ZELLE_DISCOUNT_PERCENT)} · {price.format(coursePriceCents(selected, 'zelle') / 100)}</p>}
+      {isPurchasable(selected) && !selected.demo && selected.zelleEnabled && <p>{zelleLocale(locale).payee}</p>}
+      {isPurchasable(selected) && !selected.demo && selected.zelleEnabled && <p>{zelleLocale(locale).timing}</p>}
+      {!isPurchasable(selected) && <p>{t("Enrollment is currently unavailable for this option.")}</p>}
     </div>
-    {selected.sellable && <div className="enroll-actions">
+    {isPurchasable(selected) && <div className="enroll-actions">
       {!selected.demo && <p>{t("Confirm that your court accepts the specific course before you enroll.")}</p>}
       {selected.demo && <button className="btn-primary" onClick={() => checkout(selected, 'demo')}>{t("Try demo")}</button>}
       {!selected.demo && <div className="payment-methods" role="group" aria-label={locale === 'es' ? 'Métodos de pago' : 'Payment methods'}>
@@ -121,7 +121,7 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
       <p className="store-course-meta">
         {lowHours !== null && highHours !== null
           ? `${lowHours}${lowHours === highHours ? '' : `–${highHours}`} ${locale === 'es' ? (highHours === 1 ? 'hora' : 'horas') : (highHours === 1 ? 'hour' : 'hours')}`
-          : t('Hours pending')} · {t('Self-paced')} · {t('Read or listen')} · $1 {locale === 'es' ? 'por hora' : 'per hour'}
+          : t('Hours pending')} · {t('Self-paced')} · {t('Read or listen')}{availableCourses.length ? ` · $1 ${locale === 'es' ? 'por hora' : 'per hour'}` : ''}
       </p>
       {courseOverview && <p>{courseOverview}</p>}
       <p>{hourLocale(locale).details}</p>
@@ -167,8 +167,14 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
 
   const topics = Array.from(groups.values());
   for (const topic of topics) {
-    const publishedDurations = new Set(topic.courses.filter(course => !course.planned).map(course => course.hours));
-    topic.courses = topic.courses.filter(course => !course.planned || !publishedDurations.has(course.hours));
+    const plannedCourse = course => course.planned || course.status === 'planned';
+    const publishedDurations = new Set(topic.courses.filter(course => !plannedCourse(course)).map(course => course.hours));
+    topic.courses = topic.courses.filter(course => !plannedCourse(course) || !publishedDurations.has(course.hours));
+    const hourless = topic.courses.filter(course => plannedCourse(course) && !course.hours);
+    if (hourless.length > 1) {
+      const keep = hourless[0];
+      topic.courses = topic.courses.filter(course => course === keep || !hourless.includes(course));
+    }
     topic.courses.sort((first, second) => (first.hours || Infinity) - (second.hours || Infinity));
   }
 

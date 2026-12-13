@@ -15,9 +15,14 @@ import {
   pageMeta,
   renderRobots,
   renderSitemap,
+  embedCatalog,
   jsonLdBlocks,
 } from '../src/public-seo.mjs';
+import { isPurchasable } from '../src/catalog-display.mjs';
+import { textMatchesQuery } from '../src/search-text.mjs';
+import { STRICT_TRANSPORT_SECURITY } from '../src/security-headers.mjs';
 import { slugify } from '../src/site-routes.mjs';
+import { trailingSlashLocation } from '../src/trailing-slash.mjs';
 import { storeText as translate } from '../src/store-language.js';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -54,6 +59,60 @@ function meta(html, name) {
 function titleOf(html) {
   return html.match(/<title>([^<]*)<\/title>/)[1];
 }
+
+test('embedded catalog keeps planned courses searchable and not purchasable', () => {
+  const embedded = embedCatalog(catalog);
+  const plans = embedded.filter(course => course.planned === true || course.status === 'planned' || String(course.id).startsWith('plan-'));
+  assert.ok(plans.length > 0);
+  assert.equal(plans.length, new Set(plans.map(course => course.category)).size);
+  for (const course of plans) {
+    assert.equal(course.status, 'planned');
+    assert.equal(course.planned, true);
+    assert.equal(course.sellable, false);
+    assert.equal(isPurchasable(course), false);
+    for (const field of ['priceCents', 'hours', 'cardEnabled', 'zelleEnabled', 'paypalEnabled', 'checkout', 'amount', 'price']) {
+      assert.equal(Object.hasOwn(course, field), false, course.id + ' ' + field);
+    }
+  }
+  const dui = plans.find(course => course.category === 'Official DUI / DWI School');
+  assert.equal(textMatchesQuery([dui.title, dui.category, dui.description, translate('es', dui.category)], 'Official DUI'), true);
+  const anger = embedded.find(course => course.id === 'anger-4');
+  assert.equal(isPurchasable(anger), true);
+  assert.equal(anger.priceCents, 400);
+  assert.equal(textMatchesQuery([anger.title, anger.titleEs, anger.category], 'Manejo de la ira'), true);
+  const html = injectDocument(shell, classifyDocument('/', catalog), catalog);
+  const embeddedHtml = JSON.parse(html.match(/id="initial-catalog" type="application\/json">([^<]*)<\/script>/)[1]);
+  const htmlPlans = embeddedHtml.filter(course => course.planned === true || course.status === 'planned');
+  assert.deepEqual(htmlPlans.map(course => course.id), plans.map(course => course.id));
+  assert.equal(html.includes('"priceCents"'), true);
+  assert.equal(JSON.stringify(htmlPlans).includes('priceCents'), false);
+  assert.equal(JSON.stringify(htmlPlans).includes('"hours"'), false);
+});
+
+test('trailing slashes canonicalize public pages and leave everything else alone', () => {
+  assert.equal(trailingSlashLocation('/faq', '?keep=1'), '/faq/?keep=1');
+  assert.equal(trailingSlashLocation('/es/preguntas-frecuentes', '?x=1'), '/es/preguntas-frecuentes/?x=1');
+  assert.equal(trailingSlashLocation('/courses/anger-management', '?trial=1', catalog), '/courses/anger-management/?trial=1');
+  assert.equal(trailingSlashLocation('/es', ''), '/es/');
+  assert.equal(trailingSlashLocation('/faq/', ''), null);
+  assert.equal(trailingSlashLocation('/', '?order=1'), null);
+  assert.equal(trailingSlashLocation('/forgot-password', ''), null);
+  assert.equal(trailingSlashLocation('/reset-password', '?token=abc'), null);
+  assert.equal(trailingSlashLocation('/courses/official-dui-dwi-school', '', catalog), null);
+  assert.equal(trailingSlashLocation('/courses/does-not-exist', '', catalog), null);
+  assert.equal(trailingSlashLocation('/nonexistent-xyz', ''), null);
+  assert.equal(trailingSlashLocation('/api/catalog', '?x=1'), null);
+  assert.equal(trailingSlashLocation('/api/order/x.js', ''), null);
+  assert.equal(trailingSlashLocation('/assets/app.js', ''), null);
+  assert.equal(trailingSlashLocation('/robots.txt', ''), null);
+  assert.equal(trailingSlashLocation('/sitemap.xml', ''), null);
+  assert.equal(trailingSlashLocation('//evil.com', ''), null);
+  assert.equal(trailingSlashLocation('//evil.com/faq', '?x=1'), null);
+  assert.equal(trailingSlashLocation('/%2F%2Fevil.com', ''), null);
+  assert.equal(trailingSlashLocation('/\\evil.com', ''), null);
+  assert.equal(trailingSlashLocation('/faq', '?a=1\r\nLocation: https://evil.com'), null);
+  assert.equal(trailingSlashLocation('/courses/anger-management', '', [], { catalogReady: false }), null);
+});
 
 test('spanish topic slugs come from category translations and skip regulated names', () => {
   const regulated = new Set(planned.filter(item => item.regulated).map(item => item.category));
@@ -308,13 +367,73 @@ test('robots, sitemap, 404s, and www redirect are real HTTP responses', async ()
           headers: { Host: host },
         }, response => {
           response.resume();
-          resolve({ status: response.statusCode, location: response.headers.location });
+          resolve({
+            status: response.statusCode,
+            location: response.headers.location,
+            hsts: response.headers['strict-transport-security'],
+          });
         });
         req.on('error', reject);
         req.end();
       });
       assert.equal(redirected.status, 301, host);
       assert.equal(redirected.location, 'https://courtordered.me/courses/anger-management/?trial=1');
+      assert.equal(redirected.hsts, STRICT_TRANSPORT_SECURITY);
+      assert.equal(redirected.hsts.includes('preload'), false);
+    }
+    async function manual(path) {
+      const response = await fetch(base + path, { redirect: 'manual' });
+      return { status: response.status, location: response.headers.get('location'), type: response.headers.get('content-type') || '' };
+    }
+    const faq = await manual('/faq?keep=1');
+    assert.equal(faq.status, 301);
+    const faqTarget = new URL(faq.location, base);
+    assert.equal(faqTarget.pathname, '/faq/');
+    assert.equal(faqTarget.search, '?keep=1');
+    assert.equal(faqTarget.host, '127.0.0.1:' + port);
+    const spanishFaq = await manual('/es/preguntas-frecuentes?x=1');
+    assert.equal(new URL(spanishFaq.location, base).pathname + new URL(spanishFaq.location, base).search, '/es/preguntas-frecuentes/?x=1');
+    const topic = await manual('/courses/anger-management?trial=1');
+    assert.equal(new URL(topic.location, base).pathname, '/courses/anger-management/');
+    assert.equal(new URL(topic.location, base).search, '?trial=1');
+    assert.equal((await manual('/faq/')).status, 200);
+    assert.equal((await manual('/forgot-password')).status, 200);
+    assert.equal((await manual('/courses/official-dui-dwi-school')).status, 404);
+    assert.equal((await manual('/nonexistent-xyz')).status, 404);
+    assert.equal((await manual('/api/catalog')).status, 200);
+    assert.match((await manual('/robots.txt')).type, /text\/plain/);
+    assert.equal((await manual('/robots.txt')).status, 200);
+    assert.equal((await manual('/sitemap.xml')).status, 200);
+    const homeHtml = await (await fetch(base + '/')).text();
+    const embedded = JSON.parse(homeHtml.match(/id="initial-catalog" type="application\/json">([^<]*)<\/script>/)[1]);
+    const plans = embedded.filter(course => String(course.id).startsWith('plan-'));
+    assert.ok(plans.some(course => course.category === 'Official DUI / DWI School'));
+    for (const course of plans) {
+      assert.equal(course.sellable, false);
+      assert.equal(Object.hasOwn(course, 'priceCents'), false, course.id);
+      assert.equal(Object.hasOwn(course, 'hours'), false, course.id);
+      assert.equal(Object.hasOwn(course, 'zelleEnabled'), false, course.id);
+    }
+    assert.equal(textMatchesQuery([
+      plans.find(course => course.category === 'Stress Management').category,
+      translate('es', 'Stress Management'),
+    ], 'Estres'), true);
+    assert.equal((homeHtml.match(/name="co-error-alerts"/g) || []).length, 1);
+    const missingHtml = await (await fetch(base + '/nonexistent-xyz')).text();
+    assert.equal((missingHtml.match(/name="co-error-alerts"/g) || []).length, 1);
+    const evil = await new Promise((resolve, reject) => {
+      const req = http.request({ hostname: '127.0.0.1', port, method: 'GET', path: '//evil.com/faq?x=1' }, response => {
+        response.resume();
+        resolve({ status: response.statusCode, location: response.headers.location || '' });
+      });
+      req.on('error', reject);
+      req.end();
+    });
+    assert.equal(evil.location.includes('evil.com'), false);
+    if (evil.status === 301) {
+      const landed = new URL(evil.location, base);
+      assert.equal(landed.host, '127.0.0.1:' + port);
+      assert.equal(landed.pathname.startsWith('//'), false);
     }
   } finally {
     server.stop();
@@ -340,12 +459,61 @@ test('a catalog outage returns 503 instead of empty SEO pages', async () => {
       assert.equal(response.status, 503, path);
       assert.equal(response.headers.get('retry-after'), '60', path);
     }
-    const missing = await fetch(base + '/nonexistent-xyz');
+    const missing = await fetch(base + '/nonexistent-xyz', { redirect: 'manual' });
     assert.equal(missing.status, 404);
+    const slash = await fetch(base + '/faq?keep=1', { redirect: 'manual' });
+    assert.equal(slash.status, 301);
+    assert.equal(new URL(slash.headers.get('location'), base).pathname, '/faq/');
+    assert.equal(new URL(slash.headers.get('location'), base).search, '?keep=1');
+    const hiddenTopic = await fetch(base + '/courses/anger-management', { redirect: 'manual' });
+    assert.notEqual(hiddenTopic.status, 301);
+    assert.equal(hiddenTopic.status, 503);
     const reset = await fetch(base + '/forgot-password');
     assert.equal(reset.status, 200);
     const robots = await fetch(base + '/robots.txt');
     assert.equal(robots.status, 200);
+  } finally {
+    server.stop();
+  }
+});
+
+test('trailing-slash redirects work during maintenance without looping or skipping it', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'co-seo-maint-'));
+  const dataFile = path.join(dir, 'db.json');
+  fs.writeFileSync(dataFile, JSON.stringify({ users: {}, sessions: {}, courses: {}, orders: {}, supportThreads: {} }));
+  const index = path.join(root, 'dist/index.html');
+  if (!fs.existsSync(index)) {
+    fs.mkdirSync(path.dirname(index), { recursive: true });
+    fs.writeFileSync(index, shell);
+  }
+  const port = 32142;
+  const server = startServer(port, dataFile, { MAINTENANCE_MODE: 'true' });
+  try {
+    await server.ready;
+    const base = 'http://127.0.0.1:' + port;
+    const faq = await fetch(base + '/faq?keep=1', { redirect: 'manual' });
+    assert.equal(faq.status, 301);
+    assert.equal(new URL(faq.headers.get('location'), base).pathname, '/faq/');
+    assert.equal(new URL(faq.headers.get('location'), base).search, '?keep=1');
+    const followed = await fetch(base + '/faq?keep=1');
+    assert.equal(followed.status, 503);
+    const slashed = await fetch(base + '/faq/', { redirect: 'manual' });
+    assert.equal(slashed.status, 503);
+    assert.equal(slashed.headers.get('location'), null);
+    const health = await fetch(base + '/api/health', { redirect: 'manual' });
+    assert.equal(health.status, 200);
+    const catalogApi = await fetch(base + '/api/catalog', { redirect: 'manual' });
+    assert.equal(catalogApi.status, 503);
+    assert.equal(catalogApi.headers.get('location'), null);
+    const robots = await fetch(base + '/robots.txt', { redirect: 'manual' });
+    assert.equal(robots.status, 200);
+    const sitemap = await fetch(base + '/sitemap.xml', { redirect: 'manual' });
+    assert.equal(sitemap.status, 200);
+    const missing = await fetch(base + '/nonexistent-xyz', { redirect: 'manual' });
+    assert.notEqual(missing.status, 301);
+    assert.equal(missing.status, 503);
+    const asset = await fetch(base + '/assets/missing.js', { redirect: 'manual' });
+    assert.notEqual(asset.status, 301);
   } finally {
     server.stop();
   }

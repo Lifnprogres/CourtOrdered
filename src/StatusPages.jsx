@@ -33,8 +33,8 @@ function alertsFromDocument() {
   return typeof document !== 'undefined' && document.querySelector('meta[name="co-error-alerts"]')?.content === 'on';
 }
 
-export function StatusScreen({ kind, locale, path = '/', refId = '', reportState = 'sent', embedded = false, onRetry, alerts }) {
-  const model = statusModel({ kind, locale, path, refId, reportState, alerts: alerts ?? alertsFromDocument() });
+export function StatusScreen({ kind, locale, path = '/', refId = '', reportState = 'sent', alerted, embedded = false, onRetry, alerts }) {
+  const model = statusModel({ kind, locale, path, refId, reportState, alerted, alerts: alerts ?? alertsFromDocument() });
   useEffect(() => {
     if (embedded) return undefined;
     const previousTitle = document.title;
@@ -93,7 +93,7 @@ export function StatusScreen({ kind, locale, path = '/', refId = '', reportState
 export class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { crashed: false, refId: '', locale: 'en', reportState: 'pending' };
+    this.state = { crashed: false, refId: '', locale: 'en', reportState: 'pending', alerted: false };
   }
 
   static getDerivedStateFromError() {
@@ -107,16 +107,22 @@ export class ErrorBoundary extends React.Component {
     const lang = document.documentElement.lang;
     const locale = lang === 'es' || lang === 'en' ? lang : localeFromPath(window.location.pathname);
     const route = String(window.location.pathname || '/').split('?')[0].split('#')[0].slice(0, 180);
-    this.setState({ refId, locale, reportState: 'pending' });
+    this.setState({ refId, locale, reportState: 'pending', alerted: false });
     fetch('/api/client-error', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ code: 'CLIENT_RENDER', route, locale, refId }),
       keepalive: true,
-    }).then(response => {
-      this.setState({ reportState: response.status === 202 ? 'sent' : 'failed' });
+    }).then(async response => {
+      let body = null;
+      try { body = await response.json(); } catch { body = null; }
+      if (response.status !== 202 || body?.ok !== true) {
+        this.setState({ reportState: 'failed', alerted: false });
+        return;
+      }
+      this.setState({ reportState: 'sent', alerted: body.alerted === true });
     }).catch(() => {
-      this.setState({ reportState: 'failed' });
+      this.setState({ reportState: 'failed', alerted: false });
     });
   }
 
@@ -126,12 +132,12 @@ export class ErrorBoundary extends React.Component {
     const next = url.pathname + (url.search ? '?' + url.searchParams.toString() : '') + url.hash;
     window.history.replaceState(null, '', next);
     this.sent = false;
-    this.setState({ crashed: false, refId: '', locale: this.state.locale, reportState: 'pending' });
+    this.setState({ crashed: false, refId: '', locale: this.state.locale, reportState: 'pending', alerted: false });
   };
 
   render() {
     if (!this.state.crashed) return this.props.children;
     const path = typeof window === 'undefined' ? '/' : window.location.pathname;
-    return <StatusScreen kind="oops" locale={this.state.locale} path={path} refId={this.state.refId} reportState={this.state.reportState} onRetry={this.retry} />;
+    return <StatusScreen kind="oops" locale={this.state.locale} path={path} refId={this.state.refId} reportState={this.state.reportState} alerted={this.state.alerted} onRetry={this.retry} />;
   }
 }

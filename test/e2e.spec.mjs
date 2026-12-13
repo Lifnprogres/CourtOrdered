@@ -64,6 +64,13 @@ test('bilingual search matches Estres and the full Spanish anger title', async (
   await page.locator('input[aria-label="Search courses"]').first().fill('Manejo del enojo');
   await expect(page.getByRole('button', { name: /Anger Management/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Stress Management/ })).toHaveCount(0);
+  await page.locator('input[aria-label="Search courses"]').first().fill('Official DUI');
+  await expect(page.getByRole('button', { name: /Official DUI/ })).toBeVisible();
+  await page.getByRole('button', { name: /Official DUI/ }).click();
+  await expect(page.getByRole('button', { name: /Coming soon/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Enroll with Zelle|Pay with PayPal|Card, Apple Pay or Google Pay/ })).toHaveCount(0);
+  await expect(page.locator('.enroll-total-price')).toHaveCount(0);
+  await expect(page.locator('.store-course-meta')).not.toContainText('$');
 });
 
 test('4-hour Anger Management at $4 stays on the sign-in card and after email sign-in', async ({ page }) => {

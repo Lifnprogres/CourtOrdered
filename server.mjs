@@ -11,7 +11,9 @@ import { prepareRefundUpload } from './refund-upload.mjs';
 import { completePasswordReset, issuePasswordReset, shouldExposeResetLink } from './password-reset.mjs';
 import { mountLockFreeAuth, originRejected } from './session-auth.mjs';
 import { clientAddress, trustProxySetting } from './src/client-address.mjs';
-import { applySecurityHeaders } from './src/security-headers.mjs';
+import { applySecurityHeaders, STRICT_TRANSPORT_SECURITY } from './src/security-headers.mjs';
+import { stripeReturnUrls } from './src/storefront-return.mjs';
+import { trailingSlashLocation } from './src/trailing-slash.mjs';
 import { configureEmail } from './email.mjs';
 import { apiErrorLogFields, handleApiError, requestLogPath } from './api-error.mjs';
 import { createClientErrorHandler } from './client-error.mjs';
@@ -57,7 +59,7 @@ const mailer=configureEmail(storage,base);
 let errorAlertLogged = false;
 const alertRecipients = parseAlertRecipients(process.env.ERROR_ALERT_TO, () => console.error(alertRecipientWarning));
 function queueErrorAlert(message) {
-  if (!alertsConfigured() || typeof storage.enqueueDetachedEmail !== 'function') return;
+  if (!alertsConfigured() || typeof storage.enqueueDetachedEmail !== 'function') return false;
   const from = process.env.EMAIL_FROM.trim();
   return Promise.all(alertRecipients.map(to => storage.enqueueDetachedEmail({
     id: crypto.randomUUID(),
@@ -103,15 +105,27 @@ app.use((req, res, next) => {
   if (hostname === 'www.courtordered.me') {
     const raw = req.originalUrl?.startsWith('/') ? req.originalUrl : '/';
     const target = raw.startsWith('//') ? '/' : raw;
+    res.set('Strict-Transport-Security', STRICT_TRANSPORT_SECURITY);
     res.redirect(301, 'https://courtordered.me' + target);
     return;
   }
   next();
 });
+let slashRedirect = async () => null;
+app.use(async (req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  try {
+    const location = await slashRedirect(req);
+    if (!location || !location.startsWith('/') || location.startsWith('//') || location.includes('\\')) return next();
+    res.redirect(301, location);
+  } catch (error) {
+    next(error);
+  }
+});
 app.use((req,res,next)=>{applySecurityHeaders(req,res);next()});
 const clientErrorHandler = createClientErrorHandler({
   onAccepted(report) {
-    errorAlerter.notify({ source: 'client', code: report.code, route: report.route, refId: report.refId, timestamp: report.timestamp });
+    return errorAlerter.notify({ source: 'client', code: report.code, route: report.route, refId: report.refId, timestamp: report.timestamp });
   },
 });
 app.use((req, res, next) => {
@@ -127,7 +141,7 @@ app.use((req, res, next) => {
     return res.status(503).json({ error: 'Service temporarily under maintenance', maintenance: true });
   }
   const locale = statusLocale(urlPath);
-  return res.status(503).type('html').send(renderStatusPage({ kind: 'maintenance', locale, path: urlPath }));
+  return res.status(503).type('html').send(withAlertFlag(renderStatusPage({ kind: 'maintenance', locale, path: urlPath, alerts: alertsConfigured() }), alertsConfigured()));
 });
 const revisionPath = '/admin/course/revise';
 app.use('/api', (req, res, next) => {
@@ -386,7 +400,7 @@ if(!c.demo&&method==='zelle'){
   o.approvalUrl=session.url;
   save();
   return res.json({url:session.url});
-}if(o.method==='stripe'){const s=await stripe.checkout.sessions.create({mode:'payment',line_items:[{price_data:{currency:'usd',product_data:{name:checkoutCourseTitle(c,req.body.locale)},unit_amount:o.amount},quantity:1}],metadata:{order:o.id},success_url:base+(req.body.locale==='es'?'/es/':'/')+'?order='+o.id,cancel_url:base+(req.body.locale==='es'?'/es/':'/')+'?checkout=cancelled&course='+encodeURIComponent(c.id)+'&method=stripe'});o.checkout=s.id;save();return res.json({url:s.url})}res.json({id:o.id,zelle:o.method==='zelle'?process.env.ZELLE_RECIPIENT:null})}catch{err(res,'Payment setup failed',503)}});
+}if(o.method==='stripe'){const s=await stripe.checkout.sessions.create({mode:'payment',line_items:[{price_data:{currency:'usd',product_data:{name:checkoutCourseTitle(c,req.body.locale)},unit_amount:o.amount},quantity:1}],metadata:{order:o.id},success_url:stripeReturnUrls(base,req.body.locale,{orderId:o.id,courseId:c.id}).success_url,cancel_url:stripeReturnUrls(base,req.body.locale,{orderId:o.id,courseId:c.id}).cancel_url});o.checkout=s.id;save();return res.json({url:s.url})}res.json({id:o.id,zelle:o.method==='zelle'?process.env.ZELLE_RECIPIENT:null})}catch{err(res,'Payment setup failed',503)}});
 const canIssue=o=>orderCanIssue(o,certificateOptions());
 const state=(o,viewer)=>({id:o.id,reference:o.paymentCode??(!o.paid?o.reference:undefined)??o.id,zelleRequestSentAt:o.zelleRequestSentAt,paid:o.paid,method:o.method,amount:o.amount,approvalUrl:o.method==='paypal'&&!o.paid?o.approvalUrl:undefined,refund:publicRefund(o.refund),index:o.index,elapsed:o.elapsed,required:required(o),cert:o.cert,completed:completed(o),course:o.paid?publicCourse(o.course):{title:o.course.title,titleEs:o.course.titleEs,hours:o.course.hours,lessons:[]},paymentEmail:o.method==='zelle'&&!o.paid?o.paymentEmail??(viewer?viewer.email:db.users[o.user]?.email):undefined,zelle:o.method==='zelle'&&!o.paid&&zelleEnabled?process.env.ZELLE_RECIPIENT:null});app.use('/api/order/:id',(req,res,next)=>{const o=db.orders[req.params.id];if(!o||o.user!==req.user.id)return err(res,'Order not found',404);req.order=o;next()});app.get('/api/order/:id/chirp/:voice/:segment',(req,res)=>{
   const order=req.order;
@@ -655,13 +669,34 @@ function sendCatalogOutage(res, type = 'html', locale = 'en', route = '/catalog'
     timestamp: new Date().toISOString(),
     name: 'Error',
   }));
-  res.type('html').send(renderStatusPage({ kind: 'oops', locale, refId, path: route, alerts: alertsConfigured() }));
+  res.type('html').send(withAlertFlag(renderStatusPage({ kind: 'oops', locale, refId, path: route, alerts: alertsConfigured() }), alertsConfigured()));
 }
 async function sendDocument(res, status, route, catalog) {
   const shell = await readIndexShell();
+  const alerts = alertsConfigured();
   res.status(status).set('Cache-Control', 'no-store').set('Content-Type', 'text/html; charset=utf-8');
-  res.send(withAlertFlag(withTestHooks(injectDocument(shell, route, catalog)), alertsConfigured()));
+  res.send(withAlertFlag(withTestHooks(injectDocument(shell, route, catalog, { alerts })), alerts));
 }
+slashRedirect = async req => {
+  const raw = String(req.originalUrl || '/');
+  if (!raw.startsWith('/') || raw.startsWith('//')) return null;
+  const queryAt = raw.indexOf('?');
+  const search = queryAt === -1 ? '' : raw.slice(queryAt);
+  const pathOnly = req.path || '/';
+  if (pathOnly.startsWith('//')) return null;
+  const topic = /^\/courses\/[^/]+$/.test(pathOnly) || /^\/es\/cursos\/[^/]+$/.test(pathOnly);
+  let catalog = [];
+  let catalogReady = !topic;
+  if (topic) {
+    try {
+      catalog = await loadPublicCatalog();
+      catalogReady = Array.isArray(catalog);
+    } catch {
+      catalogReady = false;
+    }
+  }
+  return trailingSlashLocation(pathOnly, search, catalog, { catalogReady });
+};
 app.get('/robots.txt', (_req, res) => {
   res.status(200).set('Content-Type', 'text/plain; charset=utf-8').send(renderRobots());
 });

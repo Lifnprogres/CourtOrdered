@@ -1,4 +1,5 @@
 import { checkoutCourseTitle } from './src/pricing.mjs';
+import { paypalReturnUrls } from './src/storefront-return.mjs';
 
 export function configurePayPal(env) {
   const client = env.PAYPAL_CLIENT_ID?.trim();
@@ -50,8 +51,7 @@ export function configurePayPal(env) {
           payment_source: { paypal: { experience_context: {
             shipping_preference: 'NO_SHIPPING',
             user_action: 'PAY_NOW',
-            return_url: base + (locale === 'es' ? '/es/' : '/') + '?order=' + order.id,
-            cancel_url: base + (locale === 'es' ? '/es/' : '/') + '?order=' + order.id
+            ...paypalReturnUrls(base, locale, order.id)
           } } }
         })
       });

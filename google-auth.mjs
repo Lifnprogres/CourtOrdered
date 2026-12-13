@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { apiErrorLogFields } from './api-error.mjs';
+import { googleFinishLocation } from './src/storefront-return.mjs';
 
 const cookieName = 'co_google_flow';
 const flowLifetime = 10 * 60 * 1000;
@@ -30,8 +31,7 @@ export function mountGoogleAuth(app, { base, storage, throttle }) {
   const cookieOptions = { path: '/api/auth/google', httpOnly: true, secure: true, sameSite: 'lax' };
   const sign = value => crypto.createHmac('sha256', clientSecret).update(value).digest('base64url');
   const finish = (res, status) => {
-    const home = res.locals?.googleLocale === 'es' ? '/es/' : '/';
-    res.redirect(303, home + '?google=' + status);
+    res.redirect(303, googleFinishLocation(res.locals?.googleLocale, status));
   };
   const sessionCookie = { httpOnly: true, secure: true, sameSite: 'lax', maxAge: sessionLifetime };
 

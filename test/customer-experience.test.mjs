@@ -68,7 +68,9 @@ test('checkout flag, refund anchor, and post-commit refresh are wired', () => {
   assert.match(server, /ENABLE_ZELLE_CHECKOUT==='true'/);
   assert.match(server, /zelleEnabled:zelleCheckoutEnabled/);
   assert.match(server, /method==='zelle'&&!zelleCheckoutEnabled/);
-  assert.match(server, /checkout=cancelled/);
+  const returns = fs.readFileSync(path.join(root, 'src/storefront-return.mjs'), 'utf8');
+  assert.match(server, /stripeReturnUrls\(base,req\.body\.locale/);
+  assert.match(returns, /checkout: 'cancelled'/);
   assert.match(server, /deferUntilCommit/);
   assert.match(storage, /client\.release\(failure \?\? client\.__coConnectionError\)/);
   assert.match(storage, /SET LOCAL statement_timeout = '8s'/);
@@ -80,7 +82,8 @@ test('checkout flag, refund anchor, and post-commit refresh are wired', () => {
   assert.match(terms, /Zelle, cuando se ofrece/);
   assert.match(terms, /full amount paid/);
   assert.doesNotMatch(fs.readFileSync(path.join(root, 'src/lesson-language.mjs'), 'utf8'), /enojo/);
-  assert.match(server, /checkout=cancelled&course=/);
+  assert.match(returns, /course: courseId/);
+  assert.match(returns, /method: 'stripe'/);
   assert.match(main, /function browse\(\) \{\s*clearStoredCheckout\(\)/);
   const buy = main.slice(main.indexOf('async function buy'), main.indexOf('async function checkout'));
   assert.match(buy, /await api\('buy'/);
