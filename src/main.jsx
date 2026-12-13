@@ -1,6 +1,8 @@
 import { localizeLesson, localizeCourseTitle } from './lesson-language.mjs';
 import { checkoutCourseTitle, coursePriceCents } from './pricing.mjs';
-import { pageFromLocation } from './public-routes.js';
+import { AboutPage, FaqPage, NotFoundPage, RefundPage } from './PublicPages.jsx';
+import { documentId, localeFromPath, pageFromLocation, publicTopicPath, siblingUrl } from './public-routes.js';
+import { classifyDocument, syncDocumentHead } from './public-seo.mjs';
 import { zelleLocale } from './zelle-copy.mjs';
 import { customHourDraft } from './hour-copy.mjs';
 import { clarifyRefundError } from './refund-evidence.mjs';
@@ -114,7 +116,7 @@ function AccountMenu({ me, googleEnabled, locale, openPortal, onSignOut }) {
     <div className="header-account-panel">
       <button type="button" onClick={() => { close(); openPortal('billing'); }}>{t('Billing information')}</button>
       {me.googleLinked ? <span>{t('Google account linked')}</span> : googleEnabled
-        ? <a href="/api/auth/google?link=1" target="_self">{t('Link Google account')}</a>
+        ? <a href={'/api/auth/google?link=1' + (locale === 'es' ? '&lang=es' : '')} target="_self">{t('Link Google account')}</a>
         : <span>{t('Google linking unavailable')}</span>}
       <button type="button" disabled>{t('Link Apple account')} · {t('Coming soon')}</button>
       <button type="button" onClick={() => { close(); onSignOut(); }}>{t('Sign out')}</button>
@@ -122,7 +124,7 @@ function AccountMenu({ me, googleEnabled, locale, openPortal, onSignOut }) {
   </details>;
 }
 
-function Header({ locale, setLocale, query, onSearch, me, googleEnabled, browse, openPortal, openAdmin, onVerify, onSignIn, onSignOut }) {
+function Header({ locale, setLocale, enHref, esHref, query, onSearch, me, googleEnabled, browse, openPortal, openAdmin, onVerify, onSignIn, onSignOut }) {
   const t = label => storeText(locale, label);
   const search = <div className="search-wrap"><SearchIcon /><input className="search-input" type="search" aria-label={t('Search courses')} placeholder={t('Search courses')} value={query} onChange={onSearch} /></div>;
   return <header className="site-header no-print">
@@ -131,14 +133,15 @@ function Header({ locale, setLocale, query, onSearch, me, googleEnabled, browse,
       {search}
       <div className="header-actions">
         <div className="lang-toggle" aria-label={t('Language')} role="group">
-          {['en', 'es'].map(lang => <button key={lang} className={'lang-btn' + (locale === lang ? ' active' : '')} aria-pressed={locale === lang} onClick={() => setLocale(lang)}>{lang === 'en' ? 'English' : 'Español'}</button>)}
+          <a href={enHref || '/'} className={'lang-btn' + (locale === 'en' ? ' active' : '')} hrefLang="en" lang="en" aria-current={locale === 'en' ? 'page' : undefined} onClick={event => { event.preventDefault(); setLocale('en'); }}>English</a>
+          <a href={esHref || '/es/'} className={'lang-btn' + (locale === 'es' ? ' active' : '')} hrefLang="es" lang="es" aria-current={locale === 'es' ? 'page' : undefined} onClick={event => { event.preventDefault(); setLocale('es'); }}>Español</a>
         </div>
         {me ? <><button className="link-action" onClick={() => openPortal('classes')}>{t('Library')}</button><button className="link-action" onClick={() => openPortal('certificates')}>{t('Certificates')}</button>{me.admin && <button className="link-action" onClick={openAdmin}>{t("Admin")}</button>}<AccountMenu me={me} googleEnabled={googleEnabled} locale={locale} openPortal={openPortal} onSignOut={onSignOut} /></> :
           <button className="btn-signin" onClick={onSignIn}>{t('Sign in')}</button>}
       </div>
     </div>
     <div className="container mobile-search-row">{search}</div>
-    <div className="container verify-link"><button className="link-action" onClick={onVerify}>{t('Verify')}</button></div>
+    <div className="container verify-link"><a className="link-action" href="/verify/" onClick={event => { event.preventDefault(); onVerify(); }}>{t('Verify')}</a></div>
   </header>;
 }
 
@@ -356,9 +359,16 @@ function readInitialCatalog() {
   }
 }
 
+function initialPage() {
+  const id = pageFromLocation(window.location);
+  if (id) return id;
+  return documentId(window.location.pathname) === 'not-found' ? 'not-found' : 'catalog';
+}
+
 function App() {
-  const [locale, setLocale] = useState(() => localStorage.getItem('courtordered-store-language') === 'es' ? 'es' : 'en');
-  const [page, setPage] = useState(() => pageFromLocation(window.location) || 'catalog');
+  const [locale, setLocale] = useState(() => localeFromPath(window.location.pathname));
+  const [page, setPage] = useState(initialPage);
+  const [href, setHref] = useState(() => window.location.pathname + window.location.search + window.location.hash);
   const [googleEnabled, setGoogleEnabled] = useState(false);
   const [portalTab, setPortalTab] = useState('classes');
   const [query, setQuery] = useState('');
@@ -398,8 +408,10 @@ function App() {
     const titles = locale === 'es'
       ? { privacy: 'Política de privacidad', terms: 'Términos de uso', accessibility: 'Accesibilidad' }
       : { privacy: 'Privacy Policy', terms: 'Terms of Use', accessibility: 'Accessibility' };
-    document.title = titles[page] ? titles[page] + ' · CourtOrdered.me' : 'CourtOrdered.me';
-  }, [page, locale]);
+    const route = classifyDocument(window.location.pathname, catalog, { catalogReady: catalogStatus === 'ready' });
+    syncDocumentHead(route, catalog);
+    if (route.pending && titles[page]) document.title = titles[page] + ' · CourtOrdered.me';
+  }, [page, locale, href, catalog, catalogStatus]);
 
   async function run(action, canRetry = false) {
     setMessage('');
@@ -415,11 +427,19 @@ function App() {
     window.scrollTo(0, 0);
   }
 
+  function homePath(search = '') {
+    const prefix = locale === 'es' ? '/es/' : '/';
+    if (!search) return prefix;
+    return prefix + (search.startsWith('?') ? search : '?' + search);
+  }
+
   function browse() {
     clearStoredCheckout();
     clearTrialProgress();
     const params = new URLSearchParams(location.search); params.delete('trial');
-    history.replaceState({ page: 'catalog' }, '', '/' + (params.size ? '?' + params.toString() : ''));
+    const home = homePath(params.size ? '?' + params.toString() : '');
+    history.replaceState({ page: 'catalog' }, '', home);
+    setHref(home);
     window.dispatchEvent(new Event('hashchange'));
     setQuery('');
     navigate('catalog');
@@ -431,7 +451,45 @@ function App() {
     if (!next) return;
     const target = url.pathname + url.search + url.hash;
     if (location.pathname + location.search + location.hash !== target) history.pushState({ page: next }, '', target);
+    setHref(target);
+    setLocale(localeFromPath(url.pathname));
     navigate(next);
+  }
+
+  function changeLocale(next) {
+    const dest = siblingUrl(location.pathname, location.search, location.hash, next, catalog);
+    if (location.pathname + location.search + location.hash !== dest) history.pushState({ page }, '', dest);
+    setHref(dest);
+    setLocale(next);
+    const url = new URL(dest, location.origin);
+    const nextPage = pageFromLocation(url);
+    if (nextPage) setPage(nextPage);
+    else if (['privacy', 'terms', 'accessibility', 'forgot-password', 'reset-password', 'faq', 'about', 'refunds', 'verify', 'courses', 'not-found'].includes(page)) {
+      setPage(documentId(url.pathname) === 'not-found' ? 'not-found' : 'catalog');
+    }
+  }
+
+  function openCourses() {
+    const path = locale === 'es' ? '/es/cursos/' : '/courses/';
+    history.pushState({ page: 'courses' }, '', path);
+    setHref(path);
+    setQuery('');
+    navigate('courses');
+  }
+
+  function openTopicByName(name) {
+    setQuery('');
+    const path = publicTopicPath(name, locale, catalog);
+    if (path) {
+      history.pushState({ page: 'catalog' }, '', path);
+      setHref(path);
+      navigate('catalog');
+      return;
+    }
+    const next = location.pathname + location.search + '#topic=' + encodeURIComponent(name);
+    history.pushState({ page: 'catalog' }, '', next);
+    setHref(next);
+    navigate('catalog');
   }
 
   function openTrial() {
@@ -440,16 +498,22 @@ function App() {
     params.delete('google');
     params.delete('checkout');
     params.set('trial', '1');
-    history.pushState({ page: 'trial' }, '', '/?' + params.toString());
+    const target = homePath('?' + params.toString());
+    history.pushState({ page: 'trial' }, '', target);
+    setHref(target);
     navigate('trial');
   }
 
   useEffect(() => {
     const sync = () => {
+      setHref(location.pathname + location.search + location.hash);
+      setLocale(localeFromPath(location.pathname));
       const next = pageFromLocation(location);
       if (next) setPage(next);
       else setPage(current => (
-        ['privacy', 'terms', 'accessibility', 'forgot-password', 'reset-password', 'account'].includes(current) ? 'catalog' : current
+        ['privacy', 'terms', 'accessibility', 'forgot-password', 'reset-password', 'faq', 'about', 'refunds', 'verify', 'courses', 'account', 'not-found'].includes(current)
+          ? (documentId(location.pathname) === 'not-found' ? 'not-found' : 'catalog')
+          : current
       ));
     };
     window.addEventListener('popstate', sync);
@@ -463,8 +527,9 @@ function App() {
     params.delete('google');
     params.delete('checkout');
     params.set('order', id);
-    const target = '/?' + params.toString();
+    const target = homePath('?' + params.toString());
     if (location.pathname + location.search !== target) history.pushState({ page: 'lesson' }, '', target);
+    setHref(target);
     clearTrialProgress();
     const path = 'order/' + encodeURIComponent(id);
     const next = await api(path);
@@ -484,7 +549,9 @@ function App() {
     if (params.has('google')) {
       const status = params.get('google');
       params.delete('google');
-      history.replaceState(null, '', location.pathname + (params.size ? '?' + params : '') + location.hash);
+      const nextUrl = location.pathname + (params.size ? '?' + params : '') + location.hash;
+      history.replaceState(null, '', nextUrl);
+      setHref(nextUrl);
       if (status === 'success' || status === 'linked') {
         if (!(await resumeStoredCheckout(user))) await loadPortal('classes');
       }
@@ -503,7 +570,9 @@ function App() {
       params.delete('checkout');
       params.delete('course');
       params.delete('method');
-      history.replaceState(null, '', location.pathname + (params.size ? '?' + params : '') + location.hash);
+      const nextUrl = location.pathname + (params.size ? '?' + params : '') + location.hash;
+      history.replaceState(null, '', nextUrl);
+      setHref(nextUrl);
       if (cancelledCourse && ['stripe', 'zelle', 'paypal'].includes(cancelledMethod)) rememberCheckout(cancelledCourse, cancelledMethod);
       if (!(await resumeStoredCheckout(user))) navigate('catalog');
     } else if (params.get('library') === '1') {
@@ -561,6 +630,18 @@ function App() {
       controller.abort();
     };
   }, [catalogAttempt, initialCatalog]);
+
+  useEffect(() => {
+    const name = new URLSearchParams(location.hash.replace(/^#/, '')).get('topic');
+    if (!name || catalogStatus !== 'ready') return undefined;
+    const path = publicTopicPath(name, localeFromPath(location.pathname), catalog);
+    if (!path) return undefined;
+    const dest = path + location.search;
+    history.replaceState({ page: 'catalog' }, '', dest);
+    setHref(dest);
+    setPage('catalog');
+    return undefined;
+  }, [href, catalog, catalogStatus]);
 
   useEffect(() => {
     if (page !== 'lesson' || !order?.paid || order.cert || order.completed || busy) return undefined;
@@ -665,8 +746,9 @@ function App() {
     setIntent(next);
     setRegister(false);
     if (page !== 'account') {
-      const url = pageFromLocation(location) ? '/' : location.pathname + location.search + location.hash;
+      const url = pageFromLocation(location) ? homePath() : location.pathname + location.search + location.hash;
       history.pushState({ page: 'account' }, '', url);
+      setHref(url);
     }
     navigate('account');
   }
@@ -812,28 +894,39 @@ function App() {
 
   const demo = { ...trialCourse, demo: true, sellable: true };
   const t = label => storeText(locale, label);
+  const route = classifyDocument(location.pathname, catalog, { catalogReady: catalogStatus === 'ready' });
+  const pathTopicName = route.id === 'topic' && route.topic ? route.topic.name : null;
+  const appFlow = ['account', 'lesson', 'portal', 'admin', 'trial', 'acceptance'].includes(page);
+  const showNotFound = !appFlow && route.status === 404;
   return <>
-    {page !== 'admin' && <Header locale={locale} setLocale={setLocale} query={query} me={me} googleEnabled={googleEnabled} browse={browse}
+    {page !== 'admin' && <Header locale={locale} setLocale={changeLocale} enHref={siblingUrl(location.pathname, location.search, location.hash, 'en', catalog)} esHref={siblingUrl(location.pathname, location.search, location.hash, 'es', catalog)} query={query} me={me} googleEnabled={googleEnabled} browse={browse}
       onSearch={event => {
-        if (location.hash.startsWith('#topic=')) {
-          history.replaceState(null, '', location.pathname + location.search);
+        const onTopic = location.hash.startsWith('#topic=') || classifyDocument(location.pathname, catalog, { catalogReady: catalogStatus === 'ready' }).id === 'topic';
+        if (onTopic || page === 'courses') {
+          const home = homePath();
+          history.replaceState({ page: 'catalog' }, '', home);
+          setHref(home);
           window.dispatchEvent(new Event('hashchange'));
         }
         setQuery(event.target.value); navigate('catalog');
       }}
       openPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })}
       openAdmin={() => run(async () => { await refreshAdmin(); navigate('admin'); })}
-      onVerify={() => navigate('verify')} onSignIn={() => openSignIn()}
+      onVerify={() => openPublic('/verify/')} onSignIn={() => openSignIn()}
       onSignOut={() => run(async () => { await api('logout', {}); clearStoredCheckout(); setMe(null); setOrders([]); setOrder(null); setThreads([]); setStaffThreads([]); setStaff(null); setPending(null); browse(); })} />}
     {loadingPortal && <p className="container" role="status">{t('Loading your account…')}</p>}
     {message && <div className="design-error no-print" role="alert">{t(message)} {retry && <button className="btn-secondary" onClick={() => run(retry, true)}>{t('Try again')}</button>}</div>}
-    {page === 'catalog' && <main>{catalogStatus === 'ready' || catalog.length > 0 ? <Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} resumeOrder={resumeOrder && clientOrder(resumeOrder)} onResume={() => run(() => openOrder(resumeOrder.id), true)} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} onOpenPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })} onApplyForHelp={applyForHelp} onRequestCustomHours={requestCustomHours} onOpenPolicy={openPublic} /> : <section className="container section-block">
+    {(page === 'catalog' || page === 'courses') && !showNotFound && <main>{route.pending ? <section className="container section-block"><h1>{locale === 'es' ? 'Cursos' : 'Courses'}</h1><p role="status">{locale === 'es' ? 'Cargando los cursos…' : 'Loading courses…'}</p></section> : catalogStatus === 'ready' || catalog.length > 0 ? <Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} resumeOrder={resumeOrder && clientOrder(resumeOrder)} onResume={() => run(() => openOrder(resumeOrder.id), true)} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} onOpenPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })} onApplyForHelp={applyForHelp} onRequestCustomHours={requestCustomHours} onOpenPolicy={openPublic} activeTopic={pathTopicName} onOpenTopic={openTopicByName} onBrowseTopics={openCourses} coursesPath={locale === 'es' ? '/es/cursos/' : '/courses/'} view={page === 'courses' ? 'index' : 'home'} href={href} /> : <section className="container section-block">
       <h1>{locale === 'es' ? 'Cursos' : 'Courses'}</h1>
       {catalogStatus === 'loading' ? <p role="status">{locale === 'es' ? 'Cargando los cursos…' : 'Loading courses…'}</p> : <>
         <p role="alert">{locale === 'es' ? 'No pudimos cargar los cursos en este momento.' : 'We couldn’t load the courses right now.'}</p>
         <button className="btn-secondary" onClick={() => setCatalogAttempt(attempt => attempt + 1)}>{t('Try again')}</button>
       </>}
     </section>}</main>}
+    {showNotFound && <NotFoundPage locale={locale} />}
+    {!showNotFound && page === 'faq' && <FaqPage locale={locale} catalog={catalog} />}
+    {!showNotFound && page === 'about' && <AboutPage locale={locale} />}
+    {!showNotFound && page === 'refunds' && <RefundPage locale={locale} />}
     {page === 'trial' && <GuestTrial locale={locale} onExit={browse} onRegister={() => { if (me) {browse(); return;} setIntent(null); setRegister(true); navigate('account'); }} />}
     {page === 'portal' && me && <ClientPortal lang={locale} activeTab={portalTab} setActiveTab={setPortalTab}
       enrollments={orders.map(clientOrder)} certificates={orders.filter(item => item.cert).map(item => certificateFromApi(item.cert))}
@@ -897,7 +990,7 @@ function App() {
       onViewRefundEvidence={id => window.open('/api/admin/refund/' + encodeURIComponent(id) + '/evidence', '_blank', 'noopener')} />}
     {page === 'account' && <main className="container design-form"><h1>{register ? t("Create account") : t("Sign in")}</h1>
       {intent?.course && <CheckoutReminder course={intent.course} method={intent.method} locale={locale} />}
-      {googleEnabled && <a className="google-sign-in" href="/api/auth/google" target="_self">
+      {googleEnabled && <a className="google-sign-in" href={'/api/auth/google' + (locale === 'es' ? '?lang=es' : '')} target="_self">
         <img src="/google-g.svg" width="18" height="18" alt="" />
         <span>{t('Continue with Google')}</span>
       </a>}
@@ -1000,6 +1093,7 @@ function App() {
         run(async () => {
           const result = await api('password/reset', { token, password });
           history.replaceState({ page: 'account' }, '', '/');
+          setHref('/');
           setPage('account');
           setRegister(false);
           setMessage(result.message || 'Your password was updated. Sign in with your new password.');
@@ -1028,10 +1122,14 @@ function App() {
         </p>
         {page !== 'admin' && <>
           <span>{t('Independent education provider · Court acceptance varies · Contact your supervising authority before enrolling.')}</span>
-          <nav className="footer-links" aria-label={locale === 'es' ? 'Políticas' : 'Policies'}>
-            <a href="/privacy" onClick={event => { event.preventDefault(); openPublic('/privacy'); }}>{locale === 'es' ? 'Privacidad' : 'Privacy'}</a>
-            <a href="/terms" onClick={event => { event.preventDefault(); openPublic('/terms'); }}>{locale === 'es' ? 'Términos' : 'Terms'}</a>
-            <a href="/accessibility" onClick={event => { event.preventDefault(); openPublic('/accessibility'); }}>{locale === 'es' ? 'Accesibilidad' : 'Accessibility'}</a>
+          <nav className="footer-links" aria-label={locale === 'es' ? 'Páginas' : 'Pages'}>
+            <a href={locale === 'es' ? '/es/cursos/' : '/courses/'} onClick={event => { event.preventDefault(); openCourses(); }}>{locale === 'es' ? 'Cursos' : 'Courses'}</a>
+            <a href={locale === 'es' ? '/es/preguntas-frecuentes/' : '/faq/'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/preguntas-frecuentes/' : '/faq/'); }}>{locale === 'es' ? 'Preguntas frecuentes' : 'FAQ'}</a>
+            <a href={locale === 'es' ? '/es/acerca-de/' : '/about/'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/acerca-de/' : '/about/'); }}>{locale === 'es' ? 'Acerca de' : 'About'}</a>
+            <a href={locale === 'es' ? '/es/reembolsos/' : '/refunds/'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/reembolsos/' : '/refunds/'); }}>{locale === 'es' ? 'Reembolsos' : 'Refunds'}</a>
+            <a href={locale === 'es' ? '/es/privacidad/' : '/privacy'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/privacidad/' : '/privacy'); }}>{locale === 'es' ? 'Privacidad' : 'Privacy'}</a>
+            <a href={locale === 'es' ? '/es/terminos/' : '/terms'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/terminos/' : '/terms'); }}>{locale === 'es' ? 'Términos' : 'Terms'}</a>
+            <a href={locale === 'es' ? '/es/accesibilidad/' : '/accessibility'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/accesibilidad/' : '/accessibility'); }}>{locale === 'es' ? 'Accesibilidad' : 'Accessibility'}</a>
           </nav>
           <a href="mailto:support@courtordered.me">support@courtordered.me</a>
         </>}

@@ -61,7 +61,7 @@ test('health, course bullets, and the email poll stay off the state row', () => 
   assert.match(main, /serviceWorker\.getRegistrations/);
   assert.match(main, /registration\.unregister\(\)/);
   assert.doesNotMatch(main, /serviceWorker\.register/);
-  assert.match(main, /href="\/api\/auth\/google" target="_self"/);
+  assert.match(main, /href=\{'\/api\/auth\/google' \+ \(locale === 'es' \? '\?lang=es' : ''\)\} target="_self"/);
   assert.match(css, /\.course-includes \{[\s\S]*?margin:\s*12px 0 14px;/);
   assert.match(css, /\.course-includes \{[\s\S]*?padding-left:\s*1\.5rem;/);
   assert.match(css, /list-style:\s*disc outside/);

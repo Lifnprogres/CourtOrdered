@@ -17,6 +17,7 @@ import { apiErrorLogFields, handleApiError } from './api-error.mjs';
 import { createCatalogCache } from './catalog-cache.mjs';
 import { isRawUuid, isUnsellableCourseUuid, plannedTitleEs } from './src/catalog-display.mjs';
 import { lessonRequiredSeconds as required, orderCompleted as completed, publicOrderSummary, publicRefund } from './order-progress.mjs';
+import { classifyDocument, injectDocument, renderRobots, renderSitemap } from './src/public-seo.mjs';
 import { mountHashedAssets } from './static-assets.mjs';
 import { createStorage, readsWithoutState } from './storage.mjs';
 import { mountSupport, publicSupportList } from './support.mjs';
@@ -68,7 +69,18 @@ if (command === 'wavenet') {
   }
   process.exit(0);
 }
-app.disable('x-powered-by');app.set('trust proxy', trustProxySetting());app.use((req,res,next)=>{applySecurityHeaders(req,res);next()});
+app.disable('x-powered-by');app.set('trust proxy', trustProxySetting());
+app.use((req, res, next) => {
+  const hostname = String(req.headers.host || '').trim().replace(/:\d+$/, '').toLowerCase();
+  if (hostname === 'www.courtordered.me') {
+    const raw = req.originalUrl?.startsWith('/') ? req.originalUrl : '/';
+    const target = raw.startsWith('//') ? '/' : raw;
+    res.redirect(301, 'https://courtordered.me' + target);
+    return;
+  }
+  next();
+});
+app.use((req,res,next)=>{applySecurityHeaders(req,res);next()});
 const revisionPath = '/admin/course/revise';
 app.use('/api', (req, res, next) => {
   if (req.method === 'POST' && (req.path === revisionPath || /^\/order\/[^/]+\/refund$/.test(req.path))) return next();
@@ -77,7 +89,10 @@ app.use('/api', (req, res, next) => {
 });
 const publicCatalog = courses => [...Object.values(courses).filter(c=>c.published&&(demo||!c.demo)&&!isRawUuid(c.id)).map(c=>({id:c.id,title:c.title,titleEs:c.titleEs,hours:c.hours,category:c.category,demo:c.demo,description:c.description,sellable:sellable(c),priceCents:c.priceCents??c.hours*100,icon:c.icon,color:c.color,cardEnabled,zelleEnabled:zelleCheckoutEnabled,paypalEnabled:Boolean(paypal)})).filter(c=>!isUnsellableCourseUuid(c.id,c.sellable)),...planned.filter(p=>!courses['plan-'+p.id]?.published).map(p=>({id:'plan-'+p.id,title:p.hours?`${p.hours}-Hour ${p.name}`:p.name,titleEs:plannedTitleEs(p),category:p.category,hours:p.hours||0,description:p.regulated?`${p.format}. Not yet available; provider authorization and delivery arrangements required.`:p.desc,icon:p.icon,color:p.color,priceCents:regulated.has(p.category)?null:p.price*100,sellable:false,planned:true}))];
 const catalogCache = createCatalogCache({
-  load: async () => publicCatalog(await storage.readCatalog()),
+  load: async () => {
+    if (process.env.SEO_CATALOG_OUTAGE === 'true') throw new Error('Catalog unavailable');
+    return publicCatalog(await storage.readCatalog());
+  },
 });
 
 function loadPublicCatalog() {
@@ -309,7 +324,7 @@ if(!c.demo&&method==='zelle'){
   o.approvalUrl=session.url;
   save();
   return res.json({url:session.url});
-}if(o.method==='stripe'){const s=await stripe.checkout.sessions.create({mode:'payment',line_items:[{price_data:{currency:'usd',product_data:{name:checkoutCourseTitle(c,req.body.locale)},unit_amount:o.amount},quantity:1}],metadata:{order:o.id},success_url:base+'/?order='+o.id,cancel_url:base+'/?checkout=cancelled&course='+encodeURIComponent(c.id)+'&method=stripe'});o.checkout=s.id;save();return res.json({url:s.url})}res.json({id:o.id,zelle:o.method==='zelle'?process.env.ZELLE_RECIPIENT:null})}catch{err(res,'Payment setup failed',503)}});
+}if(o.method==='stripe'){const s=await stripe.checkout.sessions.create({mode:'payment',line_items:[{price_data:{currency:'usd',product_data:{name:checkoutCourseTitle(c,req.body.locale)},unit_amount:o.amount},quantity:1}],metadata:{order:o.id},success_url:base+(req.body.locale==='es'?'/es/':'/')+'?order='+o.id,cancel_url:base+(req.body.locale==='es'?'/es/':'/')+'?checkout=cancelled&course='+encodeURIComponent(c.id)+'&method=stripe'});o.checkout=s.id;save();return res.json({url:s.url})}res.json({id:o.id,zelle:o.method==='zelle'?process.env.ZELLE_RECIPIENT:null})}catch{err(res,'Payment setup failed',503)}});
 const canIssue=o=>orderCanIssue(o,certificateOptions());
 const state=(o,viewer)=>({id:o.id,reference:o.paymentCode??(!o.paid?o.reference:undefined)??o.id,zelleRequestSentAt:o.zelleRequestSentAt,paid:o.paid,method:o.method,amount:o.amount,approvalUrl:o.method==='paypal'&&!o.paid?o.approvalUrl:undefined,refund:publicRefund(o.refund),index:o.index,elapsed:o.elapsed,required:required(o),cert:o.cert,completed:completed(o),course:o.paid?publicCourse(o.course):{title:o.course.title,titleEs:o.course.titleEs,hours:o.course.hours,lessons:[]},paymentEmail:o.method==='zelle'&&!o.paid?o.paymentEmail??(viewer?viewer.email:db.users[o.user]?.email):undefined,zelle:o.method==='zelle'&&!o.paid&&zelleEnabled?process.env.ZELLE_RECIPIENT:null});app.use('/api/order/:id',(req,res,next)=>{const o=db.orders[req.params.id];if(!o||o.user!==req.user.id)return err(res,'Order not found',404);req.order=o;next()});app.get('/api/order/:id/chirp/:voice/:segment',(req,res)=>{
   const order=req.order;
@@ -549,18 +564,71 @@ app.post('/api/admin/confirm',async(req,res,next)=>{try{const o=db.orders[req.bo
 app.post('/api/admin/refund',(req,res)=>{const o=db.orders[req.body.id],reference=String(req.body.reference||'').trim();if(!o||o.refund?.status!=='requested'||!reference)return err(res,'Pending request and actual refund transaction reference required');o.refund={...o.refund,status:'refunded',reference:reference.slice(0,200),amount:o.amount,refundedAt:new Date().toISOString(),by:req.user.id};save();res.json({ok:true})});
 app.use('/api',(req,res)=>err(res,'API endpoint not found',404));
 app.use('/api', handleApiError);
-app.get('/', async (req, res, next) => {
+let indexShell;
+async function readIndexShell() {
+  if (indexShell) return indexShell;
   try {
-    const html = await fs.promises.readFile(path.resolve('dist/index.html'), 'utf8');
-    const json = JSON.stringify(await loadPublicCatalog()).replace(/</g, '\\u003c');
-    res.set('Cache-Control', 'no-store');
-    res.type('html').send(html.replace('</head>', () => '<script id="initial-catalog" type="application/json">' + json + '</script></head>'));
+    indexShell = await fs.promises.readFile(path.resolve('dist/index.html'), 'utf8');
+    return indexShell;
   } catch {
-    next();
+    return '<!doctype html><html lang="en"><head><meta charset="UTF-8"><title>CourtOrdered.me</title></head><body><div id="root"></div></body></html>';
+  }
+}
+function wantsDocument(pathname) {
+  return !pathname.startsWith('/assets/') && !path.extname(pathname);
+}
+function sendCatalogOutage(res, type = 'html') {
+  res.status(503).set('Retry-After', '60').set('Cache-Control', 'no-store');
+  if (type === 'xml') {
+    res.set('Content-Type', 'text/plain; charset=utf-8').send('Catalog temporarily unavailable\n');
+    return;
+  }
+  res.set('Content-Type', 'text/html; charset=utf-8').send('<!doctype html><html lang="en"><head><meta name="robots" content="noindex"><title>Temporarily unavailable | CourtOrdered.me</title></head><body><main><h1>Temporarily unavailable</h1><p>Course information is temporarily unavailable. Please try again shortly.</p></main></body></html>');
+}
+async function sendDocument(res, status, route, catalog) {
+  const shell = await readIndexShell();
+  res.status(status).set('Cache-Control', 'no-store').set('Content-Type', 'text/html; charset=utf-8');
+  res.send(injectDocument(shell, route, catalog));
+}
+app.get('/robots.txt', (_req, res) => {
+  res.status(200).set('Content-Type', 'text/plain; charset=utf-8').send(renderRobots());
+});
+app.get('/sitemap.xml', async (_req, res) => {
+  try {
+    res.status(200).set('Content-Type', 'application/xml; charset=utf-8').set('Cache-Control', 'no-store').send(renderSitemap(await loadPublicCatalog()));
+  } catch (error) {
+    console.error('Public catalog unavailable', apiErrorLogFields(error));
+    sendCatalogOutage(res, 'xml');
+  }
+});
+app.get('*', async (req, res, next) => {
+  if (!wantsDocument(req.path)) return next();
+  const preview = classifyDocument(req.path, [], { catalogReady: false });
+  if (preview.id === 'forgot-password' || preview.id === 'reset-password') {
+    try { await sendDocument(res, 200, preview, []); }
+    catch (error) { next(error); }
+    return;
+  }
+  try {
+    const catalog = await loadPublicCatalog();
+    const route = classifyDocument(req.path, catalog);
+    await sendDocument(res, route.status, route, catalog);
+  } catch (error) {
+    if (preview.id === 'not-found') {
+      try { await sendDocument(res, 404, preview, []); }
+      catch (sendError) { next(sendError); }
+      return;
+    }
+    console.error('Public catalog unavailable', apiErrorLogFields(error));
+    sendCatalogOutage(res);
   }
 });
 mountHashedAssets(app);
-app.use(express.static('dist'));app.get('*',(req,res)=>res.sendFile(path.resolve('dist/index.html')));await loadPublicCatalog().catch(()=>console.warn('Catalog warmup unavailable'));
+app.use(express.static('dist', { index: false }));
+app.get('*', (_req, res) => {
+  res.status(404).set('Content-Type', 'text/plain; charset=utf-8').send('Not found');
+});
+await loadPublicCatalog().catch(()=>console.warn('Catalog warmup unavailable'));
 app.listen(process.env.PORT||3001,()=>{
   mailer.start();
   void storage.purgeFailedEmails?.().catch(error => {

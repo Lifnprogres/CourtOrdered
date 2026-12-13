@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -286,4 +287,88 @@ test('mobile payment controls stay inside a 390px screen', async ({ page }) => {
   const duration = page.getByRole('button', { name: /4 hours/ });
   const durationBox = await duration.boundingBox();
   expect(durationBox.height).toBeGreaterThanOrEqual(44);
+});
+
+function ldBlocks(html) {
+  return [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(match => JSON.parse(match[1]));
+}
+
+test('crawlable pages expose semantic HTML, hreflang, and sellable-only schema', async ({ request }) => {
+  const forbidden = /court-approved|accepted by all courts|guaranteed acceptance|money-back guarantee/i;
+  const pages = ['/', '/es/', '/courses/anger-management/', '/es/cursos/manejo-de-la-ira/', '/faq/', '/es/preguntas-frecuentes/', '/about/', '/refunds/', '/terms/', '/privacy/'];
+  const seen = new Set();
+  for (const path of pages) {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(200);
+    const html = await response.text();
+    expect(html, path).toContain('<h1');
+    expect(html, path).toContain('<html lang="');
+    expect(html, path).not.toContain('translate="no"');
+    expect(html, path).not.toContain('notranslate');
+    expect(html, path).toContain('rel="canonical"');
+    expect(html, path).toContain('hreflang="en"');
+    expect(html, path).toContain('hreflang="es"');
+    expect(html, path).toContain('hreflang="x-default"');
+    const title = html.match(/<title>([^<]*)<\/title>/)[1];
+    const description = html.match(/<meta name="description" content="([^"]*)"/)[1];
+    expect(seen.has(title), title).toBe(false);
+    seen.add(title);
+    const schema = JSON.stringify(ldBlocks(html));
+    expect(title + description + schema).not.toMatch(forbidden);
+    expect(schema).not.toContain('Official DUI');
+    expect(schema).not.toContain('1-Hour Anger');
+    expect(schema).not.toContain('aggregateRating');
+  }
+  const home = ldBlocks(await (await request.get('/')).text());
+  expect(home.some(block => block['@type'] === 'EducationalOrganization' && block['@id'] === 'https://courtordered.me/#organization')).toBe(true);
+  expect(home.some(block => block['@type'] === 'WebSite' && block['@id'] === 'https://courtordered.me/#website')).toBe(true);
+  const anger = ldBlocks(await (await request.get('/courses/anger-management/')).text());
+  const list = anger.find(block => block['@type'] === 'ItemList');
+  expect(list.itemListElement.map(item => item.item.hasCourseInstance.offers.price)).toEqual(['4.00', '8.00']);
+  expect(list.itemListElement.every(item => item.item['@type'] === 'Course')).toBe(true);
+  const faq = ldBlocks(await (await request.get('/faq/')).text());
+  expect(faq.some(block => block['@type'] === 'FAQPage')).toBe(true);
+  const robots = await request.get('/robots.txt');
+  expect(robots.status()).toBe(200);
+  expect(robots.headers()['content-type']).toContain('text/plain');
+  expect(await robots.text()).toContain('Sitemap: https://courtordered.me/sitemap.xml');
+  const sitemap = await request.get('/sitemap.xml');
+  expect(sitemap.status()).toBe(200);
+  expect(sitemap.headers()['content-type']).toContain('application/xml');
+  const xml = await sitemap.text();
+  expect(xml).toContain('xhtml:link');
+  expect(xml).toContain('hreflang="es"');
+  expect(xml).not.toContain('official-dui-dwi-school');
+  const missing = await request.get('/nonexistent-xyz');
+  expect(missing.status()).toBe(404);
+  expect(await missing.text()).toContain('noindex');
+  const planned = await request.get('/courses/official-dui-dwi-school/');
+  expect(planned.status()).toBe(404);
+  expect(await planned.text()).toContain('noindex');
+  const www = await new Promise((resolve, reject) => {
+    const req = http.request({
+      hostname: '127.0.0.1', port: 3011, method: 'GET', path: '/courses/anger-management/',
+      headers: { Host: 'www.courtordered.me' },
+    }, response => {
+      response.resume();
+      resolve({ status: response.statusCode, location: response.headers.location });
+    });
+    req.on('error', reject);
+    req.end();
+  });
+  expect(www.status).toBe(301);
+  expect(www.location).toBe('https://courtordered.me/courses/anger-management/');
+});
+
+test('topic hash and the language toggle use the sibling URL', async ({ page }) => {
+  await page.goto('/#topic=Anger%20Management');
+  await expect(page).toHaveURL(/\/courses\/anger-management\/$/);
+  await expect(page.locator('#topic-title')).toHaveText('Anger Management');
+  await page.getByRole('link', { name: 'Español' }).click();
+  await expect(page).toHaveURL(/\/es\/cursos\/manejo-de-la-ira\/$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.locator('#topic-title')).toHaveText('Manejo de la ira');
+  await page.getByRole('link', { name: 'English' }).click();
+  await expect(page).toHaveURL(/\/courses\/anger-management\/$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });

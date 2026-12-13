@@ -50,8 +50,8 @@ export function configurePayPal(env) {
           payment_source: { paypal: { experience_context: {
             shipping_preference: 'NO_SHIPPING',
             user_action: 'PAY_NOW',
-            return_url: base + '/?order=' + order.id,
-            cancel_url: base + '/?order=' + order.id
+            return_url: base + (locale === 'es' ? '/es/' : '/') + '?order=' + order.id,
+            cancel_url: base + (locale === 'es' ? '/es/' : '/') + '?order=' + order.id
           } } }
         })
       });

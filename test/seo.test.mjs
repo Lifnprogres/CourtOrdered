@@ -1,0 +1,352 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import test from 'node:test';
+import planned from '../src/catalog.json' with { type: 'json' };
+import { educationNotice } from '../src/education-notices.mjs';
+import { faqFor } from '../src/faq-copy.mjs';
+import { refundExactEn } from '../src/public-copy.mjs';
+import {
+  classifyDocument,
+  injectDocument,
+  pageMeta,
+  renderRobots,
+  renderSitemap,
+  jsonLdBlocks,
+} from '../src/public-seo.mjs';
+import { slugify } from '../src/site-routes.mjs';
+import { storeText as translate } from '../src/store-language.js';
+
+const root = path.resolve(import.meta.dirname, '..');
+const forbidden = /court-approved|accepted by all courts|guaranteed acceptance|money-back guarantee/i;
+const shell = '<!doctype html><html lang="en" translate="no"><head><meta name="google" content="notranslate"><title>CourtOrdered.me</title></head><body><div id="root"></div></body></html>';
+
+const catalog = [
+  { id: 'anger-4', title: 'Anger Management', titleEs: 'Manejo de la ira: reconocer, hacer una pausa y planear', hours: 4, category: 'Anger Management', sellable: true, demo: false, priceCents: 400 },
+  { id: 'anger-8', title: 'Anger Management', titleEs: 'Manejo de la ira: reconocer, hacer una pausa y planear', hours: 8, category: 'Anger Management', sellable: true, demo: false, priceCents: 800 },
+  { id: 'anger-1', title: '1-Hour Anger Management', hours: 1, category: 'Anger Management', sellable: false, planned: true, priceCents: 100 },
+  { id: 'dv-4', title: 'Domestic Violence Awareness', titleEs: 'Concientización sobre la violencia doméstica', hours: 4, category: 'Domestic Violence Awareness (Education Only)', sellable: true, demo: false, priceCents: 400 },
+  { id: 'dui-8', title: 'DUI/DWI Awareness', titleEs: 'Concientización sobre DUI/DWI', hours: 8, category: 'DUI/DWI Awareness (Education Only)', sellable: true, demo: false, priceCents: 800 },
+  { id: 'substance-4', title: 'Substance Abuse Education', titleEs: 'Educación sobre el consumo de sustancias', hours: 4, category: 'Substance Abuse Education', sellable: true, demo: false, priceCents: 400 },
+  { id: 'plan-dui', title: 'Official DUI / DWI School', category: 'Official DUI / DWI School', hours: 0, sellable: false, planned: true, priceCents: null },
+  { id: 'demo-course', title: 'Effective Communication', hours: 1, category: 'Effective Communication', sellable: true, demo: true, priceCents: 100 },
+  { id: 'parent-4', title: '4-Hour Parenting Education', hours: 4, category: 'Parenting Education', sellable: false, planned: true, priceCents: 400 },
+];
+
+function blocks(html) {
+  return [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(match => JSON.parse(match[1]));
+}
+
+function rootHtml(html) {
+  const match = html.match(/<div id="root">([\s\S]*?)<\/div>/);
+  assert.ok(match, 'root html');
+  return match[1];
+}
+
+function meta(html, name) {
+  const match = html.match(new RegExp(`<meta name="${name}" content="([^"]*)"`));
+  return match ? match[1].replace(/&amp;/g, '&').replace(/&#39;/g, "'") : '';
+}
+
+function titleOf(html) {
+  return html.match(/<title>([^<]*)<\/title>/)[1];
+}
+
+test('spanish topic slugs come from category translations and skip regulated names', () => {
+  const regulated = new Set(planned.filter(item => item.regulated).map(item => item.category));
+  const open = [...new Set(planned.map(item => item.category))].filter(category => !regulated.has(category));
+  assert.equal(open.length, 31);
+  assert.equal(slugify('Anger Management'), 'anger-management');
+  assert.equal(slugify(translate('es', 'Anger Management')), 'manejo-de-la-ira');
+  assert.equal(slugify('Co-Parenting'), 'co-parenting');
+  assert.equal(slugify(translate('es', 'Co-Parenting')), 'crianza-compartida');
+  assert.equal(slugify('Official DUI / DWI School'), 'official-dui-dwi-school');
+  const english = open.map(slugify);
+  const spanish = open.map(category => slugify(translate('es', category)));
+  assert.equal(new Set(english).size, 31);
+  assert.equal(new Set(spanish).size, 31);
+});
+
+test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
+  const paths = ['/', '/es/', '/courses/anger-management/', '/es/cursos/manejo-de-la-ira/', '/faq/', '/es/preguntas-frecuentes/', '/about/', '/refunds/', '/terms', '/privacy/'];
+  for (const pathname of paths) {
+    const route = classifyDocument(pathname, catalog);
+    const html = injectDocument(shell, route, catalog);
+    assert.equal(route.status, 200, pathname);
+    assert.match(html, new RegExp(`<html lang="${route.locale}"`));
+    assert.equal((rootHtml(html).match(/<h1[\s>]/g) || []).length, 1, pathname);
+    assert.doesNotMatch(html, /translate="no"|notranslate/);
+    assert.match(html, /<link rel="canonical" href="https:\/\/courtordered\.me\//);
+    if (route.pair) {
+      assert.match(html, /hreflang="en"/);
+      assert.match(html, /hreflang="es"/);
+      assert.match(html, /hreflang="x-default"/);
+      assert.match(html, new RegExp(`hreflang="x-default" href="${route.pair.en === '/' ? 'https://courtordered.me/' : 'https://courtordered.me' + route.pair.en}"`));
+    }
+    const metaInfo = pageMeta(route);
+    assert.equal(titleOf(html), metaInfo.title);
+    assert.equal(meta(html, 'description'), metaInfo.description);
+    const linked = blocks(html);
+    const flat = JSON.stringify(linked);
+    assert.doesNotMatch(titleOf(html) + meta(html, 'description') + flat, forbidden);
+    assert.doesNotMatch(flat, /Official DUI|1-Hour Anger|Parenting Education|planned/);
+  }
+
+  const anger = classifyDocument('/courses/anger-management', catalog);
+  assert.equal(anger.canonicalPath, '/courses/anger-management/');
+  const angerHtml = injectDocument(shell, anger, catalog);
+  assert.match(titleOf(angerHtml), /^Anger Management Online Course — \$1\/Hour, Self-Paced \| CourtOrdered\.me$/);
+  assert.match(meta(angerHtml, 'description'), /Choose a listed length \(4\u20138 hours\)/);
+  assert.match(rootHtml(angerHtml), /<td>4 hours<\/td><td>\$4\.00<\/td>/);
+  assert.match(rootHtml(angerHtml), /<td>8 hours<\/td><td>\$8\.00<\/td>/);
+  assert.doesNotMatch(rootHtml(angerHtml), /1 hour|1-Hour|Official DUI/);
+  const angerLd = blocks(angerHtml);
+  const list = angerLd.find(block => block['@type'] === 'ItemList');
+  assert.deepEqual(list.itemListElement.map(item => item.item.hasCourseInstance.courseWorkload), ['PT4H', 'PT8H']);
+  assert.deepEqual(list.itemListElement.map(item => item.item.hasCourseInstance.offers.price), ['4.00', '8.00']);
+  assert.equal(list.itemListElement[0].item.provider['@id'], 'https://courtordered.me/#organization');
+  assert.equal(list.itemListElement[0].item.inLanguage, 'en');
+  assert.ok(angerLd.some(block => block['@type'] === 'BreadcrumbList'));
+
+  const spanish = classifyDocument('/es/cursos/manejo-de-la-ira/', catalog);
+  const spanishLd = jsonLdBlocks(spanish);
+  assert.equal(spanishLd[0].itemListElement[0].item.name, 'Manejo de la ira: reconocer, hacer una pausa y planear');
+  assert.equal(spanishLd[0].itemListElement[0].item.inLanguage, 'es');
+  assert.match(injectDocument(shell, spanish, catalog), /hreflang="en" href="https:\/\/courtordered\.me\/courses\/anger-management\/"/);
+  assert.match(injectDocument(shell, anger, catalog), /hreflang="es" href="https:\/\/courtordered\.me\/es\/cursos\/manejo-de-la-ira\/"/);
+
+  for (const [category, slug] of [
+    ['Domestic Violence Awareness (Education Only)', 'domestic-violence-awareness-education-only'],
+    ['DUI/DWI Awareness (Education Only)', 'dui-dwi-awareness-education-only'],
+    ['Substance Abuse Education', 'substance-abuse-education'],
+  ]) {
+    const route = classifyDocument('/courses/' + slug + '/', catalog);
+    const body = rootHtml(injectDocument(shell, route, catalog));
+    assert.equal(body.includes(educationNotice(category, 'en')), true, category);
+    assert.match(body, /education-notice/);
+  }
+
+  const home = blocks(injectDocument(shell, classifyDocument('/', catalog), catalog));
+  const org = home.find(block => block['@type'] === 'EducationalOrganization');
+  assert.equal(org['@id'], 'https://courtordered.me/#organization');
+  assert.equal(org.name, 'CourtOrdered.me');
+  assert.equal(org.email, 'support@courtordered.me');
+  assert.deepEqual(org.knowsLanguage, ['en', 'es']);
+  assert.equal(org.parentOrganization.name, 'Develup Consulting LLC');
+  assert.equal(org.parentOrganization.url, 'https://wedevelup.com/');
+  assert.equal(home.find(block => block['@type'] === 'WebSite')['@id'], 'https://courtordered.me/#website');
+  assert.equal(JSON.stringify(home).includes('aggregateRating'), false);
+
+  const faqHtml = injectDocument(shell, classifyDocument('/faq/', catalog), catalog);
+  const faqEsHtml = injectDocument(shell, classifyDocument('/es/preguntas-frecuentes/', catalog), catalog);
+  const faq = blocks(faqHtml)[0];
+  assert.equal(faq['@type'], 'FAQPage');
+  assert.deepEqual(faq.mainEntity.map(item => [item.name, item.acceptedAnswer.text]), faqFor('en', catalog));
+  const faqEsLd = blocks(faqEsHtml)[0];
+  assert.deepEqual(faqEsLd.mainEntity.map(item => [item.name, item.acceptedAnswer.text]), faqFor('es', catalog));
+  const quietFaq = rootHtml(faqHtml) + JSON.stringify(faq) + rootHtml(faqEsHtml) + JSON.stringify(faqEsLd);
+  assert.doesNotMatch(quietFaq, /Zelle|10%|0\.90/);
+  assert.doesNotMatch(quietFaq, /\b1 hour\b|\b1 hora\b/);
+  assert.match(quietFaq, /4 hours, or 8 hours/);
+  assert.match(quietFaq, /full refund of the amount paid/);
+  assert.match(quietFaq, /monto total pagado/);
+  const zelleCatalog = catalog.map(course => course.sellable && !course.demo ? { ...course, zelleEnabled: true } : course);
+  const zelleFaq = rootHtml(injectDocument(shell, classifyDocument('/faq/', catalog), zelleCatalog)) + JSON.stringify(blocks(injectDocument(shell, classifyDocument('/faq/', catalog), zelleCatalog)));
+  const zelleFaqEs = rootHtml(injectDocument(shell, classifyDocument('/es/preguntas-frecuentes/', catalog), zelleCatalog));
+  assert.match(zelleFaq, /10% discount, which is \$0\.90 per hour/);
+  assert.match(zelleFaqEs, /descuento del 10%/);
+  assert.match(rootHtml(faqHtml), /There is no daily hour limit/);
+  assert.match(injectDocument(shell, classifyDocument('/', catalog), catalog), /Call or text 988/);
+  assert.match(injectDocument(shell, classifyDocument('/es/', catalog), catalog), /838255/);
+
+  const about = rootHtml(injectDocument(shell, classifyDocument('/about/', catalog), catalog));
+  assert.match(about, /100% veteran-owned/);
+  assert.match(about, /employs people who have been through the legal system/);
+  assert.match(about, /donates a portion of profits to legal defense funds/);
+  assert.match(about, /independent provider not affiliated with any court system/);
+  const refunds = rootHtml(injectDocument(shell, classifyDocument('/refunds/', catalog), catalog));
+  assert.match(refunds, new RegExp(refundExactEn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+
+  assert.equal(classifyDocument('/courses/official-dui-dwi-school/', catalog).status, 404);
+  assert.equal(classifyDocument('/courses/does-not-exist/', catalog).status, 404);
+  assert.equal(classifyDocument('/nonexistent-xyz', catalog).status, 404);
+  assert.match(injectDocument(shell, classifyDocument('/courses/official-dui-dwi-school/', catalog), catalog), /noindex/);
+  assert.equal(classifyDocument('/forgot-password', catalog).robots, 'noindex,nofollow');
+  assert.equal(classifyDocument('/reset-password/', catalog).robots, 'noindex,nofollow');
+  const verify = classifyDocument('/verify/', catalog);
+  assert.equal(verify.status, 200);
+  assert.equal(verify.pair, null);
+  assert.doesNotMatch(injectDocument(shell, verify, catalog), /rel="alternate" hreflang/);
+
+  const sitemap = renderSitemap(catalog);
+  assert.match(sitemap, /xmlns:xhtml="http:\/\/www\.w3\.org\/1999\/xhtml"/);
+  assert.match(sitemap, /hreflang="en"/);
+  assert.match(sitemap, /hreflang="es"/);
+  assert.match(sitemap, /hreflang="x-default"/);
+  assert.match(sitemap, /https:\/\/courtordered\.me\/courses\/anger-management\//);
+  assert.match(sitemap, /https:\/\/courtordered\.me\/es\/cursos\/manejo-de-la-ira\//);
+  assert.doesNotMatch(sitemap, /official-dui|parenting-education|\/verify\/|sellable":false|1-hour/);
+  assert.equal(renderRobots(), 'User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://courtordered.me/sitemap.xml\n');
+  assert.match(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /<html lang="en">/);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /translate="no"|notranslate/);
+});
+
+function startServer(port, dataFile, extra = {}) {
+  const child = spawn(process.execPath, ['server.mjs'], {
+    cwd: root,
+    env: {
+      PATH: process.env.PATH,
+      HOME: process.env.HOME,
+      NODE_ENV: 'test',
+      PORT: String(port),
+      DATA_FILE: dataFile,
+      DEMO: 'false',
+      ENABLE_SALES: 'true',
+      ENABLE_STRIPE: 'true',
+      STRIPE_SECRET_KEY: 'sk_test_51234567890',
+      STRIPE_WEBHOOK_SECRET: 'whsec_test',
+      ENABLE_OFFICIAL_CERTIFICATES: 'true',
+      APPROVED_CERTIFICATE_COURSES: 'anger-4,anger-8,dv-4',
+      ENABLE_ZELLE: 'true',
+      ENABLE_ZELLE_CHECKOUT: 'false',
+      ZELLE_RECIPIENT: 'payee@example.com',
+      ...extra,
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+  const ready = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(output || 'server did not start')), 15000);
+    const onData = chunk => {
+      output += chunk;
+      if (output.includes('CourtOrdered.me running')) {
+        clearTimeout(timer);
+        resolve();
+      }
+    };
+    child.stdout.on('data', onData);
+    child.stderr.on('data', onData);
+    child.once('exit', code => {
+      clearTimeout(timer);
+      reject(new Error('server exited ' + code + '\n' + output));
+    });
+  });
+  return { child, ready, stop: () => child.kill('SIGTERM') };
+}
+
+test('robots, sitemap, 404s, and www redirect are real HTTP responses', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'co-seo-'));
+  const dataFile = path.join(dir, 'db.json');
+  const lesson = { title: 'Hour', text: 'Read.', question: 'Ready?', options: ['No', 'Yes'], correct: 1, minutes: 60 };
+  const course = (id, hours, category, titleEs) => ({
+    id, title: category, titleEs, hours, category, description: 'Educational course.',
+    published: true, reviewed: true, demo: false, priceCents: hours * 100,
+    lessons: Array.from({ length: hours }, () => lesson),
+  });
+  fs.writeFileSync(dataFile, JSON.stringify({
+    users: {}, sessions: {}, orders: {}, supportThreads: {},
+    courses: {
+      'anger-4': course('anger-4', 4, 'Anger Management', 'Manejo de la ira: reconocer, hacer una pausa y planear'),
+      'anger-8': course('anger-8', 8, 'Anger Management', 'Manejo de la ira: reconocer, hacer una pausa y planear'),
+      'dv-4': course('dv-4', 4, 'Domestic Violence Awareness (Education Only)', 'Concientización sobre la violencia doméstica'),
+    },
+  }));
+  const index = path.join(root, 'dist/index.html');
+  if (!fs.existsSync(index)) {
+    fs.mkdirSync(path.dirname(index), { recursive: true });
+    fs.writeFileSync(index, shell);
+  }
+  const port = 32140;
+  const server = startServer(port, dataFile);
+  try {
+    await server.ready;
+    const base = 'http://127.0.0.1:' + port;
+    const robots = await fetch(base + '/robots.txt');
+    assert.equal(robots.status, 200);
+    assert.match(robots.headers.get('content-type') || '', /^text\/plain; charset=utf-8/i);
+    assert.equal(await robots.text(), renderRobots());
+    const sitemap = await fetch(base + '/sitemap.xml');
+    assert.equal(sitemap.status, 200);
+    assert.match(sitemap.headers.get('content-type') || '', /^application\/xml; charset=utf-8/i);
+    const xml = await sitemap.text();
+    assert.match(xml, /xhtml:link/);
+    assert.match(xml, /anger-management/);
+    assert.doesNotMatch(xml, /official-dui-dwi-school|certified-batterers/);
+    const missing = await fetch(base + '/nonexistent-xyz');
+    assert.equal(missing.status, 404);
+    assert.match(await missing.text(), /noindex/);
+    const plannedPage = await fetch(base + '/courses/official-dui-dwi-school/');
+    assert.equal(plannedPage.status, 404);
+    assert.match(await plannedPage.text(), /noindex/);
+    const anger = await fetch(base + '/courses/anger-management/');
+    assert.equal(anger.status, 200);
+    const angerHtml = await anger.text();
+    assert.match(rootHtml(angerHtml), /<h1>Anger Management<\/h1>/);
+    assert.match(angerHtml, /<html lang="en"/);
+    assert.doesNotMatch(blocks(angerHtml).flatMap(block => JSON.stringify(block)).join(''), /1-Hour Anger|Official DUI/);
+    for (const path of ['/faq/', '/es/preguntas-frecuentes/']) {
+      const faq = await fetch(base + path);
+      assert.equal(faq.status, 200, path);
+      const html = await faq.text();
+      const visible = rootHtml(html) + JSON.stringify(blocks(html).filter(block => block['@type'] === 'FAQPage'));
+      assert.doesNotMatch(visible, /Zelle|10%|0\.90/, path);
+      assert.doesNotMatch(visible, /\b1 hour\b|\b1 hora\b/, path);
+      assert.match(html, /Call or text 988|838255/);
+    }
+    const notice = await fetch(base + '/courses/domestic-violence-awareness-education-only/');
+    assert.match(rootHtml(await notice.text()), /not a certified batterer intervention program/);
+    const privacy = await fetch(base + '/privacy');
+    assert.equal(privacy.status, 200);
+    assert.match(await privacy.text(), /rel="canonical" href="https:\/\/courtordered\.me\/privacy\/"/);
+    for (const host of ['www.courtordered.me', 'WWW.CourtOrdered.me:444']) {
+      const redirected = await new Promise((resolve, reject) => {
+        const req = http.request({
+          hostname: '127.0.0.1', port, method: 'GET', path: '/courses/anger-management/?trial=1',
+          headers: { Host: host },
+        }, response => {
+          response.resume();
+          resolve({ status: response.statusCode, location: response.headers.location });
+        });
+        req.on('error', reject);
+        req.end();
+      });
+      assert.equal(redirected.status, 301, host);
+      assert.equal(redirected.location, 'https://courtordered.me/courses/anger-management/?trial=1');
+    }
+  } finally {
+    server.stop();
+  }
+});
+
+test('a catalog outage returns 503 instead of empty SEO pages', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'co-seo-outage-'));
+  const dataFile = path.join(dir, 'db.json');
+  fs.writeFileSync(dataFile, JSON.stringify({ users: {}, sessions: {}, courses: {}, orders: {}, supportThreads: {} }));
+  const index = path.join(root, 'dist/index.html');
+  if (!fs.existsSync(index)) {
+    fs.mkdirSync(path.dirname(index), { recursive: true });
+    fs.writeFileSync(index, shell);
+  }
+  const port = 32141;
+  const server = startServer(port, dataFile, { SEO_CATALOG_OUTAGE: 'true' });
+  try {
+    await server.ready;
+    const base = 'http://127.0.0.1:' + port;
+    for (const path of ['/faq/', '/courses/anger-management/', '/sitemap.xml']) {
+      const response = await fetch(base + path);
+      assert.equal(response.status, 503, path);
+      assert.equal(response.headers.get('retry-after'), '60', path);
+    }
+    const missing = await fetch(base + '/nonexistent-xyz');
+    assert.equal(missing.status, 404);
+    const reset = await fetch(base + '/forgot-password');
+    assert.equal(reset.status, 200);
+    const robots = await fetch(base + '/robots.txt');
+    assert.equal(robots.status, 200);
+  } finally {
+    server.stop();
+  }
+});
