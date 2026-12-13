@@ -20,7 +20,20 @@ const covers = {
 
 const price = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
+function isRegulatedTopic(topic) {
+  return topic.courses.some(course => course.regulated === true) && topic.courses.every(course => course.sellable !== true);
+}
+
+function plannedBlurb(course, locale) {
+  if (locale === 'es' && course.descriptionEs) return course.descriptionEs;
+  if (course.regulated) return storeText(locale, 'Not offered yet.');
+  if (locale === 'es') return storeText(locale, course.description || '');
+  return course.description || '';
+}
+
 function durationLabel(topic, locale) {
+  if (isRegulatedTopic(topic)) return storeText(locale, 'Not offered yet.');
+  if (!topic.courses.some(course => course.sellable)) return storeText(locale, 'Coming soon');
   const ready = topic.courses.filter(course => course.sellable);
   const hours = (ready.length ? ready : topic.courses).map(course => course.hours).filter(Boolean);
   if (topic.courses.every(course => course.demo)) return storeText(locale, 'Demo');
@@ -55,6 +68,32 @@ function PaymentMark({ method }) {
   </span>;
 }
 
+function topicIsOffered(topic) {
+  return topic.courses.some(course => course.sellable);
+}
+
+function UnavailableTopic({ topic, locale, coursesPath, onBrowseTopics }) {
+  const t = label => storeText(locale, label);
+  const browse = event => {
+    if (!onBrowseTopics) return;
+    event.preventDefault();
+    onBrowseTopics();
+  };
+  return <div>
+    <section className="cat-hero"><div className="cat-hero-inner"><div>
+      <h1 className="cat-hero-title" id="topic-title" tabIndex={-1}>{topic.label}</h1>
+    </div></div></section>
+    <aside className="stub-notice">
+      <p className="stub-notice-title">{isRegulatedTopic(topic) ? t('Not offered yet.') : t('Coming soon')}</p>
+      {isRegulatedTopic(topic) && <p>{t("We don't offer this topic right now.")}</p>}
+    </aside>
+    <p className="stub-links">
+      <a className="link-action" href={coursesPath} onClick={browse}>{t('Browse available courses')}</a>
+      <a className="link-action" href="mailto:support@courtordered.me">support@courtordered.me</a>
+    </p>
+  </div>;
+}
+
 function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenPolicy }) {
   const t = label => storeText(locale, label);
   const sellableLengths = topic.courses.filter(course => course.sellable && !course.demo);
@@ -66,18 +105,18 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
   const durations = (availableCourses.length ? availableCourses : topic.courses).map(course => course.hours).filter(Number.isFinite);
   const lowHours = durations.length ? Math.min(...durations) : null;
   const highHours = durations.length ? Math.max(...durations) : null;
+  const selectedPlanned = selected.planned || selected.status === 'planned';
   const courseOverview = topic.name === 'Anger Management'
     ? (locale === 'es'
       ? 'Este curso cubre habilidades prácticas para reconocer desencadenantes, manejar respuestas emocionales y comunicarse mejor bajo presión. Incluye lecturas o audios breves, participación cronometrada y preguntas de conocimiento.'
       : 'This course covers practical skills for recognizing triggers, managing emotional responses, and communicating more effectively under stress. Lessons include short readings or audio, timed engagement, and brief knowledge checks.')
-    : selected.description;
+    : (selectedPlanned ? plannedBlurb(selected, locale) : (locale === 'es' ? (selected.descriptionEs || '') : selected.description));
   const common = choices.slice(0, 4);
   const visible = showDurations ? choices : [...common, ...(!common.includes(selected) ? [selected] : [])];
 
   return <div>
     <section className="cat-hero"><div className="cat-hero-inner"><div>
       <h1 className="cat-hero-title" id="topic-title" tabIndex={-1}>{topic.label}</h1>
-      <p className="cat-hero-desc">{t("Confirm that your court accepts the specific course before you enroll.")}</p>
     </div></div></section>
     {educationNotice(topic.name, locale) && <aside className="education-notice"><p>{educationNotice(topic.name, locale)}</p></aside>}
     <div className="duration-header">
@@ -91,10 +130,11 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
       </button>)}
     </div>
     <div className="enroll-panel"><div className="enroll-info" aria-live="polite">
-      {locale === 'es' && !selected.titleEs && <p>Algunas lecciones solo están disponibles en inglés.</p>}
-      <h3 lang={selected.planned || selected.titleEs ? locale : 'en'}>{selected.planned ? topic.label : localizeCourseTitle(selected.title, locale, selected.titleEs)}</h3>
-      {selected.description && !selected.planned && <p lang="en">{selected.description}</p>}
-      {(selected.planned || selected.status === 'planned') && selected.description && <p>{selected.description}</p>}
+      {locale === 'es' && !selected.titleEs && !selectedPlanned && <p>Algunas lecciones solo están disponibles en inglés.</p>}
+      <h3 lang={locale}>{topic.label}</h3>
+      {!selectedPlanned && locale !== 'es' && selected.description && <p lang="en">{selected.description}</p>}
+      {!selectedPlanned && locale === 'es' && selected.descriptionEs && <p>{selected.descriptionEs}</p>}
+      {selectedPlanned && <p>{plannedBlurb(selected, locale)}</p>}
       {selected.demo && <p>{t("Free demo · no court credit")}</p>}
       {isPurchasable(selected) && !selected.demo && <p className="enroll-total-price">{selected.hours} {t(selected.hours === 1 ? "hour" : "hours")} · {price.format(coursePriceCents(selected) / 100)}</p>}
       {isPurchasable(selected) && !selected.demo && selected.zelleEnabled && <p>{zelleLocale(locale).discount}</p>}
@@ -184,7 +224,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
     storeText('en', topic.name),
     storeText('es', topic.name),
     ...searchAliasesForTopic(topic.name),
-    ...topic.courses.flatMap(course => [course.title, course.titleEs, course.description]),
+    ...topic.courses.flatMap(course => [course.title, course.titleEs, course.description, course.descriptionEs]),
   ], term));
   const current = term ? null : groups.get(selectedTopic);
   const openTopic = name => {
@@ -194,7 +234,9 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
   };
   if (current) return <div className="container catalog-topic">
     <div className="breadcrumb"><a href={coursesPath} onClick={event => { if (!onBrowseTopics) return; event.preventDefault(); onBrowseTopics(); }}>{t("← All course topics")}</a></div>
-    <DurationPicker key={current.name} topic={current} checkout={checkout} locale={locale} onRequestCustomHours={onRequestCustomHours} onOpenPolicy={onOpenPolicy} />
+    {topicIsOffered(current)
+      ? <DurationPicker key={current.name} topic={current} checkout={checkout} locale={locale} onRequestCustomHours={onRequestCustomHours} onOpenPolicy={onOpenPolicy} />
+      : <UnavailableTopic key={current.name} topic={current} locale={locale} coursesPath={coursesPath} onBrowseTopics={onBrowseTopics} />}
   </div>;
 
   const ordered = [...matches].sort((left, right) => {

@@ -1451,86 +1451,79 @@
   },
   {
     "id": 146,
-    "name": "Certified Batterers\u2019 Intervention",
-    "category": "Certified Batterers\u2019 Intervention",
+    "name": "Batterer intervention education",
+    "category": "Batterer intervention education",
     "icon": "\u2696",
     "color": "#46576a",
     "hours": 0,
     "price": 0,
     "regulated": true,
-    "format": "29 weeks \u00b7 24 weekly group sessions",
-    "desc": "Regulated program preview. Authorization is assumed solely for this simulation; actual delivery and fees depend on approval."
+    "desc": "Not offered yet."
   },
   {
     "id": 147,
-    "name": "Licensed Substance Abuse Treatment",
-    "category": "Licensed Substance Abuse Treatment",
+    "name": "Substance use education",
+    "category": "Substance use education",
     "icon": "\u2696",
     "color": "#46576a",
     "hours": 0,
     "price": 0,
     "regulated": true,
-    "format": "Individual clinical treatment plan",
-    "desc": "Regulated program preview. Authorization is assumed solely for this simulation; actual delivery and fees depend on approval."
+    "desc": "Not offered yet."
   },
   {
     "id": 148,
-    "name": "Official DUI / DWI School",
-    "category": "Official DUI / DWI School",
+    "name": "DUI / DWI education",
+    "category": "DUI / DWI education",
     "icon": "\u2696",
     "color": "#46576a",
     "hours": 0,
     "price": 0,
     "regulated": true,
-    "format": "State-authorized program",
-    "desc": "Regulated program preview. Authorization is assumed solely for this simulation; actual delivery and fees depend on approval."
+    "desc": "Not offered yet."
   },
   {
     "id": 149,
-    "name": "Approved Traffic & Driver Improvement School",
-    "category": "Approved Traffic & Driver Improvement School",
+    "name": "Traffic and driver education",
+    "category": "Traffic and driver education",
     "icon": "\u2696",
     "color": "#46576a",
     "hours": 0,
     "price": 0,
     "regulated": true,
-    "format": "State-authorized course",
-    "desc": "Regulated program preview. Authorization is assumed solely for this simulation; actual delivery and fees depend on approval."
+    "desc": "Not offered yet."
   },
   {
     "id": 150,
-    "name": "Court-Ordered Psychological Assessments",
-    "category": "Court-Ordered Psychological Assessments",
+    "name": "Psychological assessment education",
+    "category": "Psychological assessment education",
     "icon": "\u2696",
     "color": "#46576a",
     "hours": 0,
     "price": 0,
     "regulated": true,
-    "format": "Licensed professional assessment",
-    "desc": "Regulated program preview. Authorization is assumed solely for this simulation; actual delivery and fees depend on approval."
+    "desc": "Not offered yet."
   },
   {
     "id": 151,
-    "name": "Official Victim Impact Panels",
-    "category": "Official Victim Impact Panels",
+    "name": "Victim impact education",
+    "category": "Victim impact education",
     "icon": "\u2696",
     "color": "#46576a",
     "hours": 0,
     "price": 0,
     "regulated": true,
-    "format": "Authorized panel session",
-    "desc": "Regulated program preview. Authorization is assumed solely for this simulation; actual delivery and fees depend on approval."
+    "desc": "Not offered yet."
   },
   {
     "id": 152,
-    "name": "State-Approved Divorce Parenting Education",
-    "category": "State-Approved Divorce Parenting Education",
+    "name": "Divorce parenting education",
+    "category": "Divorce parenting education",
     "icon": "\u2696",
     "color": "#46576a",
     "hours": 0,
     "price": 0,
     "regulated": true,
-    "format": "Florida minimum 4 hours; approval required",
-    "desc": "Regulated program preview. Authorization is assumed solely for this simulation; actual delivery and fees depend on approval."
+    "desc": "Not offered yet."
   }
 ]

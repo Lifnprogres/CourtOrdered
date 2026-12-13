@@ -257,7 +257,7 @@ function Lesson({ order, onSubmit, busy, trial = false, locale, recordedPlayback
       <div className="lesson-title-row"><h1 className="lesson-heading">{lesson.title}</h1><div className={'timer-pill' + (screenPaused ? ' is-paused' : '')}><span className="timer-dot" /><div className="timer-text-wrap"><div className="timer-label">{t("Required Lesson Timer")}</div><div className="timer-clock">{clock(order.elapsed)} / {clock(order.required)}</div></div></div></div>
       {screenPaused && <p className="timer-paused" role="status">{t('Time paused — screen off')}</p>}
     </div>
-    <div className="mode-tabs-wrap"><div className="mode-tabs" role="group" aria-label="Learning mode">
+    <div className="mode-tabs-wrap"><div className="mode-tabs" role="group" aria-label={t('Learning mode')}>
       <button className={'mode-tab' + (mode === 'read' ? ' active' : '')} aria-pressed={mode === 'read'} onClick={() => setMode('read')}><BookIcon /> {t('Read')}</button>
       <button className={'mode-tab' + (mode === 'listen' ? ' active' : '')} aria-pressed={mode === 'listen'} onClick={() => setMode('listen')}><HeadphonesIcon /> {t('Listen')}</button>
     </div><span className="shared-timer-note">{t("Both modes count toward the same timed lesson.")}</span></div>

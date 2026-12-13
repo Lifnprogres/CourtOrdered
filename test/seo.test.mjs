@@ -18,7 +18,7 @@ import {
   embedCatalog,
   jsonLdBlocks,
 } from '../src/public-seo.mjs';
-import { isPurchasable } from '../src/catalog-display.mjs';
+import { isPurchasable, notOfferedEn, notOfferedEs, plannedPurchaseFields, publicPlannedStub } from '../src/catalog-display.mjs';
 import { textMatchesQuery } from '../src/search-text.mjs';
 import { STRICT_TRANSPORT_SECURITY } from '../src/security-headers.mjs';
 import { slugify } from '../src/site-routes.mjs';
@@ -36,7 +36,7 @@ const catalog = [
   { id: 'dv-4', title: 'Domestic Violence Awareness', titleEs: 'Concientización sobre la violencia doméstica', hours: 4, category: 'Domestic Violence Awareness (Education Only)', sellable: true, demo: false, priceCents: 400 },
   { id: 'dui-8', title: 'DUI/DWI Awareness', titleEs: 'Concientización sobre DUI/DWI', hours: 8, category: 'DUI/DWI Awareness (Education Only)', sellable: true, demo: false, priceCents: 800 },
   { id: 'substance-4', title: 'Substance Abuse Education', titleEs: 'Educación sobre el consumo de sustancias', hours: 4, category: 'Substance Abuse Education', sellable: true, demo: false, priceCents: 400 },
-  { id: 'plan-dui', title: 'Official DUI / DWI School', category: 'Official DUI / DWI School', hours: 0, sellable: false, planned: true, priceCents: null },
+  { id: 'plan-dui', title: 'DUI / DWI education', category: 'DUI / DWI education', hours: 0, sellable: false, planned: true, priceCents: null, regulated: true, description: 'Not offered yet.', descriptionEs: 'Aún no se ofrece.' },
   { id: 'demo-course', title: 'Effective Communication', hours: 1, category: 'Effective Communication', sellable: true, demo: true, priceCents: 100 },
   { id: 'parent-4', title: '4-Hour Parenting Education', hours: 4, category: 'Parenting Education', sellable: false, planned: true, priceCents: 400 },
 ];
@@ -74,12 +74,20 @@ test('embedded catalog keeps planned courses searchable and not purchasable', ()
       assert.equal(Object.hasOwn(course, field), false, course.id + ' ' + field);
     }
   }
-  const dui = plans.find(course => course.category === 'Official DUI / DWI School');
-  assert.equal(textMatchesQuery([dui.title, dui.category, dui.description, translate('es', dui.category)], 'Official DUI'), true);
+  const dui = plans.find(course => course.category === 'DUI / DWI education');
+  assert.equal(dui.description, 'Not offered yet.');
+  assert.equal(dui.descriptionEs, 'Aún no se ofrece.');
+  assert.equal(dui.regulated, true);
+  assert.equal(textMatchesQuery([dui.title, dui.category, dui.description, dui.descriptionEs, translate('es', dui.category)], 'DUI education'), true);
   const anger = embedded.find(course => course.id === 'anger-4');
   assert.equal(isPurchasable(anger), true);
   assert.equal(anger.priceCents, 400);
   assert.equal(textMatchesQuery([anger.title, anger.titleEs, anger.category], 'Manejo de la ira'), true);
+  assert.equal(isPurchasable({ id: 'plan-148', sellable: true }), true);
+  assert.equal(isPurchasable({ id: 'plan-148', sellable: true, status: 'available' }), true);
+  assert.equal(isPurchasable({ id: 'plan-148', sellable: true, status: 'planned' }), false);
+  assert.equal(isPurchasable({ id: 'plan-148', sellable: true, planned: true }), false);
+  assert.equal(isPurchasable({ id: 'plan-148', sellable: false, status: 'planned' }), false);
   const html = injectDocument(shell, classifyDocument('/', catalog), catalog);
   const embeddedHtml = JSON.parse(html.match(/id="initial-catalog" type="application\/json">([^<]*)<\/script>/)[1]);
   const htmlPlans = embeddedHtml.filter(course => course.planned === true || course.status === 'planned');
@@ -87,6 +95,43 @@ test('embedded catalog keeps planned courses searchable and not purchasable', ()
   assert.equal(html.includes('"priceCents"'), true);
   assert.equal(JSON.stringify(htmlPlans).includes('priceCents'), false);
   assert.equal(JSON.stringify(htmlPlans).includes('"hours"'), false);
+});
+
+test('regulated stubs use neutral copy and planned catalog rows omit purchase fields', () => {
+  const banned = /State-authorized program|State-authorized course|provider authorization required|provider authorization and delivery|Not yet available|Official DUI \/ DWI School|Certified Batterers|Licensed Substance Abuse Treatment|Approved Traffic & Driver Improvement School|Official Victim Impact Panels|State-Approved Divorce|Court-Ordered Psychological Assessments|Escuela oficial|Escuela aprobada|Intervenci[oó]n certificada|Tratamiento autorizado por consumo|Paneles oficiales|aprobada por el estado|autorizaci[oó]n del proveedor|programa autorizado por el estado/i;
+  for (const file of ['src/catalog.json', 'src/store-language.js', 'src/Storefront.jsx', 'src/public-seo.mjs', 'src/catalog-display.mjs', 'server.mjs']) {
+    assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), banned, file);
+  }
+  const regulatedPlans = planned.filter(item => item.regulated);
+  assert.equal(regulatedPlans.length, 7);
+  for (const plan of regulatedPlans) {
+    const stub = publicPlannedStub(plan, { titleEs: translate('es', plan.category) });
+    assert.equal(stub.description, notOfferedEn);
+    assert.equal(stub.descriptionEs, notOfferedEs);
+    assert.equal(stub.status, 'planned');
+    assert.equal(stub.sellable, false);
+    assert.equal(stub.regulated, true);
+    assert.equal(isPurchasable(stub), false);
+    for (const field of plannedPurchaseFields) assert.equal(Object.hasOwn(stub, field), false, plan.category + ' ' + field);
+    const visible = [stub.title, stub.titleEs, stub.description, stub.descriptionEs].join(' ');
+    assert.doesNotMatch(visible, /\bofficial\b|state-approved|\bcertified\b|\bschool\b|\bprogram\b|oficial|aprobad|certificad|\bescuela\b|\bprograma\b/i, plan.category);
+    assert.doesNotMatch(visible, /coming soon|pr[oó]ximamente|not yet available/i, plan.category);
+    if (plan.category === 'Batterer intervention education') {
+      assert.equal(stub.title, 'Batterer intervention education');
+      assert.equal(stub.titleEs, 'Educación sobre intervención para agresores');
+    }
+  }
+  const certificateClaim = /official court-ready|court-ready|court-approved|guaranteed certificate|certificado listo para el tribunal/i;
+  for (const file of ['src/design/client/ClientPortal.jsx', 'src/store-language.js', 'src/Storefront.jsx', 'src/public-seo.mjs', 'server.mjs', 'email.mjs']) {
+    assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), certificateClaim, file);
+  }
+  assert.equal(translate('es', 'View, print, or save your completion certificates.'), 'Consulta, imprime o guarda tus certificados de finalización.');
+  const open = publicPlannedStub(planned.find(item => item.category === 'E-Bike & E-Scooter Safety'));
+  assert.equal(open.regulated, undefined);
+  assert.equal(open.description.includes('Proposed educational course'), true);
+  assert.equal(open.descriptionEs.includes('Curso educativo propuesto'), true);
+  for (const field of plannedPurchaseFields) assert.equal(Object.hasOwn(open, field), false);
+  assert.equal(open.sellable, false);
 });
 
 test('trailing slashes canonicalize public pages and leave everything else alone', () => {
@@ -122,6 +167,8 @@ test('spanish topic slugs come from category translations and skip regulated nam
   assert.equal(slugify(translate('es', 'Anger Management')), 'manejo-de-la-ira');
   assert.equal(slugify('Co-Parenting'), 'co-parenting');
   assert.equal(slugify(translate('es', 'Co-Parenting')), 'crianza-compartida');
+  assert.equal(slugify('DUI / DWI education'), 'dui-dwi-education');
+  assert.equal(slugify(translate('es', 'DUI / DWI education')), 'educacion-sobre-dui-dwi');
   assert.equal(slugify('Official DUI / DWI School'), 'official-dui-dwi-school');
   const english = open.map(slugify);
   const spanish = open.map(category => slugify(translate('es', category)));
@@ -407,13 +454,31 @@ test('robots, sitemap, 404s, and www redirect are real HTTP responses', async ()
     const homeHtml = await (await fetch(base + '/')).text();
     const embedded = JSON.parse(homeHtml.match(/id="initial-catalog" type="application\/json">([^<]*)<\/script>/)[1]);
     const plans = embedded.filter(course => String(course.id).startsWith('plan-'));
-    assert.ok(plans.some(course => course.category === 'Official DUI / DWI School'));
+    const duiPlan = plans.find(course => course.category === 'DUI / DWI education');
+    assert.ok(duiPlan);
+    assert.equal(duiPlan.description, 'Not offered yet.');
+    assert.equal(duiPlan.descriptionEs, 'Aún no se ofrece.');
+    assert.equal(duiPlan.regulated, true);
     for (const course of plans) {
       assert.equal(course.sellable, false);
-      assert.equal(Object.hasOwn(course, 'priceCents'), false, course.id);
-      assert.equal(Object.hasOwn(course, 'hours'), false, course.id);
-      assert.equal(Object.hasOwn(course, 'zelleEnabled'), false, course.id);
+      assert.equal(course.status, 'planned');
+      for (const field of plannedPurchaseFields) assert.equal(Object.hasOwn(course, field), false, course.id + ' ' + field);
     }
+    const catalogApi = await (await fetch(base + '/api/catalog')).json();
+    const apiPlans = catalogApi.filter(course => course.planned === true || course.status === 'planned');
+    assert.ok(apiPlans.some(course => course.category === 'DUI / DWI education' && course.description === 'Not offered yet.'));
+    assert.ok(apiPlans.some(course => course.category === 'E-Bike & E-Scooter Safety' && course.description.includes('Proposed educational course')));
+    for (const course of apiPlans) {
+      for (const field of plannedPurchaseFields) assert.equal(Object.hasOwn(course, field), false, course.id + ' ' + field);
+    }
+    const angerApi = catalogApi.find(course => course.id === 'anger-4');
+    assert.equal(angerApi.priceCents, 400);
+    assert.equal(angerApi.hours, 4);
+    assert.equal(angerApi.sellable, true);
+    assert.equal((await fetch(base + '/courses/dui-dwi-education/')).status, 404);
+    assert.equal((await fetch(base + '/courses/official-dui-dwi-school/')).status, 404);
+    assert.match(xml, /anger-management/);
+    assert.doesNotMatch(xml, /dui-dwi-education|official-dui-dwi-school|batterer-intervention-education/);
     assert.equal(textMatchesQuery([
       plans.find(course => course.category === 'Stress Management').category,
       translate('es', 'Stress Management'),

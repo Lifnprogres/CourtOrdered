@@ -64,13 +64,24 @@ test('bilingual search matches Estres and the full Spanish anger title', async (
   await page.locator('input[aria-label="Search courses"]').first().fill('Manejo del enojo');
   await expect(page.getByRole('button', { name: /Anger Management/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Stress Management/ })).toHaveCount(0);
-  await page.locator('input[aria-label="Search courses"]').first().fill('Official DUI');
-  await expect(page.getByRole('button', { name: /Official DUI/ })).toBeVisible();
-  await page.getByRole('button', { name: /Official DUI/ }).click();
-  await expect(page.getByRole('button', { name: /Coming soon/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Enroll with Zelle|Pay with PayPal|Card, Apple Pay or Google Pay/ })).toHaveCount(0);
+  await page.locator('input[aria-label="Search courses"]').first().fill('DUI / DWI education');
+  await expect(page.getByRole('button', { name: /DUI \/ DWI education/ })).toBeVisible();
+  await page.getByRole('button', { name: /DUI \/ DWI education/ }).click();
+  const stub = page.locator('.catalog-topic');
+  await expect(page.locator('#topic-title')).toHaveText('DUI / DWI education');
+  await expect(stub.getByText('Not offered yet.', { exact: true })).toHaveCount(1);
+  await expect(stub.getByText("We don't offer this topic right now.")).toBeVisible();
+  await expect(stub.getByRole('link', { name: /All course topics/ })).toBeVisible();
+  await expect(stub.getByRole('link', { name: 'Browse available courses' })).toBeVisible();
+  await expect(stub.getByRole('link', { name: 'support@courtordered.me' })).toBeVisible();
+  await expect(stub.getByRole('heading', { name: 'Choose your course length' })).toHaveCount(0);
+  await expect(stub.locator('.duration-card, .store-course-meta, .course-includes')).toHaveCount(0);
+  await expect(stub.getByText('Includes:')).toHaveCount(0);
+  await expect(stub.getByText(/before you pay/i)).toHaveCount(0);
+  await expect(stub.getByText(/before you enroll/i)).toHaveCount(0);
+  await expect(stub.getByText(/certificate/i)).toHaveCount(0);
+  await expect(stub.getByRole('button', { name: /Coming soon|Not offered yet/ })).toHaveCount(0);
   await expect(page.locator('.enroll-total-price')).toHaveCount(0);
-  await expect(page.locator('.store-course-meta')).not.toContainText('$');
 });
 
 test('4-hour Anger Management at $4 stays on the sign-in card and after email sign-in', async ({ page }) => {
@@ -354,6 +365,9 @@ test('crawlable pages expose semantic HTML, hreflang, and sellable-only schema',
   const planned = await request.get('/courses/official-dui-dwi-school/');
   expect(planned.status()).toBe(404);
   expect(await planned.text()).toContain('noindex');
+  const renamed = await request.get('/courses/dui-dwi-education/');
+  expect(renamed.status()).toBe(404);
+  expect(await renamed.text()).toContain('noindex');
   const www = await new Promise((resolve, reject) => {
     const req = http.request({
       hostname: '127.0.0.1', port: 3011, method: 'GET', path: '/courses/anger-management/',
@@ -369,10 +383,78 @@ test('crawlable pages expose semantic HTML, hreflang, and sellable-only schema',
   expect(www.location).toBe('https://courtordered.me/courses/anger-management/');
 });
 
+test('regulated stubs stay not offered and other planned topics say coming soon', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('input[type="search"]').first().fill('E-Bike');
+  const bike = page.getByRole('button', { name: /E-Bike & E-Scooter Safety/ });
+  await expect(bike).toContainText('Coming soon');
+  await bike.click();
+  const topic = page.locator('.catalog-topic');
+  await expect(page.locator('#topic-title')).toHaveText('E-Bike & E-Scooter Safety');
+  await expect(topic.getByText('Coming soon', { exact: true })).toBeVisible();
+  await expect(topic.getByText('Not offered yet.')).toHaveCount(0);
+  await expect(topic.getByRole('heading', { name: 'Choose your course length' })).toHaveCount(0);
+  await expect(topic.getByText('Includes:')).toHaveCount(0);
+  await expect(topic.getByText(/before you pay/i)).toHaveCount(0);
+  await expect(topic.getByText(/certificate/i)).toHaveCount(0);
+  await expect(topic.locator('.enroll-total-price, .duration-card')).toHaveCount(0);
+
+  await page.goto('/es/');
+  await page.locator('input[type="search"]').first().fill('E-Bike');
+  const bikeEs = page.getByRole('button', { name: /Seguridad en bicicletas y patinetes eléctricos/ });
+  await expect(bikeEs).toContainText('Próximamente');
+  await bikeEs.click();
+  const topicEs = page.locator('.catalog-topic');
+  await expect(page.locator('#topic-title')).toHaveText('Seguridad en bicicletas y patinetes eléctricos');
+  await expect(topicEs.getByText('Próximamente', { exact: true })).toBeVisible();
+  await expect(topicEs.getByText('Aún no se ofrece.')).toHaveCount(0);
+  await expect(topicEs.getByText(/certificado/i)).toHaveCount(0);
+  await expect(topicEs.getByRole('heading', { name: 'Elige la duración del curso' })).toHaveCount(0);
+
+  await page.goto('/es/#topic=' + encodeURIComponent('DUI / DWI education'));
+  const dui = page.locator('.catalog-topic');
+  await expect(page.locator('#topic-title')).toHaveText('Educación sobre DUI/DWI');
+  await expect(dui.getByText('Aún no se ofrece.', { exact: true })).toHaveCount(1);
+  await expect(dui.getByText('Próximamente')).toHaveCount(0);
+  await expect(dui.getByText('Por ahora no ofrecemos este tema.')).toBeVisible();
+  await expect(dui.getByText(/certificado/i)).toHaveCount(0);
+  await page.goto('/#topic=' + encodeURIComponent('Batterer intervention education'));
+  await expect(page.locator('#topic-title')).toHaveText('Batterer intervention education');
+  await page.goto('/es/#topic=' + encodeURIComponent('Batterer intervention education'));
+  await expect(page.locator('#topic-title')).toHaveText('Educación sobre intervención para agresores');
+  await expect(page.locator('.catalog-topic').getByText('Aún no se ofrece.', { exact: true })).toHaveCount(1);
+});
+
+test('spanish anger topic page has no leftover English course chrome', async ({ page }) => {
+  await page.goto('/es/cursos/manejo-de-la-ira/');
+  await expect(page.locator('#topic-title')).toHaveText('Manejo de la ira');
+  const topic = page.locator('.catalog-topic');
+  const text = await topic.innerText();
+  expect(text).not.toMatch(/Self-paced/);
+  expect(text).not.toMatch(/Includes:/);
+  expect(text).not.toMatch(/Downloadable certificate with verification code/);
+  expect(text).not.toMatch(/Ability to reprint the certificate anytime/);
+  expect(text).not.toMatch(/Practical skills for recognizing triggers/);
+  expect(text).toContain('A tu propio ritmo');
+  expect(text).toContain('Incluye:');
+  expect(text).toContain('Certificado descargable con código de verificación');
+  expect(text).toContain('Puedes volver a imprimir el certificado en cualquier momento');
+  expect(text).toContain('Este curso cubre habilidades prácticas');
+  await expect(page.locator('.enroll-info h3')).toHaveText('Manejo de la ira');
+  await expect(page.locator('.cat-hero-desc')).toHaveCount(0);
+  await expect(page.locator('.enroll-actions')).toContainText('Antes de inscribirte, confirma que tu tribunal acepta el curso específico.');
+  await expect(page.getByRole('region', { name: 'Detalles del curso' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Course details' })).toHaveCount(0);
+  await expect(page.locator('#topic-title')).toBeFocused();
+  await expect.poll(() => page.locator('#topic-title').evaluate(el => getComputedStyle(el).outlineStyle)).toBe('none');
+});
+
 test('topic hash and the language toggle use the sibling URL', async ({ page }) => {
   await page.goto('/#topic=Anger%20Management');
   await expect(page).toHaveURL(/\/courses\/anger-management\/$/);
   await expect(page.locator('#topic-title')).toHaveText('Anger Management');
+  await expect(page.locator('#topic-title')).toBeFocused();
+  await expect.poll(() => page.locator('#topic-title').evaluate(el => getComputedStyle(el).outlineStyle)).toBe('none');
   await page.getByRole('link', { name: 'Español' }).click();
   await expect(page).toHaveURL(/\/es\/cursos\/manejo-de-la-ira\/$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
