@@ -48,6 +48,8 @@ const spanish = {
   "Available": "Disponible",
   "Coming soon": "Próximamente",
   "Not offered yet.": "Aún no se ofrece.",
+  "We don't offer this topic right now.": "Por ahora no ofrecemos este tema.",
+  "Browse available courses": "Explorar los cursos disponibles",
   "Self-paced": "A tu propio ritmo",
   "Includes": "Incluye",
   "Course details": "Detalles del curso",

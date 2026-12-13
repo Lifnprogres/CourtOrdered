@@ -67,6 +67,32 @@ function PaymentMark({ method }) {
   </span>;
 }
 
+function topicIsOffered(topic) {
+  return topic.courses.some(course => course.sellable);
+}
+
+function UnavailableTopic({ topic, locale, coursesPath, onBrowseTopics }) {
+  const t = label => storeText(locale, label);
+  const browse = event => {
+    if (!onBrowseTopics) return;
+    event.preventDefault();
+    onBrowseTopics();
+  };
+  return <div>
+    <section className="cat-hero"><div className="cat-hero-inner"><div>
+      <h1 className="cat-hero-title" id="topic-title" tabIndex={-1}>{topic.label}</h1>
+    </div></div></section>
+    <aside className="stub-notice">
+      <p className="stub-notice-title">{t('Not offered yet.')}</p>
+      <p>{t("We don't offer this topic right now.")}</p>
+    </aside>
+    <p className="stub-links">
+      <a className="link-action" href={coursesPath} onClick={browse}>{t('Browse available courses')}</a>
+      <a className="link-action" href="mailto:support@courtordered.me">support@courtordered.me</a>
+    </p>
+  </div>;
+}
+
 function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenPolicy }) {
   const t = label => storeText(locale, label);
   const sellableLengths = topic.courses.filter(course => course.sellable && !course.demo);
@@ -99,10 +125,8 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
     </div>
     <div className="duration-track duration-grid" id="duration-options" role="group" aria-labelledby="duration-label">
       {visible.map(course => <button key={course.id} className={'duration-card' + (selected.id === course.id ? ' selected' : '') + (course.sellable ? '' : ' unavailable')} aria-pressed={selected.id === course.id} onClick={() => setSelectedId(course.id)}>
-        {course.regulated ? <strong className="dur-hours">{t('Not offered yet.')}</strong> : <>
-          <strong className="dur-hours">{course.demo ? t("Demo") : course.hours ? `${course.hours} ${locale === 'es' ? (course.hours === 1 ? 'hora' : 'horas') : (course.hours === 1 ? 'hour' : 'hours')}` : t("Hours pending")}</strong>
-          <small className="dur-meta">{course.sellable ? t("Available") : t("Coming soon")}</small>
-        </>}
+        <strong className="dur-hours">{course.demo ? t("Demo") : course.hours ? `${course.hours} ${locale === 'es' ? (course.hours === 1 ? 'hora' : 'horas') : (course.hours === 1 ? 'hour' : 'hours')}` : t("Hours pending")}</strong>
+        <small className="dur-meta">{course.sellable ? t("Available") : t("Coming soon")}</small>
       </button>)}
     </div>
     <div className="enroll-panel"><div className="enroll-info" aria-live="polite">
@@ -135,11 +159,9 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
     </div>}</div>
     <section className="duration-details store-course-details" aria-label={t('Course details')}>
       <p className="store-course-meta">
-        {isRegulatedTopic(topic)
-          ? t('Not offered yet.')
-          : (lowHours !== null && highHours !== null
-            ? `${lowHours}${lowHours === highHours ? '' : `–${highHours}`} ${locale === 'es' ? (highHours === 1 ? 'hora' : 'horas') : (highHours === 1 ? 'hour' : 'hours')}`
-            : t('Hours pending'))} · {t('Self-paced')} · {t('Read or listen')}{availableCourses.length ? ` · $1 ${locale === 'es' ? 'por hora' : 'per hour'}` : ''}
+        {lowHours !== null && highHours !== null
+          ? `${lowHours}${lowHours === highHours ? '' : `–${highHours}`} ${locale === 'es' ? (highHours === 1 ? 'hora' : 'horas') : (highHours === 1 ? 'hour' : 'hours')}`
+          : t('Hours pending')} · {t('Self-paced')} · {t('Read or listen')}{availableCourses.length ? ` · $1 ${locale === 'es' ? 'por hora' : 'per hour'}` : ''}
       </p>
       {courseOverview && <p>{courseOverview}</p>}
       <p>{hourLocale(locale).details}</p>
@@ -212,7 +234,9 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
   };
   if (current) return <div className="container catalog-topic">
     <div className="breadcrumb"><a href={coursesPath} onClick={event => { if (!onBrowseTopics) return; event.preventDefault(); onBrowseTopics(); }}>{t("← All course topics")}</a></div>
-    <DurationPicker key={current.name} topic={current} checkout={checkout} locale={locale} onRequestCustomHours={onRequestCustomHours} onOpenPolicy={onOpenPolicy} />
+    {topicIsOffered(current)
+      ? <DurationPicker key={current.name} topic={current} checkout={checkout} locale={locale} onRequestCustomHours={onRequestCustomHours} onOpenPolicy={onOpenPolicy} />
+      : <UnavailableTopic key={current.name} topic={current} locale={locale} coursesPath={coursesPath} onBrowseTopics={onBrowseTopics} />}
   </div>;
 
   const ordered = [...matches].sort((left, right) => {

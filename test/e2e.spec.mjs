@@ -67,12 +67,21 @@ test('bilingual search matches Estres and the full Spanish anger title', async (
   await page.locator('input[aria-label="Search courses"]').first().fill('DUI / DWI education');
   await expect(page.getByRole('button', { name: /DUI \/ DWI education/ })).toBeVisible();
   await page.getByRole('button', { name: /DUI \/ DWI education/ }).click();
-  await expect(page.getByRole('button', { name: /Not offered yet/ })).toBeVisible();
-  await expect(page.locator('.catalog-topic')).toContainText('Not offered yet.');
-  await expect(page.getByRole('button', { name: /Coming soon/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /Enroll with Zelle|Pay with PayPal|Card, Apple Pay or Google Pay/ })).toHaveCount(0);
+  const stub = page.locator('.catalog-topic');
+  await expect(page.locator('#topic-title')).toHaveText('DUI / DWI education');
+  await expect(stub.getByText('Not offered yet.', { exact: true })).toHaveCount(1);
+  await expect(stub.getByText("We don't offer this topic right now.")).toBeVisible();
+  await expect(stub.getByRole('link', { name: /All course topics/ })).toBeVisible();
+  await expect(stub.getByRole('link', { name: 'Browse available courses' })).toBeVisible();
+  await expect(stub.getByRole('link', { name: 'support@courtordered.me' })).toBeVisible();
+  await expect(stub.getByRole('heading', { name: 'Choose your course length' })).toHaveCount(0);
+  await expect(stub.locator('.duration-card, .store-course-meta, .course-includes')).toHaveCount(0);
+  await expect(stub.getByText('Includes:')).toHaveCount(0);
+  await expect(stub.getByText(/before you pay/i)).toHaveCount(0);
+  await expect(stub.getByText(/before you enroll/i)).toHaveCount(0);
+  await expect(stub.getByText(/certificate/i)).toHaveCount(0);
+  await expect(stub.getByRole('button', { name: /Coming soon|Not offered yet/ })).toHaveCount(0);
   await expect(page.locator('.enroll-total-price')).toHaveCount(0);
-  await expect(page.locator('.store-course-meta')).not.toContainText('$');
 });
 
 test('4-hour Anger Management at $4 stays on the sign-in card and after email sign-in', async ({ page }) => {
