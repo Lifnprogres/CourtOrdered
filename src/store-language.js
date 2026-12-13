@@ -95,7 +95,7 @@ const spanish = {
   "Vandalism & Property Responsibility": "Vandalismo y cuidado de la propiedad",
   "Social Media & Digital Responsibility": "Redes sociales y responsabilidad digital",
   "E-Bike & E-Scooter Safety": "Seguridad en bicicletas y patinetes eléctricos",
-  "Batterer intervention education": "Programa de intervención para agresores",
+  "Batterer intervention education": "Educación sobre intervención para agresores",
   "Substance use education": "Educación sobre el uso de sustancias",
   "DUI / DWI education": "Educación sobre DUI/DWI",
   "Traffic and driver education": "Educación vial y de conducción",

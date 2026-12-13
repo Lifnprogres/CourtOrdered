@@ -114,14 +114,12 @@ test('regulated stubs use neutral copy and planned catalog rows omit purchase fi
     assert.equal(isPurchasable(stub), false);
     for (const field of plannedPurchaseFields) assert.equal(Object.hasOwn(stub, field), false, plan.category + ' ' + field);
     const visible = [stub.title, stub.titleEs, stub.description, stub.descriptionEs].join(' ');
-    assert.doesNotMatch(visible, /\bofficial\b|state-approved|\bcertified\b|\bschool\b|oficial|aprobad|certificad|\bescuela\b/i, plan.category);
+    assert.doesNotMatch(visible, /\bofficial\b|state-approved|\bcertified\b|\bschool\b|\bprogram\b|oficial|aprobad|certificad|\bescuela\b|\bprograma\b/i, plan.category);
+    assert.doesNotMatch(visible, /coming soon|pr[oó]ximamente|not yet available/i, plan.category);
     if (plan.category === 'Batterer intervention education') {
       assert.equal(stub.title, 'Batterer intervention education');
-      assert.equal(stub.titleEs, 'Programa de intervención para agresores');
-    } else {
-      assert.doesNotMatch(visible, /\bprogram\b|\bprograma\b/i, plan.category);
+      assert.equal(stub.titleEs, 'Educación sobre intervención para agresores');
     }
-    assert.doesNotMatch(visible, /coming soon|pr[oó]ximamente|not yet available/i, plan.category);
   }
   const certificateClaim = /official court-ready|court-ready|court-approved|guaranteed certificate|certificado listo para el tribunal/i;
   for (const file of ['src/design/client/ClientPortal.jsx', 'src/store-language.js', 'src/Storefront.jsx', 'src/public-seo.mjs', 'server.mjs', 'email.mjs']) {

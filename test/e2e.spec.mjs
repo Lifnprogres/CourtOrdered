@@ -421,7 +421,7 @@ test('regulated stubs stay not offered and other planned topics say coming soon'
   await page.goto('/#topic=' + encodeURIComponent('Batterer intervention education'));
   await expect(page.locator('#topic-title')).toHaveText('Batterer intervention education');
   await page.goto('/es/#topic=' + encodeURIComponent('Batterer intervention education'));
-  await expect(page.locator('#topic-title')).toHaveText('Programa de intervención para agresores');
+  await expect(page.locator('#topic-title')).toHaveText('Educación sobre intervención para agresores');
   await expect(page.locator('.catalog-topic').getByText('Aún no se ofrece.', { exact: true })).toHaveCount(1);
 });
 
