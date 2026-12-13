@@ -7,6 +7,7 @@ import test from 'node:test';
 import express from 'express';
 import { configureEmail } from '../email.mjs';
 import { mountGoogleAuth } from '../google-auth.mjs';
+import { mountSupport } from '../support.mjs';
 import { createStorage, readsWithoutState } from '../storage.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -47,9 +48,13 @@ test('health, course bullets, and the email poll stay off the state row', () => 
   assert.match(email, /setInterval\(\(\) => \{ void deliver\(\); \}, 5000\)/);
   assert.match(email, /emailFailureFields/);
 
-  for (const reason of ['missing_cookie', 'bad_signature', 'expired_flow', 'state_mismatch', 'missing_code', 'token_exchange_failed', 'userinfo_failed', 'unverified_email', 'callback_error']) {
+  for (const reason of ['missing_cookie', 'bad_signature', 'expired_flow', 'state_mismatch', 'missing_code', 'token_exchange_failed', 'userinfo_failed', 'unverified_email', 'invalid_profile', 'callback_error']) {
     assert.match(google, new RegExp(reason));
   }
+  assert.ok(storage.indexOf('ALTER TABLE email_outbox ALTER COLUMN body_html DROP NOT NULL') > storage.indexOf('CREATE TABLE IF NOT EXISTS email_outbox'));
+  assert.match(storage, /body_html text,/);
+  assert.doesNotMatch(storage, /body_html text NOT NULL/);
+  assert.match(storage, /NULLIF\(item\.value->>'html', ''\)/);
   assert.match(google, /apiErrorLogFields/);
   assert.doesNotMatch(google, /console\.error\([^)]*tokens|console\.error\([^)]*access_token|console\.error\([^)]*profile\.email/);
 
@@ -60,6 +65,7 @@ test('health, course bullets, and the email poll stay off the state row', () => 
   assert.match(css, /\.course-includes \{[\s\S]*?margin:\s*12px 0 14px;/);
   assert.match(css, /\.course-includes \{[\s\S]*?padding-left:\s*1\.5rem;/);
   assert.match(css, /list-style:\s*disc outside/);
+  assert.doesNotMatch(css, /store-info-panel > ul/);
   assert.match(sections, /className="course-includes"/);
   assert.match(storefront, /className="course-includes"/);
   assert.match(sections, /Downloadable certificate with verification code/);
@@ -90,33 +96,77 @@ test('empty email polls and google failures log safe reasons without locking sta
   process.env.GOOGLE_CLIENT_ID = 'google-client-id';
   process.env.GOOGLE_CLIENT_SECRET = 'test-google-secret';
 
+  const outboxInserts = [];
+  const state = {
+    snapshot: {
+      users: { owner: { id: 'owner', name: 'Owner', email: 'owner@example.com', admin: false } },
+      sessions: {},
+      courses: {},
+      orders: {},
+      supportThreads: {
+        thread1: {
+          id: 'thread1', owner: 'owner', subject: 'Hours', status: 'unread',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+          messages: [{ id: 'm1', time: '2026-01-01T00:00:00.000Z', body: 'Hello', sender: 'client', author: 'Owner' }],
+        },
+      },
+    },
+  };
+  const outboxColumns = [
+    ['id', true], ['sender', true], ['recipient', true], ['subject', true],
+    ['body_text', true], ['body_html', false], ['attempts', true], ['next_at', false],
+  ];
   function answer(config) {
     const text = queryText(config);
+    const values = typeof config === 'string' ? [] : (config.values || []);
     queries.push(text);
     if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(text) || /SET LOCAL lock_timeout/.test(text)) return { rowCount: 0, rows: [] };
-    if (/CREATE TABLE|CREATE INDEX/.test(text)) return { rowCount: 0, rows: [] };
+    if (/CREATE TABLE|CREATE INDEX|ALTER TABLE/.test(text)) return { rowCount: 0, rows: [] };
     if (/jsonb_typeof\(snapshot -> 'users'\)/.test(text)) {
       return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
     }
     if (/INSERT INTO user_profiles/.test(text)) return { rowCount: 0, rows: [] };
+    if (/FOR UPDATE/.test(text) || /SELECT snapshot FROM/.test(text)) {
+      return { rowCount: 1, rows: [{ snapshot: state.snapshot }] };
+    }
+    if (/SET snapshot = \$1/.test(text)) {
+      state.snapshot = values[0];
+      return { rowCount: 1, rows: [] };
+    }
     if (/FROM email_outbox/.test(text)) {
       assert.doesNotMatch(text, /courtordered_state|FOR UPDATE/);
       return { rowCount: 0, rows: [] };
     }
-    if (/INSERT INTO email_outbox/.test(text) || /UPDATE email_outbox/.test(text) || /DELETE FROM email_outbox/.test(text)) {
+    if (/INSERT INTO email_outbox/.test(text)) {
+      assert.doesNotMatch(text, /courtordered_state|FOR UPDATE/);
+      outboxColumns.forEach(([column, required], index) => {
+        if (required && (values[index] === null || values[index] === undefined)) {
+          const error = new Error('null value in column "' + column + '" of relation "email_outbox" violates not-null constraint');
+          error.code = '23502';
+          throw error;
+        }
+      });
+      outboxInserts.push(values);
+      return { rowCount: 1, rows: [] };
+    }
+    if (/UPDATE email_outbox/.test(text) || /DELETE FROM email_outbox/.test(text)) {
       assert.doesNotMatch(text, /courtordered_state|FOR UPDATE/);
       return { rowCount: 1, rows: [] };
     }
     throw new Error('unexpected query: ' + text);
   }
 
+  function normalize(config, params) {
+    return typeof config === 'string' ? { text: config, values: params || [] } : config;
+  }
+
   class Pool {
     constructor(config) { this.name = config.application_name; }
     on() {}
     async end() {}
-    query(config) { return Promise.resolve(answer(config)); }
+    query(config, params) { return Promise.resolve(answer(normalize(config, params))); }
     async connect() {
-      return { query: config => Promise.resolve(answer(config)), release() {} };
+      return { query: (config, params) => Promise.resolve(answer(normalize(config, params))), release() {} };
     }
   }
 
@@ -140,6 +190,91 @@ test('empty email polls and google failures log safe reasons without locking sta
     assert.equal(enqueued.length, 1);
     assert.match(enqueued[0], /INSERT INTO email_outbox/);
     assert.doesNotMatch(enqueued[0], /courtordered_state|FOR UPDATE/);
+    assert.equal(outboxInserts[0][5], null);
+
+    await assert.rejects(
+      () => storage.enqueueEmail({ id: 'bad', from: null, to: 'ada@example.com', subject: 'Subject', text: 'Hello', html: '<p>Hi</p>', attempts: 0, next: 1 }),
+      error => error.code === '23502',
+    );
+
+    const mailApp = express();
+    mailApp.use(express.json());
+    mailApp.use('/api', storage.middleware);
+    mailApp.post('/api/register', async (req, res, next) => {
+      try {
+        const email = String(req.body?.email || '').trim().toLowerCase();
+        const user = { id: 'reg-user', name: 'Reg User', email, admin: false };
+        storage.db.users[user.id] = user;
+        await mailer.enqueue('welcome', user.email);
+        storage.save();
+        res.status(201).json({ ok: true });
+      } catch (error) {
+        if (!res.headersSent) next(error);
+      }
+    });
+    mountSupport(mailApp, storage.db, storage.save, mailer.enqueue);
+    mailApp.use((error, req, res, next) => {
+      if (res.headersSent) return next(error);
+      res.status(500).json({ error: error.code || 'failed' });
+    });
+    httpServer = await new Promise(resolve => {
+      const server = mailApp.listen(0, '127.0.0.1', () => resolve(server));
+    });
+    const mailUrl = 'http://127.0.0.1:' + httpServer.address().port;
+    const registered = await fetch(mailUrl + '/api/register', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'new.student@example.com' }),
+    });
+    assert.equal(registered.status, 201, await registered.clone().text());
+    const replied = await fetch(mailUrl + '/api/admin/support/thread1/reply', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ body: 'Thanks for writing. We can help with the listed hours.' }),
+    });
+    assert.equal(replied.status, 200, await replied.clone().text());
+    const welcomeRows = outboxInserts.filter(values => values[3] === 'Welcome to CourtOrdered.me');
+    const supportRows = outboxInserts.filter(values => values[3] === 'You have a support reply');
+    assert.equal(welcomeRows.length, 2);
+    assert.equal(supportRows.length, 1);
+    assert.equal(welcomeRows.every(values => values[5] === null), true);
+    assert.equal(supportRows[0][5], null);
+    assert.equal(supportRows[0][2], 'owner@example.com');
+
+    assert.equal(await mailer.enqueue('payment', 'ada@example.com'), true);
+    const order = { id: 'ord', amount: 800, course: { title: 'Anger Management', hours: 8 }, paymentCode: 'ABC123', paymentLocale: 'en' };
+    assert.equal(await mailer.enqueue('zelleOrder', 'ada@example.com', order), true);
+    const paymentRow = outboxInserts.find(values => values[3] === 'Your enrollment is ready');
+    const zelleRow = outboxInserts.find(values => String(values[3]).includes('Zelle order'));
+    assert.match(paymentRow[5], /Open My Classes/);
+    assert.match(zelleRow[5], /Pay here/);
+
+    const payloads = [];
+    global.fetch = async (resource, init) => {
+      if (String(resource).includes('api.resend.com')) {
+        payloads.push(JSON.parse(init.body));
+        return { ok: true, status: 200, body: { cancel: async () => {} } };
+      }
+      return originalFetch(resource, init);
+    };
+    async function deliverStored(values) {
+      storage.peekDueEmail = async () => ({ id: values[0], attempts: 0, firstAttempt: null });
+      storage.claimEmail = async () => ({
+        id: values[0], from: values[1], to: values[2], subject: values[3], text: values[4], html: values[5],
+      });
+      const before = payloads.length;
+      await mailer.poll();
+      return payloads[before];
+    }
+    const plain = await deliverStored(welcomeRows[0]);
+    const blank = await deliverStored([welcomeRows[0][0], welcomeRows[0][1], welcomeRows[0][2], welcomeRows[0][3], welcomeRows[0][4], '']);
+    const rich = await deliverStored(paymentRow);
+    const zelle = await deliverStored(zelleRow);
+    assert.equal(Object.hasOwn(plain, 'html'), false);
+    assert.equal(Object.hasOwn(blank, 'html'), false);
+    assert.match(rich.html, /Open My Classes/);
+    assert.match(zelle.html, /Pay here/);
+    global.fetch = originalFetch;
+    await new Promise(resolve => httpServer.close(resolve));
+    httpServer = null;
 
     const leak = 'learner@example.com';
     const token = 'super-secret-token-value-0123456789abcd';
@@ -292,6 +427,37 @@ test('empty email polls and google failures log safe reasons without locking sta
     const unverified = await callback('code=leaky-auth-code&state=' + valid.state, valid.cookie);
     assert.match(unverified.headers.get('location') || '', /google=failed/);
     assert.equal(googleLogs().at(-1)[1].reason, 'unverified_email');
+
+    global.fetch = async (resource, init) => {
+      const target = String(resource);
+      if (target.startsWith(url)) return originalFetch(resource, init);
+      if (target.includes('oauth2.googleapis.com/token')) {
+        return { ok: true, status: 200, json: async () => ({ access_token: 'access-token-value-should-not-leak-0123456789' }) };
+      }
+      if (target.includes('openidconnect.googleapis.com')) {
+        return { ok: true, status: 200, json: async () => ({ email: 'not-an-email', email_verified: true, sub: 'google-sub', name: 'Ada' }) };
+      }
+      throw new Error('unexpected fetch ' + target);
+    };
+    const malformedFlow = flowCookie({ state: 'malformed-state' });
+    const malformed = await callback('code=leaky-auth-code&state=' + malformedFlow.state, malformedFlow.cookie);
+    assert.match(malformed.headers.get('location') || '', /google=failed/);
+    assert.equal(googleLogs().at(-1)[1].reason, 'invalid_profile');
+    global.fetch = async (resource, init) => {
+      const target = String(resource);
+      if (target.startsWith(url)) return originalFetch(resource, init);
+      if (target.includes('oauth2.googleapis.com/token')) {
+        return { ok: true, status: 200, json: async () => ({ access_token: 'access-token-value-should-not-leak-0123456789' }) };
+      }
+      if (target.includes('openidconnect.googleapis.com')) {
+        return { ok: true, status: 200, json: async () => ({ email: 'ada@example.com', email_verified: true, sub: '', name: 'Ada' }) };
+      }
+      throw new Error('unexpected fetch ' + target);
+    };
+    const missingSubFlow = flowCookie({ state: 'missing-sub-state' });
+    const missingSub = await callback('code=leaky-auth-code&state=' + missingSubFlow.state, missingSubFlow.cookie);
+    assert.match(missingSub.headers.get('location') || '', /google=failed/);
+    assert.equal(googleLogs().at(-1)[1].reason, 'invalid_profile');
 
     global.fetch = async (resource, init) => {
       const target = String(resource);

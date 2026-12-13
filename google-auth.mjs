@@ -122,7 +122,7 @@ export function mountGoogleAuth(app, { base, storage, throttle }) {
       const email = String(profile.email || '').trim().toLowerCase();
       if (profile.email_verified !== true) return reject(res, 'unverified_email');
       if (typeof profile.sub !== 'string' || !profile.sub || profile.sub.length > 255 ||
-          email.length > 254 || !/^\S+@\S+\.\S+$/.test(email)) return reject(res, 'unverified_email');
+          email.length > 254 || !/^\S+@\S+\.\S+$/.test(email)) return reject(res, 'invalid_profile');
 
       if (flow.linkUser) {
         const token = (req.headers.cookie || '').match(/(?:^|; )co=([a-f0-9]{64})(?:;|$)/)?.[1];

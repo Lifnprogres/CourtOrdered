@@ -133,6 +133,8 @@ export function configureEmail(storage, base = 'https://courtordered.me') {
       const next = now + Math.min(60, 2 ** attempts) * 60000;
       const message = await storage.claimEmail(due.id, attempts, next, now, Number(due.attempts));
       if (!message) return;
+      const payload = { from: message.from, to: [message.to], subject: message.subject, text: message.text };
+      if (typeof message.html === 'string' && message.html.length > 0) payload.html = message.html;
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
@@ -140,7 +142,7 @@ export function configureEmail(storage, base = 'https://courtordered.me') {
           'Content-Type': 'application/json',
           'Idempotency-Key': 'courtordered/' + message.id,
         },
-        body: JSON.stringify({ from: message.from, to: [message.to], subject: message.subject, text: message.text, html: message.html }),
+        body: JSON.stringify(payload),
         signal: AbortSignal.timeout(10000),
       });
       if (!response.ok) {

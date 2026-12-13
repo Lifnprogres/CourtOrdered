@@ -203,13 +203,14 @@ const emailOutboxTableSql = `CREATE TABLE IF NOT EXISTS email_outbox (
   recipient text NOT NULL,
   subject text NOT NULL,
   body_text text NOT NULL,
-  body_html text NOT NULL,
+  body_html text,
   attempts integer NOT NULL DEFAULT 0,
   next_at bigint,
   first_attempt bigint,
   failed_at bigint,
   created_at timestamptz NOT NULL DEFAULT now()
 )`;
+const emailOutboxHtmlSql = 'ALTER TABLE email_outbox ALTER COLUMN body_html DROP NOT NULL';
 const emailOutboxIndexSql = `CREATE INDEX IF NOT EXISTS email_outbox_due_idx
   ON email_outbox (next_at)
   WHERE failed_at IS NULL AND next_at IS NOT NULL`;
@@ -398,6 +399,7 @@ export async function createStorage(file, initial, command, options = {}) {
       await pool.query(sessionsTableSql);
       await pool.query(profilesTableSql);
       await pool.query(emailOutboxTableSql);
+      await pool.query(emailOutboxHtmlSql);
       for (const indexSql of sessionIndexSql) await pool.query(indexSql);
       await pool.query(emailOutboxIndexSql);
       const result = await pool.query(
@@ -446,6 +448,7 @@ export async function createStorage(file, initial, command, options = {}) {
     await pool.query(sessionsTableSql);
     await pool.query(profilesTableSql);
     await pool.query(emailOutboxTableSql);
+    await pool.query(emailOutboxHtmlSql);
     for (const indexSql of sessionIndexSql) await pool.query(indexSql);
     await pool.query(emailOutboxIndexSql);
     await assertReady();
@@ -560,11 +563,15 @@ export async function createStorage(file, initial, command, options = {}) {
     return lookupUser('user_entry.key = $1', userId);
   }
 
+  function outboxHtml(value) {
+    return typeof value === 'string' && value.length > 0 ? value : null;
+  }
+
   async function enqueueEmail(message) {
     await readTimed(sessionWriter(), `INSERT INTO email_outbox
       (id, sender, recipient, subject, body_text, body_html, attempts, next_at)
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, [
-      message.id, message.from, message.to, message.subject, message.text, message.html,
+      message.id, message.from, message.to, message.subject, message.text, outboxHtml(message.html),
       message.attempts || 0, message.next,
     ]);
   }
@@ -622,7 +629,7 @@ export async function createStorage(file, initial, command, options = {}) {
                item.value->>'to',
                item.value->>'subject',
                COALESCE(item.value->>'text', ''),
-               COALESCE(item.value->>'html', ''),
+               NULLIF(item.value->>'html', ''),
                COALESCE((item.value->>'attempts')::integer, 0),
                (item.value->>'next')::bigint,
                (item.value->>'firstAttempt')::bigint
