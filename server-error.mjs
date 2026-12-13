@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { requestLogPath } from './api-error.mjs';
+import { reportServerError } from './error-alert.mjs';
 import { localeFromPath } from './src/site-routes.mjs';
 import { renderStatusPage } from './src/status-pages.mjs';
 import { testHooksEnabled } from './src/runtime-flags.mjs';
@@ -51,13 +52,19 @@ export function handleServerError(error, req, res, next) {
     if (wantsJson(req)) return res.status(given).json({ error: 'Invalid request' });
     const locale = localeFromPath(req.path);
     return res.status(given).type('html').send(renderStatusPage({
-      kind: 'not-found',
+      kind: given === 404 ? 'not-found' : 'rejected',
       locale,
       path: requestLogPath(req),
     }));
   }
   const record = serverErrorRecord(error, req);
   console.error(JSON.stringify(record));
+  reportServerError({
+    code: record.code,
+    route: record.route,
+    refId: record.refId,
+    timestamp: record.timestamp,
+  });
   if (wantsJson(req)) return res.status(record.status).json({ error: 'Something went wrong', refId: record.refId });
   return res.status(record.status).type('html').send(renderStatusPage({
     kind: 'oops',

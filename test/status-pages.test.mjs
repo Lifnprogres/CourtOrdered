@@ -7,11 +7,11 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import test from 'node:test';
 import express from 'express';
-import { createClientErrorHandler, createClientErrorLimiter, sanitizeClientReport } from '../client-error.mjs';
+import { createClientErrorHandler, createClientErrorLimiter, sanitizeClientReport, sanitizeRoute } from '../client-error.mjs';
 import { handleServerError } from '../server-error.mjs';
 import { renderRobots, renderSitemap } from '../src/public-seo.mjs';
 import { catalogOutageEnabled, maintenanceEnabled, testHooksEnabled } from '../src/runtime-flags.mjs';
-import { clientTestCrashRequested, maintenanceAssetPath, renderStatusPage } from '../src/status-pages.mjs';
+import { clientTestCrashRequested, maintenanceAssetPath, pathForLocale, renderStatusPage, statusModel } from '../src/status-pages.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const refId = '11111111-1111-4111-8111-111111111111';
@@ -100,6 +100,20 @@ test('maintenance and catalog-outage flags stay off unless explicitly enabled', 
   assert.equal(maintenanceAssetPath('/assets/app.js'), true);
   assert.equal(maintenanceAssetPath('/robots.txt'), true);
   assert.equal(maintenanceAssetPath('/faq/'), false);
+  assert.equal(maintenanceAssetPath('/api/order/x.js'), false);
+  assert.equal(maintenanceAssetPath('/api/admin/refund-evidence/x.png'), false);
+  assert.equal(pathForLocale('//evil.com/x', 'en'), '/evil.com/x');
+  assert.equal(pathForLocale('/\\evil.com/x', 'en'), '/');
+  assert.equal(pathForLocale('//evil.com/x', 'es').includes('//evil.com'), false);
+  const poisoned = renderStatusPage({ kind: 'oops', locale: 'en', path: '//evil.com/x', refId });
+  const slashed = renderStatusPage({ kind: 'maintenance', locale: 'en', path: '/\\evil.com/x' });
+  assert.doesNotMatch(poisoned + slashed, /href="\/\/evil\.com|\\evil/);
+  assert.match(slashed, /href="\/"/);
+  const spanishMissing = statusModel({ kind: 'not-found', locale: 'es', path: '/es/pagina-que-no-existe' });
+  assert.equal(spanishMissing.languages.find(language => language.lang === 'en').href, '/');
+  assert.equal(spanishMissing.languages.find(language => language.lang === 'es').href, '/es/');
+  assert.equal(sanitizeRoute('/order/11111111-1111-4111-8111-111111111111?token=sekrit'), '/order/:id');
+  assert.equal(sanitizeRoute('/reset/abcdefghijklmnopqrstuvwxyz0123456789'), '/reset/:id');
 });
 
 test('client error reports keep only safe fields and the limiter bounds memory', () => {
@@ -150,6 +164,11 @@ test('the 5xx handler returns sanitized HTML or JSON and never logs secrets', as
     error.stack = 'Error\n    at /srv/server.mjs:1:1';
     next(error);
   });
+  app.get('/forbidden', (req, res, next) => {
+    const error = new Error('nope');
+    error.status = 403;
+    next(error);
+  });
   app.get('/es/boom', (req, res, next) => {
     const error = new Error('password=super-secret-value');
     error.status = 500;
@@ -187,13 +206,21 @@ test('the 5xx handler returns sanitized HTML or JSON and never logs secrets', as
     assert.equal(html.headers.get('cache-control'), 'no-store');
     assert.match(page, /<meta name="robots" content="noindex">/);
     assert.match(page, /Algo salió mal/);
-    assert.match(page, /Se registró automáticamente un informe del error/);
+    assert.match(page, /Enviamos automáticamente un informe del error/);
+    assert.match(page, /ID de referencia:/);
+    assert.match(page, /overflow-wrap:anywhere/);
+    assert.doesNotMatch(page, /word-break:break-all/);
     assert.match(page, /href="tel:988"/);
     assert.match(page, /href="sms:988"/);
     assert.match(page, /href="sms:838255"/);
     assert.match(page, /mailto:support@courtordered\.me/);
     assert.match(page, /CourtOrdered/);
     assert.doesNotMatch(page, /Develup|DisabilityRecon|super-secret-value|ada@example\.com/);
+    const rejected = await fetch(base + '/forbidden');
+    const rejectedHtml = await rejected.text();
+    assert.equal(rejected.status, 403);
+    assert.match(rejectedHtml, /We couldn't complete that request/);
+    assert.doesNotMatch(rejectedHtml, /We can't find that page/);
   } finally {
     console.error = original;
     await new Promise(resolve => server.close(resolve));
@@ -222,7 +249,7 @@ test('live 5xx, 404, client-error, and sitemap routes stay PII-free', async () =
     assert.equal(html.status, 500);
     assert.equal(html.headers.get('cache-control'), 'no-store');
     assert.match(english, /Something went wrong/);
-    assert.match(english, /automatically logged/);
+    assert.match(english, /automatically sent/);
     assert.match(english, /content="noindex"/);
     assert.doesNotMatch(english, /super-secret-value|ada@example\.com|sekrit-token/);
     const spanish = await fetch(base + '/es/__test/error');

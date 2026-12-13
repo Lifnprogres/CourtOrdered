@@ -15,6 +15,7 @@ import { applySecurityHeaders } from './src/security-headers.mjs';
 import { configureEmail } from './email.mjs';
 import { apiErrorLogFields, handleApiError, requestLogPath } from './api-error.mjs';
 import { createClientErrorHandler } from './client-error.mjs';
+import { createErrorAlerter, errorAlertsEnabled, setErrorAlerter } from './error-alert.mjs';
 import { handleServerError, testServerError, withTestHooks } from './server-error.mjs';
 import { localeFromPath } from './src/site-routes.mjs';
 import { maintenanceAssetPath, renderStatusPage, statusLocale } from './src/status-pages.mjs';
@@ -53,6 +54,29 @@ if(command==='admin'){
   process.exit(0);
 }
 const mailer=configureEmail(storage,base);
+let errorAlertLogged = false;
+function queueErrorAlert(message) {
+  if (process.env.ENABLE_EMAIL !== 'true') return;
+  const from = process.env.EMAIL_FROM?.trim();
+  const to = String(process.env.ERROR_ALERT_TO || 'support@courtordered.me').trim();
+  if (!from || typeof storage.enqueueEmail !== 'function' || !/^\S+@\S+\.\S+$/.test(to)) return;
+  return storage.enqueueEmail({
+    id: crypto.randomUUID(),
+    from,
+    to,
+    subject: message.subject,
+    text: message.text,
+    html: message.html,
+    attempts: 0,
+    next: Date.now(),
+  }).catch(error => {
+    if (errorAlertLogged) return;
+    errorAlertLogged = true;
+    console.error('Error alert skipped');
+  });
+}
+const errorAlerter = createErrorAlerter({ send: queueErrorAlert, enabled: () => errorAlertsEnabled() });
+setErrorAlerter(errorAlerter);
 const uid=()=>crypto.randomUUID();const hash=(p,s)=>crypto.scryptSync(p,s,64).toString('hex');const err=(res,msg,status=400)=>res.status(status).json({error:msg});const publicQuiz=quiz=>quiz?.map(({question,options})=>({question,options}));const publicCourse=c=>({id:c.id,title:c.title,titleEs:c.titleEs,hours:c.hours,category:c.category,demo:c.demo,description:c.description||'Read or listen, then complete knowledge checkpoints.',lessons:c.lessons.map(({correct,es,quiz,...l})=>({...l,quiz:publicQuiz(quiz),es:es?{title:es.title,text:es.text,narrationScript:es.narrationScript,question:es.question,options:es.options,quiz:publicQuiz(es.quiz)}:undefined}))});/* ENABLE_ZELLE=true with ZELLE_RECIPIENT keeps existing Zelle orders, the 10% discount on those orders, and admin confirmation. ENABLE_ZELLE_CHECKOUT=true is also required to show Zelle checkout, discount copy, and to create new Zelle orders. Unset or any value other than 'true' hides new Zelle checkout. */
 const zelleEnabled=process.env.ENABLE_ZELLE==='true'&&Boolean(process.env.ZELLE_RECIPIENT?.trim());const zelleCheckoutEnabled=zelleEnabled&&process.env.ENABLE_ZELLE_CHECKOUT==='true';const cardEnabled=Boolean(stripe&&process.env.STRIPE_WEBHOOK_SECRET?.trim())&&process.env.ENABLE_STRIPE==='true';const policy='2026-11-29-v2';const planned=JSON.parse(fs.readFileSync('src/catalog.json'));const regulated=new Set(planned.slice(-7).map(c=>c.category));
 const certificateOptions=()=>({certificatesEnabled:process.env.ENABLE_OFFICIAL_CERTIFICATES==='true',approvedIds:new Set((process.env.APPROVED_CERTIFICATE_COURSES||'').split(',').map(id=>id.trim()).filter(Boolean)),regulated,demo});
@@ -86,8 +110,14 @@ app.use((req, res, next) => {
   next();
 });
 app.use((req,res,next)=>{applySecurityHeaders(req,res);next()});
-const clientErrorHandler = createClientErrorHandler();
+const clientErrorHandler = createClientErrorHandler({
+  onAccepted(report) {
+    errorAlerter.notify({ source: 'client', code: report.code, route: report.route, refId: report.refId, timestamp: report.timestamp });
+  },
+});
 app.use((req, res, next) => {
+  // Maintenance blocks every non-health API route, including Stripe webhooks and admin calls.
+  // Stripe retries webhooks on its own. Letting signed webhooks or admin routes through is a future option.
   if (!maintenanceEnabled()) return next();
   const urlPath = requestLogPath(req);
   if ((req.method === 'GET' || req.method === 'HEAD') && urlPath === '/api/health') return next();

@@ -382,7 +382,9 @@ test('a dropped checked-out client returns 503 instead of crashing', async () =>
     breakReads = true;
     const read = await fetch(base + '/api/report');
     assert.equal(read.status, 503);
-    assert.deepEqual(await read.json(), { error: 'Service temporarily unavailable' });
+    const readBody = await read.json();
+    assert.equal(readBody.error, 'Service temporarily unavailable');
+    assert.match(readBody.refId, /^[0-9a-f-]{36}$/);
     const readClient = clients.at(-1);
     assert.equal(readClient.observedListeners > 0, true);
     assert.equal(readClient.listenerCount('error'), 0);

@@ -202,7 +202,8 @@ test('API failures log a sanitized path and keep the client response generic', a
     const failed = await fetch(serverAddress(server) + '/api/password/reset?token=' + token + '&email=ada@example.com');
     const body = await failed.json();
     assert.equal(failed.status, 503);
-    assert.deepEqual(body, { error: 'Service temporarily unavailable' });
+    assert.equal(body.error, 'Service temporarily unavailable');
+    assert.match(body.refId, /^[0-9a-f-]{36}$/);
     assert.equal(JSON.stringify(body).includes(secret), false);
     assert.equal(JSON.stringify(body).includes('ada@example.com'), false);
     assert.equal(JSON.stringify(body).includes(token), false);
@@ -217,6 +218,7 @@ test('API failures log a sanitized path and keep the client response generic', a
     assert.equal(fields.sqlState, '40001');
     assert.equal(fields.pgCode, '40001');
     assert.equal(fields.status, 503);
+    assert.equal(fields.refId, body.refId);
     assert.equal(fields.stack, undefined);
     const serialized = JSON.stringify(fields);
     for (const leak of [secret, 'ada@example.com', token, 'sekrit-token', 'server.mjs']) {

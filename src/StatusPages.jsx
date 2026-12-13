@@ -1,20 +1,26 @@
 import { localeFromPath } from './site-routes.mjs';
-import { statusModel, STATUS_PAGE_CSS } from './status-pages.mjs';
+import { randomReferenceId, statusModel, STATUS_PAGE_CSS } from './status-pages.mjs';
 import { BrandLogoIcon } from './design/shared/Icons.jsx';
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 
 const FONT = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap';
 
-function StatusCard({ model }) {
-  const actions = model.actions.map(action => (
-    <a key={action.label} className={'status-btn' + (action.primary ? ' status-btn-primary' : '')} href={action.href}>{action.label}</a>
-  ));
+function StatusCard({ model, onRetry }) {
+  const heading = useRef(null);
+  useEffect(() => { heading.current?.focus(); }, []);
+  const actions = model.actions.map(action => {
+    const className = 'status-btn' + (action.primary ? ' status-btn-primary' : '');
+    if (action.retry && onRetry) {
+      return <button key={action.label} type="button" className={className} onClick={onRetry}>{action.label}</button>;
+    }
+    return <a key={action.label} className={className} href={action.href}>{action.label}</a>;
+  });
   return (
     <article className="status-card">
       <p className="status-eyebrow">{model.copy.eyebrow}</p>
-      <h1>{model.copy.title}</h1>
+      <h1 tabIndex={-1} ref={heading}>{model.copy.title}</h1>
       <p className="status-lead" aria-live="polite">{model.lead}</p>
-      {model.kind === 'oops' && model.refId ? <p className="status-ref">{model.copy.reference} <code>{model.refId}</code></p> : null}
+      {model.kind === 'oops' && model.refId ? <p className="status-ref"><span className="status-ref-label">{model.copy.reference}</span><code>{model.refId}</code></p> : null}
       {model.kind === 'not-found'
         ? <nav className="status-links" aria-label={model.lang === 'es' ? 'Enlaces útiles' : 'Helpful links'}>{actions}</nav>
         : <div className="status-actions">{actions}</div>}
@@ -23,7 +29,7 @@ function StatusCard({ model }) {
   );
 }
 
-export function StatusScreen({ kind, locale, path = '/', refId = '', reportState = 'sent', embedded = false }) {
+export function StatusScreen({ kind, locale, path = '/', refId = '', reportState = 'sent', embedded = false, onRetry }) {
   const model = statusModel({ kind, locale, path, refId, reportState });
   useEffect(() => {
     if (embedded) return undefined;
@@ -44,7 +50,7 @@ export function StatusScreen({ kind, locale, path = '/', refId = '', reportState
     return (
       <main className="status-root status-embedded container section-block" data-status={model.kind} lang={model.lang}>
         <style>{STATUS_PAGE_CSS}</style>
-        <StatusCard model={model} />
+        <StatusCard model={model} onRetry={onRetry} />
       </main>
     );
   }
@@ -64,7 +70,7 @@ export function StatusScreen({ kind, locale, path = '/', refId = '', reportState
         </nav>
       </header>
       <main className="status-main">
-        <StatusCard model={model} />
+        <StatusCard model={model} onRetry={onRetry} />
       </main>
       <footer className="status-foot">
         <p className="status-crisis">
@@ -93,7 +99,7 @@ export class ErrorBoundary extends React.Component {
   componentDidCatch() {
     if (this.sent) return;
     this.sent = true;
-    const refId = crypto.randomUUID();
+    const refId = randomReferenceId();
     const lang = document.documentElement.lang;
     const locale = lang === 'es' || lang === 'en' ? lang : localeFromPath(window.location.pathname);
     const route = String(window.location.pathname || '/').split('?')[0].split('#')[0].slice(0, 180);
@@ -110,9 +116,18 @@ export class ErrorBoundary extends React.Component {
     });
   }
 
+  retry = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('clientError');
+    const next = url.pathname + (url.search ? '?' + url.searchParams.toString() : '') + url.hash;
+    window.history.replaceState(null, '', next);
+    this.sent = false;
+    this.setState({ crashed: false, refId: '', locale: this.state.locale, reportState: 'pending' });
+  };
+
   render() {
     if (!this.state.crashed) return this.props.children;
     const path = typeof window === 'undefined' ? '/' : window.location.pathname;
-    return <StatusScreen kind="oops" locale={this.state.locale} path={path} refId={this.state.refId} reportState={this.state.reportState} />;
+    return <StatusScreen kind="oops" locale={this.state.locale} path={path} refId={this.state.refId} reportState={this.state.reportState} onRetry={this.retry} />;
   }
 }

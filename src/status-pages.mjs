@@ -1,4 +1,4 @@
-import { localeFromPath, normalizePath } from './site-routes.mjs';
+import { localeFromPath, normalizePath, staticRoute } from './site-routes.mjs';
 
 const FONT = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap';
 
@@ -22,10 +22,10 @@ const COPY = {
     en: {
       eyebrow: 'Oops',
       title: 'Something went wrong',
-      lead: "An error report was automatically logged for our team, and we're working on fixing it as soon as we can.",
-      leadPending: 'We are logging an error report for our team now.',
-      leadFailed: 'We could not send the error report automatically. Email support and include the reference ID so we can look into it.',
-      reference: 'Reference ID',
+      lead: "An error report was automatically sent to our team, and we're working on fixing it as soon as we can. If you need help, email support@courtordered.me and include this reference ID.",
+      leadPending: 'We are sending an error report to our team now.',
+      leadFailed: 'We could not send the error report automatically. Email support@courtordered.me and include this reference ID.',
+      reference: 'Reference ID:',
       retry: 'Try again',
       reload: 'Reload',
       home: 'Back to home',
@@ -34,10 +34,10 @@ const COPY = {
     es: {
       eyebrow: 'Ups',
       title: 'Algo salió mal',
-      lead: 'Se registró automáticamente un informe del error para nuestro equipo y estamos trabajando para corregirlo lo antes posible.',
-      leadPending: 'Estamos registrando un informe del error para nuestro equipo.',
-      leadFailed: 'No pudimos enviar el informe del error automáticamente. Escribe a soporte e incluye el identificador de referencia para que podamos revisarlo.',
-      reference: 'Identificador de referencia',
+      lead: 'Enviamos automáticamente un informe del error a nuestro equipo y estamos trabajando para corregirlo lo antes posible. Si necesitas ayuda, escribe a support@courtordered.me e incluye este ID de referencia.',
+      leadPending: 'Estamos enviando un informe del error a nuestro equipo.',
+      leadFailed: 'No pudimos enviar el informe del error automáticamente. Escribe a support@courtordered.me e incluye este ID de referencia.',
+      reference: 'ID de referencia:',
       retry: 'Intentar de nuevo',
       reload: 'Recargar',
       home: 'Volver al inicio',
@@ -82,6 +82,24 @@ const COPY = {
       documentTitle: 'No encontramos esa página · CourtOrdered.me',
     },
   },
+  rejected: {
+    en: {
+      eyebrow: 'Request not completed',
+      title: "We couldn't complete that request",
+      lead: 'Something about this request was not accepted. You can try again or return home. If you need help, email support@courtordered.me.',
+      retry: 'Try again',
+      home: 'Back to home',
+      documentTitle: "We couldn't complete that request · CourtOrdered.me",
+    },
+    es: {
+      eyebrow: 'Solicitud no completada',
+      title: 'No pudimos completar esa solicitud',
+      lead: 'No aceptamos esta solicitud. Puedes intentarlo de nuevo o volver al inicio. Si necesitas ayuda, escribe a support@courtordered.me.',
+      retry: 'Intentar de nuevo',
+      home: 'Volver al inicio',
+      documentTitle: 'No pudimos completar esa solicitud · CourtOrdered.me',
+    },
+  },
 };
 
 export const STATUS_PAGE_CSS = `
@@ -93,17 +111,18 @@ export const STATUS_PAGE_CSS = `
 .status-mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#12263a 0%,#0d7377 100%);display:grid;place-items:center;color:#fff;flex:none}
 .status-dot{color:#0d7377}
 .status-lang{display:inline-flex;align-items:center;gap:4px;border:1px solid #e2e8f0;border-radius:999px;padding:4px;background:#fff}
-.status-lang a{color:#64748b;text-decoration:none;font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px}
+.status-lang a{display:inline-flex;align-items:center;min-height:44px;color:#64748b;text-decoration:none;font-size:13px;font-weight:700;padding:0 14px;border-radius:999px}
 .status-lang a[aria-current="page"]{background:#12263a;color:#fff}
 .status-main{flex:1;width:min(760px,100%);margin:0 auto;padding:12px 24px 64px}
 .status-card{background:#fff;border:1px solid #e2e8f0;border-radius:18px;box-shadow:0 10px 28px rgba(18,38,58,.08);padding:40px 40px 32px}
 .status-eyebrow{margin:0 0 10px;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#0d7377}
 .status-card h1{margin:0 0 14px;font-size:40px;line-height:1.15;letter-spacing:-.03em;color:#12263a}
 .status-lead{margin:0 0 18px;font-size:17px;line-height:1.6;color:#334155}
-.status-ref{margin:0 0 22px;padding:12px 14px;border-radius:12px;background:#ebf5f5;color:#12263a;font-size:14px}
-.status-ref code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;word-break:break-all}
+.status-ref{display:block;margin:0 0 22px;padding:12px 14px;border-radius:12px;background:#ebf5f5;color:#12263a;font-size:14px}
+.status-ref-label{display:block;margin:0 0 4px;font-weight:700}
+.status-ref code{display:block;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;overflow-wrap:anywhere;word-break:normal}
 .status-actions,.status-links{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 18px}
-.status-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:999px;border:1px solid #e2e8f0;background:#fff;color:#12263a;font-weight:700;font-size:15px;text-decoration:none}
+.status-btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:999px;border:1px solid #e2e8f0;background:#fff;color:#12263a;font-weight:700;font-size:15px;font-family:inherit;text-decoration:none;cursor:pointer}
 .status-btn-primary{background:#0d7377;border-color:#0d7377;color:#fff}
 .status-btn:focus-visible,.status-brand:focus-visible,.status-lang a:focus-visible,.status-support a:focus-visible,.status-crisis a:focus-visible{outline:3px solid #0d7377;outline-offset:3px}
 .status-support{margin:0;font-size:15px;color:#334155}
@@ -144,11 +163,28 @@ export function faqPath(locale) {
   return locale === 'es' ? '/es/preguntas-frecuentes/' : '/faq/';
 }
 
+export function safeStatusPath(value) {
+  const raw = String(value ?? '/').split('?')[0].split('#')[0];
+  if (!raw || /\\|[\u0000-\u001f\u007f]/.test(raw)) return '/';
+  const collapsed = raw.replace(/^\/+/, '/');
+  if (!collapsed.startsWith('/') || collapsed.includes('//') || collapsed.includes(':') || collapsed.includes('@')) return '/';
+  const path = normalizePath(collapsed);
+  if (!path.startsWith('/') || path.startsWith('//')) return '/';
+  return path;
+}
+
 export function pathForLocale(pathname, locale) {
-  const path = normalizePath(pathname);
+  const path = safeStatusPath(pathname);
   const bare = path === '/es' ? '/' : path.startsWith('/es/') ? (path.slice(3) || '/') : path;
   if (locale === 'es') return bare === '/' ? '/es/' : '/es' + bare;
   return bare || '/';
+}
+
+function languageHref(pathname, locale, kind) {
+  const target = pathForLocale(pathname, locale);
+  if (kind !== 'not-found') return target;
+  if (staticRoute(target)) return target;
+  return homePath(locale);
 }
 
 export function statusLocale(pathname) {
@@ -175,8 +211,8 @@ export function statusModel({ kind = 'oops', locale = 'en', path = '/', refId = 
       { href: faqPath(lang), label: copy.faq },
     ]
     : [
-      { href: current, label: copy.retry, primary: true },
-      pageKind === 'oops' ? { href: current, label: copy.reload } : null,
+      { href: current, label: copy.retry, primary: true, retry: true },
+      pageKind === 'oops' ? { href: current, label: copy.reload, reload: true } : null,
       { href: homePath(lang), label: copy.home },
     ].filter(Boolean);
   return {
@@ -191,8 +227,8 @@ export function statusModel({ kind = 'oops', locale = 'en', path = '/', refId = 
     home: homePath(lang),
     support: 'support@courtordered.me',
     languages: [
-      { href: pathForLocale(path, 'en'), label: 'English', current: lang === 'en', lang: 'en' },
-      { href: pathForLocale(path, 'es'), label: 'Español', current: lang === 'es', lang: 'es' },
+      { href: languageHref(path, 'en', pageKind), label: 'English', current: lang === 'en', lang: 'en' },
+      { href: languageHref(path, 'es', pageKind), label: 'Español', current: lang === 'es', lang: 'es' },
     ],
   };
 }
@@ -206,9 +242,9 @@ function cardHtml(model) {
     ? `<nav class="status-links" aria-label="${model.lang === 'es' ? 'Enlaces útiles' : 'Helpful links'}">${model.actions.map(action => `<a class="status-btn${action.primary ? ' status-btn-primary' : ''}" href="${escapeHtml(action.href)}">${escapeHtml(action.label)}</a>`).join('')}</nav>`
     : `<div class="status-actions">${model.actions.map(action => `<a class="status-btn${action.primary ? ' status-btn-primary' : ''}" href="${escapeHtml(action.href)}">${escapeHtml(action.label)}</a>`).join('')}</div>`;
   const reference = model.kind === 'oops' && model.refId
-    ? `<p class="status-ref">${escapeHtml(model.copy.reference)} <code>${escapeHtml(model.refId)}</code></p>`
+    ? `<p class="status-ref"><span class="status-ref-label">${escapeHtml(model.copy.reference)}</span><code>${escapeHtml(model.refId)}</code></p>`
     : '';
-  return `<article class="status-card"><p class="status-eyebrow">${escapeHtml(model.copy.eyebrow)}</p><h1>${escapeHtml(model.copy.title)}</h1><p class="status-lead">${escapeHtml(model.lead)}</p>${reference}${actions}<p class="status-support"><a href="mailto:${model.support}">${model.support}</a></p></article>`;
+  return `<article class="status-card"><p class="status-eyebrow">${escapeHtml(model.copy.eyebrow)}</p><h1 tabindex="-1">${escapeHtml(model.copy.title)}</h1><p class="status-lead">${escapeHtml(model.lead)}</p>${reference}${actions}<p class="status-support"><a href="mailto:${model.support}">${model.support}</a></p></article>`;
 }
 
 export function renderStatusFragment(options) {
@@ -235,7 +271,21 @@ export function clientTestCrashRequested(doc = globalThis.document, href = globa
 }
 
 export function maintenanceAssetPath(pathname) {
-  const path = normalizePath(pathname);
+  const path = normalizePath(String(pathname || '/').replace(/\\/g, '/'));
+  if (path === '/api' || path.startsWith('/api/')) return false;
   if (path === '/robots.txt' || path === '/sitemap.xml' || path.startsWith('/assets/')) return true;
   return /\.(?:js|mjs|css|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|map|webmanifest|txt|xml)$/i.test(path);
+}
+
+export function randomReferenceId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    try { return crypto.randomUUID(); } catch { /* Older browsers can lack randomUUID. */ }
+  }
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') crypto.getRandomValues(bytes);
+  else for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  return hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-' + hex.slice(12, 16) + '-' + hex.slice(16, 20) + '-' + hex.slice(20);
 }

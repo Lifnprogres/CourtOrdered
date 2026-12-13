@@ -4,6 +4,13 @@ const emailPattern = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const codePattern = /^[A-Za-z][A-Za-z0-9_.:-]{0,63}$/;
 
+function tokenSegment(segment) {
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(segment)) return true;
+  if (/^[0-9a-f]{24,}$/i.test(segment)) return true;
+  if (/^[A-Za-z0-9_]{24,}$/.test(segment)) return true;
+  return segment.length >= 24 && /[0-9]/.test(segment) && /^[A-Za-z0-9_-]+$/.test(segment);
+}
+
 export function sanitizeRoute(value) {
   if (typeof value !== 'string') return '';
   const withoutFragment = value.split('#')[0].split('?')[0];
@@ -16,6 +23,7 @@ export function sanitizeRoute(value) {
   route = route.split('#')[0].split('?')[0].replace(/[\u0000-\u001f\u007f]/g, '');
   if (!route.startsWith('/') || route.startsWith('//') || route.includes('\\')) return '';
   if (route.includes('@') || /%40/i.test(route)) return '';
+  route = route.split('/').map(segment => tokenSegment(segment) ? ':id' : segment).join('/');
   return route.slice(0, 180);
 }
 
@@ -76,6 +84,7 @@ export function createClientErrorHandler({
   log = record => console.error(JSON.stringify(record)),
   address = clientAddress,
   now = () => new Date().toISOString(),
+  onAccepted,
 } = {}) {
   return function clientError(req, res) {
     const decision = limiter.check(address(req));
@@ -86,14 +95,20 @@ export function createClientErrorHandler({
     }
     const report = sanitizeClientReport(req.body);
     if (!report) return res.status(400).json({ error: 'Invalid request body' });
+    const timestamp = now();
     log({
       refId: report.refId,
       code: report.code,
       route: report.route,
       locale: report.locale,
-      timestamp: now(),
+      timestamp,
       userAgent: sanitizeUserAgent(req.headers?.['user-agent']),
     });
+    try {
+      onAccepted?.({ ...report, timestamp });
+    } catch {
+      /* Alerting must not change the HTTP response. */
+    }
     return res.status(202).json({ ok: true, refId: report.refId });
   };
 }

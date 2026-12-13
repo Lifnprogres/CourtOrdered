@@ -397,13 +397,14 @@ test('oops, maintenance, and bilingual 404 pages', async ({ page }) => {
   expect(payload.refId).toMatch(/^[0-9a-f-]{36}$/);
   expect(Object.keys(payload).sort()).toEqual(['code', 'locale', 'refId', 'route']);
   await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
-  await expect(page.getByText(/automatically logged/i)).toBeVisible();
+  await expect(page.getByText(/automatically sent/i)).toBeVisible();
   await expect(page.getByText(payload.refId)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeFocused();
   await expect(page.getByRole('link', { name: 'support@courtordered.me' })).toHaveAttribute('href', 'mailto:support@courtordered.me');
   await expect(page.getByRole('link', { name: 'Call 988' })).toHaveAttribute('href', 'tel:988');
   await expect(page.getByRole('link', { name: 'Text 988' })).toHaveAttribute('href', 'sms:988');
   await expect(page.getByRole('link', { name: 'Text 838255' })).toHaveAttribute('href', 'sms:838255');
-  await expect(page.getByRole('link', { name: 'Try again' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Reload' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Back to home' })).toBeVisible();
 
