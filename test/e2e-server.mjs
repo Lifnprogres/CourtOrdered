@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { e2eServerEnv } from './e2e-env.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'co-e2e-'));
@@ -41,6 +42,18 @@ fs.writeFileSync(dataFile, JSON.stringify({
       id: uuid, title: 'UUID test course', hours: 1, category: 'Anger Management',
       published: true, reviewed: true, demo: false, priceCents: 100, lessons: [lesson],
     },
+    'course-4e659669-1111-4111-8111-111111111111': {
+      id: 'course-4e659669-1111-4111-8111-111111111111', title: 'Hidden UUID test A', hours: 1,
+      category: 'Anger Management', published: true, reviewed: true, demo: false, priceCents: 100, lessons: [lesson],
+    },
+    'course-6db8a82d-2222-4222-8222-222222222222': {
+      id: 'course-6db8a82d-2222-4222-8222-222222222222', title: 'Hidden UUID test B', hours: 1,
+      category: 'Anger Management', published: true, reviewed: true, demo: false, priceCents: 100, lessons: [lesson],
+    },
+    'course-967ee702-3333-4333-8333-333333333333': {
+      id: 'course-967ee702-3333-4333-8333-333333333333', title: 'Hidden UUID test C', hours: 1,
+      category: 'Anger Management', published: true, reviewed: true, demo: false, priceCents: 100, lessons: [lesson],
+    },
   },
   orders: {
     'order-live': {
@@ -73,23 +86,7 @@ fs.writeFileSync(dataFile, JSON.stringify({
 
 const child = spawn(process.execPath, ['server.mjs'], {
   cwd: root,
-  env: {
-    ...process.env,
-    PORT: '3011',
-    BASE_URL: 'http://127.0.0.1:3011',
-    DATA_FILE: dataFile,
-    DEMO: 'false',
-    ENABLE_SALES: 'true',
-    ENABLE_ZELLE: 'true',
-    ENABLE_ZELLE_CHECKOUT: 'false',
-    ZELLE_RECIPIENT: 'payee@example.com',
-    ENABLE_STRIPE: 'true',
-    STRIPE_SECRET_KEY: 'sk_test_51234567890',
-    STRIPE_WEBHOOK_SECRET: 'whsec_test',
-    ENABLE_OFFICIAL_CERTIFICATES: 'true',
-    APPROVED_CERTIFICATE_COURSES: 'anger-4,anger-8',
-    NODE_ENV: 'test',
-  },
+  env: e2eServerEnv(process.env, { DATA_FILE: dataFile }),
   stdio: 'inherit',
 });
 

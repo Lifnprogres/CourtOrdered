@@ -524,7 +524,7 @@ export function ClientPortal({
         <div className="modal-backdrop" role="presentation">
           <div className="modal-card" ref={refundDialog} role="dialog" aria-modal="true" aria-labelledby="refund-title">
             <h2 id="refund-title" style={{ fontSize: 20, fontWeight: 800, marginBottom: 8 }}>{label('Apply for Refund')}</h2>
-            <p className="page-subtitle">{label('Course')}: {refundEnrollment.courseTitle}. {label('A refund request is available only after you complete the course.')} {label('Submit within 30 days of receiving the rejection. Requests are reviewed; approved requests receive a full refund of the course price.')}</p>
+            <p className="page-subtitle">{label('Course')}: {refundEnrollment.courseTitle}. {label('A refund request is available only after you complete the course.')} {label('Submit within 30 days of receiving the rejection. Requests are reviewed; approved requests receive a full refund of the amount paid.')}</p>
             <form onSubmit={handleSubmitRefund}>
               <div className="form-field">
                 <label className="form-label" htmlFor="refund-date">{label('Date you received the rejection')}</label>

@@ -1,7 +1,12 @@
 const rawUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const courseUuid = /^course-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isRawUuid(id) {
   return rawUuid.test(String(id || ''));
+}
+
+export function isUnsellableCourseUuid(id, sellable) {
+  return sellable === false && courseUuid.test(String(id || ''));
 }
 
 export const angerCourseTitleEs = 'Manejo de la ira: reconocer, hacer una pausa y planear';

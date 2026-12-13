@@ -13,6 +13,12 @@ export function searchTokens(query) {
   return folded ? folded.split(' ') : [];
 }
 
+export const angerSearchAliases = ['enojo', 'coraje', 'rabia', 'Manejo del enojo'];
+
+export function searchAliasesForTopic(name) {
+  return name === 'Anger Management' ? angerSearchAliases : [];
+}
+
 export function textMatchesQuery(parts, query) {
   const tokens = searchTokens(query);
   if (!tokens.length) return true;

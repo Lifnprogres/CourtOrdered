@@ -39,6 +39,13 @@ test('homepage hours follow the 4-hour course and hide test courses', async ({ p
   const catalog = await page.request.get('/api/catalog');
   const courses = await catalog.json();
   expect(courses.some(course => course.id === '11111111-1111-4111-8111-111111111111')).toBe(false);
+  for (const hidden of [
+    'course-4e659669-1111-4111-8111-111111111111',
+    'course-6db8a82d-2222-4222-8222-222222222222',
+    'course-967ee702-3333-4333-8333-333333333333',
+  ]) {
+    expect(courses.some(course => course.id === hidden), hidden).toBe(false);
+  }
   expect(courses.find(course => course.id === 'anger-4')).toMatchObject({ hours: 4, priceCents: 400, sellable: true, zelleEnabled: false });
 });
 
@@ -49,6 +56,9 @@ test('bilingual search matches Estres and the full Spanish anger title', async (
   await expect(page.getByRole('button', { name: /Stress Management/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Anger Management/ })).toHaveCount(0);
   await page.locator('input[aria-label="Search courses"]').first().fill(angerTitleEs);
+  await expect(page.getByRole('button', { name: /Anger Management/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Stress Management/ })).toHaveCount(0);
+  await page.locator('input[aria-label="Search courses"]').first().fill('Manejo del enojo');
   await expect(page.getByRole('button', { name: /Anger Management/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Stress Management/ })).toHaveCount(0);
 });
@@ -96,17 +106,24 @@ test('Google success and Stripe cancel return to the same $4 checkout', async ({
   await expect(page.getByRole('heading', { name: 'Client information & court acceptance' })).toBeVisible();
   await expect(page.getByText('Anger Management (4 hours)')).toBeVisible();
   await expect(page.getByText('$4.00')).toBeVisible();
+
+  await page.evaluate(() => sessionStorage.removeItem('courtordered-checkout'));
+  await page.goto('/?checkout=cancelled&course=anger-4&method=stripe');
+  await expect(page.getByRole('heading', { name: 'Client information & court acceptance' })).toBeVisible();
+  await expect(page.getByText('Anger Management (4 hours)')).toBeVisible();
+  await expect(page.getByText('$4.00')).toBeVisible();
 });
 
 test('refund terms sit under the payment buttons and open /terms#refunds', async ({ page }) => {
   await openAnger(page);
   const note = page.locator('.payment-assurance');
   await expect(note).toContainText('Court acceptance is not guaranteed');
-  await expect(note).toContainText('30 days');
+  await expect(note).toContainText('within 30 days of the rejection');
   await expect(note).toContainText('full amount paid');
   await note.getByRole('link', { name: 'Refund terms' }).click();
   await expect(page).toHaveURL(/\/terms#refunds$/);
   await expect(page.locator('#refunds')).toBeVisible();
+  await expect(page.locator('#refunds')).toBeFocused();
   await expect(page.locator('#refunds')).toContainText('30 days');
   await expect(page.locator('#refunds')).toContainText('full amount paid');
   await expect(page.locator('#refunds')).toContainText('not guaranteed');
@@ -220,6 +237,37 @@ test('existing Zelle admin confirmation still works while new checkout is hidden
   page.once('dialog', dialog => dialog.accept('bank-ref-sandbox'));
   await page.getByRole('button', { name: 'Confirm Zelle' }).click();
   await expect(page.getByRole('button', { name: 'Confirm Zelle' })).toHaveCount(0);
+});
+
+test('checkout storage clears on browse, sign-out, and a successful purchase', async ({ page }) => {
+  await openAnger(page);
+  await page.getByRole('button', { name: /4 hours/ }).click();
+  await page.getByRole('button', { name: 'Card, Apple Pay or Google Pay' }).click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('courtordered-checkout'))).toContain('anger-4');
+  await page.getByRole('button', { name: /CourtOrdered/ }).click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('courtordered-checkout'))).toBeNull();
+
+  await signIn(page, 'learner@example.com');
+  await page.evaluate(() => sessionStorage.setItem('courtordered-checkout', JSON.stringify({ courseId: 'anger-4', method: 'stripe' })));
+  await page.getByText('Hi, Ada!').click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('courtordered-checkout'))).toBeNull();
+
+  await signIn(page, 'learner@example.com');
+  await openAnger(page);
+  await page.getByRole('button', { name: /4 hours/ }).click();
+  await page.getByRole('button', { name: 'Card, Apple Pay or Google Pay' }).click();
+  await expect(page.getByRole('heading', { name: 'Client information & court acceptance' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('courtordered-checkout'))).toContain('anger-4');
+  await page.locator('input[name="legalName"]').fill('Ada Learner');
+  await page.locator('input[name="city"]').fill('Austin');
+  await page.locator('input[name="state"]').fill('TX');
+  await page.locator('input[name="authority"]').fill('County probation');
+  await page.locator('input[name="date"]').fill('2026-12-01');
+  await page.locator('input[name="confirmed"]').check();
+  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('courtordered-checkout'))).toBeNull();
+  await expect(page).toHaveURL(/order=order-live/);
 });
 
 test('mobile payment controls stay inside a 390px screen', async ({ page }) => {

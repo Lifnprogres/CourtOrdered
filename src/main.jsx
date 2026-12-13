@@ -416,6 +416,7 @@ function App() {
   }
 
   function browse() {
+    clearStoredCheckout();
     clearTrialProgress();
     const params = new URLSearchParams(location.search); params.delete('trial');
     history.replaceState({ page: 'catalog' }, '', '/' + (params.size ? '?' + params.toString() : ''));
@@ -497,8 +498,13 @@ function App() {
         }[status] || 'Google sign-in is unavailable or could not be completed.');
       }
     } else if (params.get('checkout') === 'cancelled') {
+      const cancelledCourse = params.get('course');
+      const cancelledMethod = params.get('method');
       params.delete('checkout');
+      params.delete('course');
+      params.delete('method');
       history.replaceState(null, '', location.pathname + (params.size ? '?' + params : '') + location.hash);
+      if (cancelledCourse && ['stripe', 'zelle', 'paypal'].includes(cancelledMethod)) rememberCheckout(cancelledCourse, cancelledMethod);
       if (!(await resumeStoredCheckout(user))) navigate('catalog');
     } else if (params.get('library') === '1') {
       if (user) await loadPortal('classes');
@@ -712,6 +718,7 @@ function App() {
 
   async function buy(course, method, acceptance) {
     const result = await api('buy', { id: course.id, method, acceptance, locale });
+    clearStoredCheckout();
     if (result.url) location.assign(result.url);
     else await openOrder(result.id);
   }
@@ -817,7 +824,7 @@ function App() {
       openPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })}
       openAdmin={() => run(async () => { await refreshAdmin(); navigate('admin'); })}
       onVerify={() => navigate('verify')} onSignIn={() => openSignIn()}
-      onSignOut={() => run(async () => { await api('logout', {}); setMe(null); setOrders([]); setOrder(null); setThreads([]); setStaffThreads([]); setStaff(null); setPending(null); browse(); })} />}
+      onSignOut={() => run(async () => { await api('logout', {}); clearStoredCheckout(); setMe(null); setOrders([]); setOrder(null); setThreads([]); setStaffThreads([]); setStaff(null); setPending(null); browse(); })} />}
     {loadingPortal && <p className="container" role="status">{t('Loading your account…')}</p>}
     {message && <div className="design-error no-print" role="alert">{t(message)} {retry && <button className="btn-secondary" onClick={() => run(retry, true)}>{t('Try again')}</button>}</div>}
     {page === 'catalog' && <main>{catalogStatus === 'ready' || catalog.length > 0 ? <Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} resumeOrder={resumeOrder && clientOrder(resumeOrder)} onResume={() => run(() => openOrder(resumeOrder.id), true)} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} onOpenPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })} onApplyForHelp={applyForHelp} onRequestCustomHours={requestCustomHours} onOpenPolicy={openPublic} /> : <section className="container section-block">

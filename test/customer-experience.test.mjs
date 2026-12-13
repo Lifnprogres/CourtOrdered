@@ -2,24 +2,37 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { angerCourseTitleEs, isRawUuid } from '../src/catalog-display.mjs';
+import { angerCourseTitleEs, isRawUuid, isUnsellableCourseUuid } from '../src/catalog-display.mjs';
 import { hourListPhrase, listedRange, liveHoursAnswer, sellableHourValues } from '../src/hour-copy.mjs';
+import { policyCopy } from '../src/policy-copy.mjs';
 import { coursePriceCents } from '../src/pricing.mjs';
-import { foldSearchText, textMatchesQuery } from '../src/search-text.mjs';
+import { foldSearchText, searchAliasesForTopic, textMatchesQuery } from '../src/search-text.mjs';
+import { e2eServerEnv } from './e2e-env.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 
 test('search folds accents and matches every token', () => {
   assert.equal(foldSearchText('Estres'), 'estres');
   assert.equal(foldSearchText('Manejo del estrés'), 'manejo del estres');
-  const anger = ['Anger Management', 'Manejo de la ira', angerCourseTitleEs, 'Practical skills'];
-  const stress = ['Stress Management', 'Manejo del estrés', 'Proposed course'];
+  const anger = ['Anger Management', 'Manejo de la ira', angerCourseTitleEs, 'Practical skills', ...searchAliasesForTopic('Anger Management')];
+  const stress = ['Stress Management', 'Manejo del estrés', 'Proposed course', ...searchAliasesForTopic('Stress Management')];
   assert.equal(textMatchesQuery(stress, 'Estres'), true);
   assert.equal(textMatchesQuery(anger, 'Estres'), false);
   assert.equal(textMatchesQuery(anger, 'Manejo de la ira: reconocer, hacer una pausa y planear'), true);
+  assert.equal(textMatchesQuery(anger, 'Manejo de la ira'), true);
+  assert.equal(textMatchesQuery(anger, 'Manejo del enojo'), true);
+  assert.equal(textMatchesQuery(anger, 'coraje'), true);
+  assert.equal(textMatchesQuery(anger, 'rabia'), true);
   assert.equal(textMatchesQuery(stress, 'Manejo de la ira: reconocer, hacer una pausa y planear'), false);
+  assert.equal(textMatchesQuery(stress, 'Manejo del enojo'), false);
   assert.equal(isRawUuid('11111111-1111-4111-8111-111111111111'), true);
   assert.equal(isRawUuid('anger-4'), false);
+  assert.equal(isUnsellableCourseUuid('course-4e659669-1111-4111-8111-111111111111', false), true);
+  assert.equal(isUnsellableCourseUuid('course-6db8a82d-2222-4222-8222-222222222222', false), true);
+  assert.equal(isUnsellableCourseUuid('course-967ee702-3333-4333-8333-333333333333', false), true);
+  assert.equal(isUnsellableCourseUuid('course-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', true), false);
+  assert.equal(isUnsellableCourseUuid('anger-4', false), false);
+  assert.equal(isUnsellableCourseUuid('11111111-1111-4111-8111-111111111111', false), false);
 });
 
 test('advertised hour ranges follow sellable courses', () => {
@@ -37,6 +50,14 @@ test('advertised hour ranges follow sellable courses', () => {
   assert.equal(hourListPhrase([], 'en'), 'the lengths listed for each topic');
   assert.equal(coursePriceCents({ priceCents: 400, hours: 4 }, 'zelle'), 360);
   assert.equal(coursePriceCents({ priceCents: 400, hours: 4 }, 'stripe'), 400);
+  const mixed = [
+    { category: 'Anger Management', hours: 4, sellable: true, demo: false },
+    { category: 'Anger Management', hours: 8, sellable: true, demo: false },
+    { category: 'Stress Management', hours: 16, sellable: true, demo: false },
+    { category: 'Anger Management', hours: 1, sellable: false, demo: false },
+  ];
+  assert.deepEqual(sellableHourValues(mixed.filter(course => course.category === 'Anger Management')), [4, 8]);
+  assert.deepEqual(sellableHourValues(mixed), [4, 8, 16]);
 });
 
 test('checkout flag, refund anchor, and post-commit refresh are wired', () => {
@@ -59,4 +80,70 @@ test('checkout flag, refund anchor, and post-commit refresh are wired', () => {
   assert.match(terms, /Zelle, cuando se ofrece/);
   assert.match(terms, /full amount paid/);
   assert.doesNotMatch(fs.readFileSync(path.join(root, 'src/lesson-language.mjs'), 'utf8'), /enojo/);
+  assert.match(server, /checkout=cancelled&course=/);
+  assert.match(main, /function browse\(\) \{\s*clearStoredCheckout\(\)/);
+  const buy = main.slice(main.indexOf('async function buy'), main.indexOf('async function checkout'));
+  assert.match(buy, /await api\('buy'/);
+  assert.match(buy, /clearStoredCheckout\(\)/);
+  assert.ok(buy.indexOf('clearStoredCheckout()') < buy.indexOf('result.url'));
+  assert.match(main, /await api\('logout', \{\}\); clearStoredCheckout\(\)/);
+  const sections = fs.readFileSync(path.join(root, 'src/design/storefront/StorefrontSections.jsx'), 'utf8');
+  const storefront = fs.readFileSync(path.join(root, 'src/Storefront.jsx'), 'utf8');
+  const policies = fs.readFileSync(path.join(root, 'src/Policies.jsx'), 'utf8');
+  const portal = fs.readFileSync(path.join(root, 'src/design/client/ClientPortal.jsx'), 'utf8');
+  const e2eServer = fs.readFileSync(path.join(root, 'test/e2e-server.mjs'), 'utf8');
+  assert.match(sections, /sellableHourValues\(catalog\.filter\(course => course\.category === 'Anger Management'\)\)/);
+  assert.match(sections, /listedRange\(angerExampleHours/);
+  assert.match(storefront, /searchAliasesForTopic\(topic\.name\)/);
+  assert.match(storefront, /within 30 days of the rejection/);
+  assert.match(policies, /id="refunds" tabIndex=\{-1\}/);
+  assert.match(policies, /target\.focus\(\{ preventScroll: true \}\)/);
+  assert.match(portal, /full refund of the amount paid/);
+  assert.doesNotMatch(portal, /course price/);
+  assert.match(policyCopy.privacy.en.paragraphs.join('\n'), /amount paid/);
+  assert.doesNotMatch(policyCopy.privacy.en.paragraphs.join('\n'), /course price/);
+  assert.match(e2eServer, /e2eServerEnv\(process\.env/);
+  assert.doesNotMatch(e2eServer, /\.\.\.process\.env/);
+});
+
+test('e2e server env cannot inherit production database or mail settings', () => {
+  const source = {
+    PATH: '/usr/bin',
+    HOME: '/home/ci',
+    DATABASE_URL: 'postgres://prod.example/courtordered',
+    REQUIRE_POSTGRES: 'true',
+    RESEND_API_KEY: 're_live_key',
+    RESEND_WEBHOOK_SECRET: 'whsec_live',
+    ENABLE_EMAIL: 'true',
+    EMAIL_FROM: 'CourtOrdered <noreply@courtordered.me>',
+    PAYPAL_CLIENT_ID: 'live-paypal',
+    PAYPAL_CLIENT_SECRET: 'live-paypal-secret',
+    PAYPAL_MODE: 'live',
+    STRIPE_SECRET_KEY: 'sk_live_secret',
+    STRIPE_WEBHOOK_SECRET: 'whsec_live',
+    GOOGLE_CLIENT_ID: 'google-live',
+    GOOGLE_CLIENT_SECRET: 'google-live-secret',
+    ADMIN_EMAIL: 'admin@courtordered.me',
+    DATABASE_CA_CERT: '-----BEGIN CERTIFICATE-----',
+    NODE_ENV: 'production',
+  };
+  const env = e2eServerEnv(source, { DATA_FILE: '/tmp/co-e2e.json' });
+  assert.equal(env.PATH, '/usr/bin');
+  assert.equal(env.HOME, '/home/ci');
+  assert.equal(env.DATA_FILE, '/tmp/co-e2e.json');
+  assert.equal(env.PORT, '3011');
+  assert.equal(env.NODE_ENV, 'test');
+  assert.equal(env.STRIPE_SECRET_KEY, 'sk_test_51234567890');
+  assert.equal(env.STRIPE_WEBHOOK_SECRET, 'whsec_test');
+  assert.equal(env.ENABLE_STRIPE, 'true');
+  for (const key of [
+    'DATABASE_URL', 'REQUIRE_POSTGRES', 'RESEND_API_KEY', 'RESEND_WEBHOOK_SECRET',
+    'ENABLE_EMAIL', 'EMAIL_FROM', 'PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'PAYPAL_MODE',
+    'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'ADMIN_EMAIL', 'DATABASE_CA_CERT',
+  ]) {
+    assert.equal(env[key], undefined, key);
+  }
+  assert.equal(Object.keys(env).some(key => /^(RESEND|PAYPAL|GOOGLE)_/.test(key)), false);
+  assert.equal(Object.values(env).includes('sk_live_secret'), false);
+  assert.equal(Object.values(env).includes('re_live_key'), false);
 });

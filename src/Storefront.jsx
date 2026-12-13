@@ -1,9 +1,9 @@
 import { localizeCourseTitle } from './lesson-language.mjs';
-import { isRawUuid } from './catalog-display.mjs';
+import { isRawUuid, isUnsellableCourseUuid } from './catalog-display.mjs';
 import { coursePriceCents, ZELLE_DISCOUNT_PERCENT } from './pricing.mjs';
 import { educationNotice } from './education-notices.mjs';
 import { hourLocale } from './hour-copy.mjs';
-import { textMatchesQuery } from './search-text.mjs';
+import { searchAliasesForTopic, textMatchesQuery } from './search-text.mjs';
 import { zelleLocale } from './zelle-copy.mjs';
 import React, { useEffect, useState } from 'react';
 import { BookIcon, HeadphonesIcon } from './design/shared/Icons.jsx';
@@ -113,7 +113,7 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
       </div>}
       {!selected.demo && <p className="payment-assurance">{locale === 'es'
         ? 'La aceptación del tribunal no está garantizada. Si completas un curso pagado y un tribunal lo rechaza, solicita el reembolso en tu cuenta dentro de 30 días y adjunta la carta de rechazo. El equipo revisa la solicitud. Si se aprueba, se reembolsa el monto total pagado. '
-        : 'Court acceptance is not guaranteed. If you complete a paid course and a court rejects it, request a refund in your account within 30 days and include the rejection letter. Staff review the request. Approved requests refund the full amount paid. '}
+        : 'Court acceptance is not guaranteed. If you complete a paid course and a court rejects it, request a refund in your account within 30 days of the rejection and include the rejection letter. Staff review the request. Approved requests refund the full amount paid. '}
         <a href="/terms#refunds" onClick={event => { event.preventDefault(); onOpenPolicy('/terms#refunds'); }}>{locale === 'es' ? 'Términos de reembolso' : 'Refund terms'}</a>
       </p>}
     </div>}</div>
@@ -159,7 +159,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
   }, [activeTopic, term, catalog.length]);
   const groups = new Map();
   for (const course of catalog) {
-    if (isRawUuid(course.id)) continue;
+    if (isRawUuid(course.id) || isUnsellableCourseUuid(course.id, course.sellable)) continue;
     const name = course.demo ? course.title : categoryFor(course);
     if (!groups.has(name)) {
       groups.set(name, { name, label: t(name), courses: [] });
@@ -179,6 +179,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
     topic.name,
     storeText('en', topic.name),
     storeText('es', topic.name),
+    ...searchAliasesForTopic(topic.name),
     ...topic.courses.flatMap(course => [course.title, course.titleEs, course.description]),
   ], term));
   const current = term ? null : groups.get(activeTopic);
