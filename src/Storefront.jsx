@@ -118,7 +118,7 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours }) {
       <p>{hourLocale(locale).details}</p>
       <button type="button" className="link-action" onClick={onRequestCustomHours}>{hourLocale(locale).unlisted}</button>
       <strong>{t('Includes')}:</strong>
-      <ul>
+      <ul className="course-includes">
         <li>{t('Downloadable certificate with verification code')}</li>
         <li>{t('Ability to reprint the certificate anytime')}</li>
         <li>{t('Full refund if rejected by your supervising authority')}</li>

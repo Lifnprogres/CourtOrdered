@@ -90,7 +90,7 @@ export default function StorefrontSections({ locale = 'en', onOpenPortal, onAppl
           <p className="store-course-meta">{hours.range} · {es ? 'A tu ritmo · Lee o escucha · $1 por hora' : 'Self-paced · Read or listen · $1 per hour'}</p>
           <p>{es ? 'Este curso cubre habilidades prácticas para reconocer desencadenantes, manejar respuestas emocionales y comunicarse mejor bajo presión. Las lecciones incluyen lecturas o audios breves, participación cronometrada y preguntas de conocimiento.' : 'This course covers practical skills for recognizing triggers, managing emotional responses, and communicating more effectively under stress. Lessons include short readings or audio, timed engagement, and brief knowledge checks.'}</p>
           <p>{hours.details}</p>
-          <ul>{(es ? ['Certificado descargable con código de verificación', 'Opción de reimprimirlo cuando quieras', 'Reembolso total si tu autoridad supervisora lo rechaza'] : ['Downloadable certificate with verification code', 'Ability to reprint the certificate anytime', 'Full refund if rejected by your supervising authority']).map(item => <li key={item}>{item}</li>)}</ul>
+          <ul className="course-includes">{(es ? ['Certificado descargable con código de verificación', 'Opción de reimprimirlo cuando quieras', 'Reembolso total si tu autoridad supervisora lo rechaza'] : ['Downloadable certificate with verification code', 'Ability to reprint the certificate anytime', 'Full refund if rejected by your supervising authority']).map(item => <li key={item}>{item}</li>)}</ul>
         </article>
       </div>
     </section>

@@ -98,7 +98,7 @@ test('login, me, logout, google, and password reset avoid the state row lock', a
     const values = typeof config === 'string' ? [] : (config.values || []);
     queries.push({ pool: poolName, text, values, timeout: config?.query_timeout });
     if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(text) || /SET LOCAL lock_timeout/.test(text)) return { rowCount: 0, rows: [] };
-    if (/CREATE TABLE|CREATE INDEX/.test(text)) return { rowCount: 0, rows: [] };
+    if (/CREATE TABLE|CREATE INDEX|ALTER TABLE/.test(text)) return { rowCount: 0, rows: [] };
     if (/jsonb_typeof\(snapshot/.test(text)) {
       return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
     }
@@ -517,7 +517,7 @@ test('register and password reset share one snapshot transaction', async () => {
       if (text === 'ROLLBACK') tx = null;
       return { rowCount: 0, rows: [] };
     }
-    if (/CREATE TABLE|CREATE INDEX|jsonb_typeof\(snapshot/.test(text)) {
+    if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|jsonb_typeof\(snapshot/.test(text)) {
       if (/jsonb_typeof/.test(text)) {
         return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
       }

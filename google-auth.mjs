@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { apiErrorLogFields } from './api-error.mjs';
 
 const cookieName = 'co_google_flow';
 const flowLifetime = 10 * 60 * 1000;
@@ -16,6 +17,11 @@ export function googleRequestSkipsState(req) {
   return path === '/auth/google' && req.query?.link !== '1';
 }
 
+function safeProviderCode(value) {
+  const code = String(value || '').slice(0, 40);
+  return /^[a-z0-9_]+$/i.test(code) ? code : 'unknown';
+}
+
 export function mountGoogleAuth(app, { base, storage, throttle }) {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
@@ -25,6 +31,15 @@ export function mountGoogleAuth(app, { base, storage, throttle }) {
   const sign = value => crypto.createHmac('sha256', clientSecret).update(value).digest('base64url');
   const finish = (res, status) => res.redirect(303, '/?google=' + status);
   const sessionCookie = { httpOnly: true, secure: true, sameSite: 'lax', maxAge: sessionLifetime };
+
+  function reject(res, reason, extra = {}) {
+    const fields = { reason: String(reason).slice(0, 60) };
+    if (extra.name) fields.name = String(extra.name).slice(0, 80);
+    if (extra.code !== undefined && extra.code !== null && extra.code !== '') fields.code = String(extra.code).slice(0, 40);
+    if (Number.isInteger(extra.status)) fields.status = extra.status;
+    console.error('Google sign-in failed', fields);
+    return finish(res, 'failed');
+  }
 
   async function openSession(res, user) {
     const sessionToken = crypto.randomBytes(32).toString('hex');
@@ -57,13 +72,28 @@ export function mountGoogleAuth(app, { base, storage, throttle }) {
     res.clearCookie(cookieName, cookieOptions);
     if (!enabled) return finish(res, 'unavailable');
     try {
-      const match = (req.headers.cookie || '').match(/(?:^|; )co_google_flow=([\w-]+)\.([\w-]{43})(?:;|$)/);
-      if (!match || match[1].length > 1024 ||
-          !crypto.timingSafeEqual(Buffer.from(sign(match[1])), Buffer.from(match[2]))) return finish(res, 'failed');
-      const flow = JSON.parse(Buffer.from(match[1], 'base64url').toString());
-      if (flow.expires < Date.now() || req.query.state !== flow.state) return finish(res, 'failed');
-      if (req.query.error === 'access_denied') return finish(res, 'cancelled');
-      if (typeof req.query.code !== 'string' || req.query.code.length > 4096) return finish(res, 'failed');
+      const header = req.headers.cookie || '';
+      const hasFlow = /(?:^|; )co_google_flow=/.test(header);
+      const match = header.match(/(?:^|; )co_google_flow=([\w-]+)\.([\w-]{43})(?:;|$)/);
+      if (!match) return reject(res, hasFlow ? 'bad_signature' : 'missing_cookie');
+      if (match[1].length > 1024) return reject(res, 'bad_signature');
+      const expected = Buffer.from(sign(match[1]));
+      const actual = Buffer.from(match[2]);
+      if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return reject(res, 'bad_signature');
+      let flow;
+      try {
+        flow = JSON.parse(Buffer.from(match[1], 'base64url').toString());
+      } catch {
+        return reject(res, 'bad_signature');
+      }
+      if (!flow || typeof flow !== 'object') return reject(res, 'bad_signature');
+      if (!(Number(flow.expires) > Date.now())) return reject(res, 'expired_flow');
+      if (req.query.state !== flow.state) return reject(res, 'state_mismatch');
+      if (typeof req.query.error === 'string' && req.query.error) {
+        if (req.query.error === 'access_denied') return finish(res, 'cancelled');
+        return reject(res, 'provider_error', { code: safeProviderCode(req.query.error) });
+      }
+      if (typeof req.query.code !== 'string' || !req.query.code || req.query.code.length > 4096) return reject(res, 'missing_code');
 
       const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
         method: 'POST', signal: AbortSignal.timeout(7000), redirect: 'error',
@@ -72,18 +102,27 @@ export function mountGoogleAuth(app, { base, storage, throttle }) {
           redirect_uri: callback, grant_type: 'authorization_code', code_verifier: flow.verifier
         })
       });
-      if (!tokenResponse.ok) return finish(res, 'failed');
+      if (!tokenResponse.ok) {
+        const status = tokenResponse.status;
+        await tokenResponse.body?.cancel().catch(() => {});
+        return reject(res, 'token_exchange_failed', { status });
+      }
       const tokens = await tokenResponse.json();
-      if (typeof tokens.access_token !== 'string') return finish(res, 'failed');
+      if (typeof tokens.access_token !== 'string') return reject(res, 'token_exchange_failed', { status: tokenResponse.status });
       const profileResponse = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
         headers: { Authorization: 'Bearer ' + tokens.access_token },
         signal: AbortSignal.timeout(7000), redirect: 'error'
       });
-      if (!profileResponse.ok) return finish(res, 'failed');
+      if (!profileResponse.ok) {
+        const status = profileResponse.status;
+        await profileResponse.body?.cancel().catch(() => {});
+        return reject(res, 'userinfo_failed', { status });
+      }
       const profile = await profileResponse.json();
       const email = String(profile.email || '').trim().toLowerCase();
-      if (profile.email_verified !== true || typeof profile.sub !== 'string' || !profile.sub ||
-          profile.sub.length > 255 || email.length > 254 || !/^\S+@\S+\.\S+$/.test(email)) return finish(res, 'failed');
+      if (profile.email_verified !== true) return reject(res, 'unverified_email');
+      if (typeof profile.sub !== 'string' || !profile.sub || profile.sub.length > 255 ||
+          email.length > 254 || !/^\S+@\S+\.\S+$/.test(email)) return reject(res, 'invalid_profile');
 
       if (flow.linkUser) {
         const token = (req.headers.cookie || '').match(/(?:^|; )co=([a-f0-9]{64})(?:;|$)/)?.[1];
@@ -108,6 +147,7 @@ export function mountGoogleAuth(app, { base, storage, throttle }) {
           status = 'linked';
           await storage.upsertProfile(user);
         });
+        if (status === 'failed') return reject(res, 'callback_error');
         return finish(res, status);
       }
 
@@ -150,8 +190,10 @@ export function mountGoogleAuth(app, { base, storage, throttle }) {
       });
       if (sessionToken) res.cookie('co', sessionToken, sessionCookie);
       else if (status === 'success' && created) await openSession(res, created);
+      if (status === 'failed') return reject(res, 'callback_error');
       return finish(res, status);
-    } catch {
+    } catch (error) {
+      console.error('Google sign-in failed', { reason: 'callback_error', ...apiErrorLogFields(error, req) });
       return finish(res, 'failed');
     }
   });
