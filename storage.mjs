@@ -60,6 +60,68 @@ export function statementTimeoutLocalSql(ms) {
   return `SET LOCAL statement_timeout = '${ms}ms'`;
 }
 
+// PgBouncer rejects statement_timeout and idle_in_transaction_session_timeout
+// in the startup packet ("unsupported startup parameter"). Direct Postgres accepts them.
+export function startupParamsRejected(error) {
+  return /unsupported startup parameter/i.test(String(error?.message ?? ''));
+}
+
+function stripTimeoutStartup(pool) {
+  if (!pool?.options) return;
+  delete pool.options.statement_timeout;
+  delete pool.options.idle_in_transaction_session_timeout;
+}
+
+function retryRejectedTimeoutStartup(pool, poolName) {
+  if (!pool || typeof pool.connect !== 'function' || pool.__coTimeoutFallback) return pool;
+  const connect = pool.connect.bind(pool);
+  let warned = false;
+  function warnOnce() {
+    if (warned) return;
+    warned = true;
+    console.warn('PostgreSQL timeout startup params rejected', { pool: poolName });
+  }
+  function attempt(retried) {
+    return Promise.resolve()
+      .then(() => connect())
+      .catch(error => {
+        if (retried || !startupParamsRejected(error)) throw error;
+        stripTimeoutStartup(pool);
+        warnOnce();
+        return attempt(true);
+      });
+  }
+  pool.connect = function connectWithTimeoutFallback(callback) {
+    const promise = attempt(false);
+    if (typeof callback !== 'function') return promise;
+    promise.then(client => callback(null, client), error => callback(error));
+  };
+  pool.__coTimeoutFallback = true;
+  return pool;
+}
+
+function showSetting(result) {
+  const row = result?.rows?.[0];
+  if (!row || typeof row !== 'object') return null;
+  const value = Object.values(row)[0];
+  return typeof value === 'string' ? value : null;
+}
+
+async function logEffectiveTimeouts(targetPool, poolName) {
+  try {
+    const statement = await targetPool.query('SHOW statement_timeout');
+    const idle = await targetPool.query('SHOW idle_in_transaction_session_timeout');
+    console.log('PostgreSQL effective timeouts', {
+      pool: poolName,
+      statementTimeout: showSetting(statement),
+      idleInTransactionTimeout: showSetting(idle),
+    });
+  } catch {
+    // The message can include a connection string. Keep the pool name only.
+    console.error('PostgreSQL effective timeouts failed', { pool: poolName });
+  }
+}
+
 async function withLocalStatementTimeout(targetPool, ms, run, readOnly = false) {
   const client = await targetPool.connect();
   try {
@@ -532,7 +594,7 @@ export async function createStorage(file, initial, command, options = {}) {
     connection.searchParams.delete(option);
   }
   const ca = process.env.DATABASE_CA_CERT?.replaceAll('\\n', '\n');
-  function makePool(applicationName, max, statementMs, idleMs) {
+  async function makePool(applicationName, max, statementMs, idleMs) {
     const created = new Pool({
       connectionString: connection.href,
       max,
@@ -550,16 +612,17 @@ export async function createStorage(file, initial, command, options = {}) {
       statementTimeoutMs: statementMs,
       idleInTransactionMs: idleMs,
     });
-    return guardCheckedOutClients(created);
+    const pool = retryRejectedTimeoutStartup(guardCheckedOutClients(created), applicationName);
+    await logEffectiveTimeouts(pool, applicationName);
+    return pool;
   }
   // Writers hold a connection for the whole mutation. Readers use a different pool
   // so a FOR UPDATE transaction cannot consume every connection a GET needs.
-  // The write ceiling stays long enough for one courtordered_state snapshot
-  // rewrite, profileBackfillSql (client budget 20s), and CREATE INDEX IF NOT EXISTS
-  // on the user tables. Statements with a shorter client budget set their own
-  // SET LOCAL statement_timeout. The import inserts the whole snapshot once and
-  // uses a longer local budget than this ceiling.
-  const pool = makePool('courtordered', 4, timeouts.writeStatementMs, timeouts.writeIdleInTransactionMs);
+  // A real snapshot save is about 8–20s, worst plausible case about 45s. The 120s
+  // write ceiling stays above that. profileBackfillSql (client budget 20s) and
+  // CREATE INDEX IF NOT EXISTS on the user tables share it. Statements with a
+  // shorter client budget, or the one-shot import, set their own SET LOCAL.
+  const pool = await makePool('courtordered', 4, timeouts.writeStatementMs, timeouts.writeIdleInTransactionMs);
 
   // Require a deliberate import or initialization. A fresh deploy cannot silently start empty.
   if (command === 'db:import' || command === 'db:init') {
@@ -589,7 +652,7 @@ export async function createStorage(file, initial, command, options = {}) {
     return null;
   }
 
-  const readPool = makePool(
+  const readPool = await makePool(
     'courtordered-read', 6, timeouts.readStatementMs, timeouts.readIdleInTransactionMs,
   );
 

@@ -7,7 +7,7 @@ import express from 'express';
 import { apiErrorLogFields, handleApiError } from '../api-error.mjs';
 import { countErrorCode, postgresTimeoutName } from '../identity-log.mjs';
 import { handleServerError, httpErrorStatus, publicErrorCode } from '../server-error.mjs';
-import { createStorage, identityQueryTimeoutMs, resolvePostgresTimeouts, statementTimeoutLocalSql } from '../storage.mjs';
+import { createStorage, identityQueryTimeoutMs, resolvePostgresTimeouts, startupParamsRejected, statementTimeoutLocalSql } from '../storage.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 
@@ -19,8 +19,14 @@ function normalize(config, params) {
 function recordingPool() {
   const pools = [];
   const queries = [];
-  function answer(query) {
+  function answer(query, poolName) {
     const text = query.text;
+    if (text === 'SHOW statement_timeout') {
+      return { rowCount: 1, rows: [{ statement_timeout: poolName === 'courtordered' ? '2min' : '10s' }] };
+    }
+    if (text === 'SHOW idle_in_transaction_session_timeout') {
+      return { rowCount: 1, rows: [{ idle_in_transaction_session_timeout: poolName === 'courtordered' ? '90s' : '20s' }] };
+    }
     if (/^(BEGIN|COMMIT|ROLLBACK)( READ ONLY)?$/.test(text) || /^SET LOCAL /.test(text)) return { rowCount: 0, rows: [] };
     if (/CREATE TABLE|CREATE INDEX|ALTER TABLE/.test(text)) return { rowCount: 0, rows: [] };
     if (/INSERT INTO user_profiles/.test(text)) return { rowCount: 1, rows: [] };
@@ -48,7 +54,7 @@ function recordingPool() {
     query(config, params) {
       const query = normalize(config, params);
       queries.push({ pool: this.name, ...query });
-      return Promise.resolve(answer(query));
+      return Promise.resolve(answer(query, this.name));
     }
     async connect() {
       const pool = this;
@@ -56,7 +62,7 @@ function recordingPool() {
         query(config, params) {
           const query = normalize(config, params);
           queries.push({ pool: pool.name, ...query });
-          return Promise.resolve(answer(query));
+          return Promise.resolve(answer(query, pool.name));
         },
         release() {},
       };
@@ -156,6 +162,10 @@ test('pools set server timeouts above client read budgets and below multi-minute
       assert.ok(write.idle_in_transaction_session_timeout > 21_000);
       assert.equal(read.application_name, 'courtordered-read');
       assert.equal(write.application_name, 'courtordered');
+      assert.equal(recorded.queries.filter(query => query.text === 'SHOW statement_timeout' && query.pool === 'courtordered').length, 1);
+      assert.equal(recorded.queries.filter(query => query.text === 'SHOW idle_in_transaction_session_timeout' && query.pool === 'courtordered').length, 1);
+      assert.equal(recorded.queries.filter(query => query.text === 'SHOW statement_timeout' && query.pool === 'courtordered-read').length, 1);
+      assert.equal(recorded.queries.filter(query => query.text === 'SHOW idle_in_transaction_session_timeout' && query.pool === 'courtordered-read').length, 1);
 
       const backfill = recorded.queries.find(query => /INSERT INTO user_profiles/.test(query.text) && /jsonb_each/.test(query.text));
       assert.equal(backfill.pool, 'courtordered');
@@ -215,11 +225,12 @@ test('pools set server timeouts above client read budgets and below multi-minute
       await storage?.close();
     }
   });
-  assert.deepEqual(logged.map(entry => entry.fields), [
-    { pool: 'courtordered', statementTimeoutMs: 120_000, idleInTransactionMs: 90_000 },
-    { pool: 'courtordered-read', statementTimeoutMs: 10_000, idleInTransactionMs: 20_000 },
+  assert.deepEqual(logged, [
+    { message: 'PostgreSQL pool timeouts', fields: { pool: 'courtordered', statementTimeoutMs: 120_000, idleInTransactionMs: 90_000 } },
+    { message: 'PostgreSQL effective timeouts', fields: { pool: 'courtordered', statementTimeout: '2min', idleInTransactionTimeout: '90s' } },
+    { message: 'PostgreSQL pool timeouts', fields: { pool: 'courtordered-read', statementTimeoutMs: 10_000, idleInTransactionMs: 20_000 } },
+    { message: 'PostgreSQL effective timeouts', fields: { pool: 'courtordered-read', statementTimeout: '10s', idleInTransactionTimeout: '20s' } },
   ]);
-  assert.equal(logged.every(entry => entry.message === 'PostgreSQL pool timeouts'), true);
   assert.equal(JSON.stringify(logged).includes('postgres://'), false);
   assert.equal(JSON.stringify(logged).includes('courtordered:courtordered'), false);
 });
@@ -366,6 +377,219 @@ test('SQLSTATE 57014 maps to a statement timeout instead of a generic 500', asyn
     await new Promise(resolve => pageServer.close(resolve));
   }
 });
+
+test('a pooler that rejects timeout startup params is retried once and the site still starts', async () => {
+  assert.equal(startupParamsRejected(new Error('unsupported startup parameter: statement_timeout')), true);
+  assert.equal(startupParamsRejected(new Error('unsupported startup parameter: idle_in_transaction_session_timeout postgres://courtordered:secret@db/courtordered')), true);
+  assert.equal(startupParamsRejected(new Error('password authentication failed')), false);
+  assert.equal(startupParamsRejected(new Error('Connection terminated unexpectedly')), false);
+
+  const attempts = [];
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (message, fields) => warnings.push({ message, fields });
+  const originalLog = console.log;
+  console.log = () => {};
+  class Pool {
+    constructor(config) {
+      this.options = config;
+      this.name = config.application_name;
+    }
+    on() {}
+    async end() { this.ended = true; }
+    connect(callback) {
+      const rejected = this.options.statement_timeout != null || this.options.idle_in_transaction_session_timeout != null;
+      attempts.push({
+        pool: this.options.application_name,
+        application_name: this.options.application_name,
+        statement_timeout: this.options.statement_timeout,
+        idle_in_transaction_session_timeout: this.options.idle_in_transaction_session_timeout,
+      });
+      const finish = (error, client) => {
+        if (typeof callback === 'function') {
+          callback(error, client);
+          return;
+        }
+        return error ? Promise.reject(error) : Promise.resolve(client);
+      };
+      if (rejected) return finish(new Error('unsupported startup parameter: statement_timeout postgres://courtordered:secret@db/courtordered'));
+      return finish(null, {
+        query: (config, params) => Promise.resolve(startupAnswer(normalize(config, params))),
+        release() {},
+        on() {},
+        removeListener() {},
+      });
+    }
+    query(config, params) {
+      return this.connect().then(client => client.query(config, params).finally(() => client.release()));
+    }
+  }
+
+  let storage;
+  await withDatabase(async () => {
+    try {
+      storage = await createStorage(path.join(os.tmpdir(), 'co-startup-param-retry.json'), {
+        users: {}, sessions: {}, courses: {}, orders: {},
+      }, undefined, { Pool });
+      assert.ok(storage.pool);
+      assert.ok(storage.readPool);
+      const writeAttempts = attempts.filter(attempt => attempt.pool === 'courtordered');
+      const readAttempts = attempts.filter(attempt => attempt.pool === 'courtordered-read');
+      assert.equal(writeAttempts[0].statement_timeout, 120_000);
+      assert.equal(writeAttempts[0].idle_in_transaction_session_timeout, 90_000);
+      assert.equal(writeAttempts[0].application_name, 'courtordered');
+      assert.equal(writeAttempts[1].statement_timeout, undefined);
+      assert.equal(writeAttempts[1].idle_in_transaction_session_timeout, undefined);
+      assert.equal(writeAttempts[1].application_name, 'courtordered');
+      assert.equal(readAttempts[0].application_name, 'courtordered-read');
+      assert.equal(readAttempts[0].statement_timeout, 10_000);
+      assert.equal(readAttempts[1].statement_timeout, undefined);
+      assert.equal(readAttempts[1].application_name, 'courtordered-read');
+      const before = attempts.length;
+      const client = await storage.pool.connect();
+      client.release();
+      assert.equal(attempts.length, before + 1);
+      assert.equal(attempts.at(-1).statement_timeout, undefined);
+      assert.equal(attempts.at(-1).application_name, 'courtordered');
+      await new Promise((resolve, reject) => {
+        storage.readPool.connect((error, connected) => {
+          if (error) reject(error);
+          else {
+            connected.release();
+            resolve();
+          }
+        });
+      });
+    } finally {
+      console.warn = originalWarn;
+      console.log = originalLog;
+      await storage?.close();
+    }
+  });
+  assert.deepEqual(warnings, [
+    { message: 'PostgreSQL timeout startup params rejected', fields: { pool: 'courtordered' } },
+    { message: 'PostgreSQL timeout startup params rejected', fields: { pool: 'courtordered-read' } },
+  ]);
+  assert.equal(JSON.stringify(warnings).includes('secret'), false);
+  assert.equal(JSON.stringify(warnings).includes('postgres://'), false);
+  assert.equal(warnings.length, 2);
+});
+
+test('a connection error that is not a startup-parameter rejection is not retried', async () => {
+  const attempts = [];
+  const warnings = [];
+  const originalWarn = console.warn;
+  const originalLog = console.log;
+  const originalError = console.error;
+  console.warn = (message, fields) => warnings.push({ message, fields });
+  console.log = () => {};
+  console.error = () => {};
+  class Pool {
+    constructor(config) { this.options = config; }
+    on() {}
+    async end() {}
+    connect(callback) {
+      attempts.push({
+        statement_timeout: this.options.statement_timeout,
+        idle_in_transaction_session_timeout: this.options.idle_in_transaction_session_timeout,
+        application_name: this.options.application_name,
+      });
+      const error = new Error('password authentication failed');
+      if (typeof callback === 'function') {
+        callback(error);
+        return;
+      }
+      return Promise.reject(error);
+    }
+    query(config, params) {
+      return this.connect().then(client => client.query(config, params));
+    }
+  }
+  await withDatabase(async () => {
+    try {
+      await assert.rejects(() => createStorage(path.join(os.tmpdir(), 'co-startup-auth.json'), {
+        users: {}, sessions: {}, courses: {}, orders: {},
+      }, undefined, { Pool }), /password authentication failed/);
+    } finally {
+      console.warn = originalWarn;
+      console.log = originalLog;
+      console.error = originalError;
+    }
+  });
+  assert.ok(attempts.length >= 1);
+  const writes = attempts.filter(attempt => attempt.application_name === 'courtordered');
+  const reads = attempts.filter(attempt => attempt.application_name === 'courtordered-read');
+  assert.ok(writes.length >= 1);
+  assert.equal(writes.every(attempt => attempt.statement_timeout === 120_000 && attempt.idle_in_transaction_session_timeout === 90_000), true);
+  assert.equal(reads.every(attempt => attempt.statement_timeout === 10_000 && attempt.idle_in_transaction_session_timeout === 20_000), true);
+  assert.deepEqual(warnings, []);
+});
+
+test('SHOW failures are logged with the pool name and do not stop startup', async () => {
+  const errors = [];
+  const logged = [];
+  const originalError = console.error;
+  const originalLog = console.log;
+  console.error = (message, fields) => errors.push({ message, fields });
+  console.log = (message, fields) => logged.push({ message, fields });
+  class Pool {
+    constructor(config) {
+      this.options = config;
+      this.name = config.application_name;
+    }
+    on() {}
+    async end() {}
+    query(config) {
+      const text = typeof config === 'string' ? config : config.text;
+      if (text === 'SHOW statement_timeout' || text === 'SHOW idle_in_transaction_session_timeout') {
+        throw new Error('SHOW failed postgres://courtordered:secret@db/courtordered');
+      }
+      return Promise.resolve(startupAnswer(normalize(config)));
+    }
+    async connect() {
+      return { query: config => this.query(config), release() {} };
+    }
+  }
+  let storage;
+  await withDatabase(async () => {
+    try {
+      storage = await createStorage(path.join(os.tmpdir(), 'co-show-failed.json'), {
+        users: {}, sessions: {}, courses: {}, orders: {},
+      }, undefined, { Pool });
+      assert.ok(storage.readPool);
+      assert.deepEqual(await storage.readCourses([]), []);
+    } finally {
+      console.error = originalError;
+      console.log = originalLog;
+      await storage?.close();
+    }
+  });
+  assert.deepEqual(errors, [
+    { message: 'PostgreSQL effective timeouts failed', fields: { pool: 'courtordered' } },
+    { message: 'PostgreSQL effective timeouts failed', fields: { pool: 'courtordered-read' } },
+  ]);
+  assert.equal(JSON.stringify(errors).includes('secret'), false);
+  assert.equal(JSON.stringify(errors).includes('postgres://'), false);
+  assert.equal(logged.some(entry => entry.message === 'PostgreSQL effective timeouts'), false);
+  assert.equal(logged.filter(entry => entry.message === 'PostgreSQL pool timeouts').length, 2);
+});
+
+function startupAnswer(query) {
+  const text = query.text;
+  if (/^(BEGIN|COMMIT|ROLLBACK)( READ ONLY)?$/.test(text) || /^SET LOCAL /.test(text)) return { rowCount: 0, rows: [] };
+  if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|INSERT INTO user_profiles/.test(text)) return { rowCount: 1, rows: [] };
+  if (/jsonb_typeof\(snapshot/.test(text)) {
+    return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
+  }
+  if (/SELECT snapshot FROM/.test(text)) {
+    return { rowCount: 1, rows: [{ snapshot: { users: {}, sessions: {}, courses: {}, orders: {} } }] };
+  }
+  if (text === 'SHOW statement_timeout') return { rowCount: 1, rows: [{ statement_timeout: '0' }] };
+  if (text === 'SHOW idle_in_transaction_session_timeout') {
+    return { rowCount: 1, rows: [{ idle_in_transaction_session_timeout: '0' }] };
+  }
+  throw new Error('unexpected startup query: ' + text);
+}
 
 test('advisory locks stay non-blocking and existing transaction timeouts stay in place', () => {
   const wavenet = fs.readFileSync(path.join(root, 'wavenet-batch.mjs'), 'utf8');

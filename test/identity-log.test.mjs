@@ -196,6 +196,9 @@ test('identity counts run on the read pool after profile backfill settles', asyn
       }
     }
     function answer(text) {
+      if (text === 'SHOW statement_timeout' || text === 'SHOW idle_in_transaction_session_timeout') {
+        return { rowCount: 1, rows: [{ [text.slice(5)]: '0' }] };
+      }
       if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|INSERT INTO user_profiles/.test(text)) return { rowCount: 1, rows: [] };
       if (/jsonb_typeof\(snapshot/.test(text)) {
         return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
@@ -260,6 +263,9 @@ function identityPool(state) {
   function answer(poolName, config) {
     const text = queryText(config);
     queries.push({ pool: poolName, text, timeout: config?.query_timeout, values: config?.values });
+    if (text === 'SHOW statement_timeout' || text === 'SHOW idle_in_transaction_session_timeout') {
+      return { rowCount: 1, rows: [{ [text.slice(5)]: '0' }] };
+    }
     if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|INSERT INTO user_profiles/.test(text)) return { rowCount: 1, rows: [] };
     if (/jsonb_typeof\(snapshot/.test(text)) {
       return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
