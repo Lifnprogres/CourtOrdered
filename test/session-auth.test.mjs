@@ -97,7 +97,10 @@ test('login, me, logout, google, and password reset avoid the state row lock', a
     const text = queryText(config);
     const values = typeof config === 'string' ? [] : (config.values || []);
     queries.push({ pool: poolName, text, values, timeout: config?.query_timeout });
-    if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(text) || /SET LOCAL lock_timeout/.test(text)) return { rowCount: 0, rows: [] };
+    if (text === 'SHOW statement_timeout' || text === 'SHOW idle_in_transaction_session_timeout') {
+      return { rowCount: 1, rows: [{ [text.slice(5)]: '0' }] };
+    }
+    if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(text) || /SET LOCAL (lock_timeout|statement_timeout)/.test(text)) return { rowCount: 0, rows: [] };
     if (/CREATE TABLE|CREATE INDEX|ALTER TABLE/.test(text)) return { rowCount: 0, rows: [] };
     if (/jsonb_typeof\(snapshot/.test(text)) {
       return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
@@ -500,6 +503,9 @@ test('register and password reset share one snapshot transaction', async () => {
   function answer(config, transactional) {
     const { text, values } = normalize(config);
     queries.push(text);
+    if (text === 'SHOW statement_timeout' || text === 'SHOW idle_in_transaction_session_timeout') {
+      return { rowCount: 1, rows: [{ [text.slice(5)]: '0' }] };
+    }
     const visible = transactional && tx ? tx : committed;
     if (text === 'BEGIN') {
       tx = { profiles: new Map(committed.profiles), sessions: new Map(committed.sessions) };
@@ -513,7 +519,7 @@ test('register and password reset share one snapshot transaction', async () => {
       tx = null;
       return { rowCount: 0, rows: [] };
     }
-    if (text === 'ROLLBACK' || /SET LOCAL lock_timeout/.test(text)) {
+    if (text === 'ROLLBACK' || /SET LOCAL (lock_timeout|statement_timeout)/.test(text)) {
       if (text === 'ROLLBACK') tx = null;
       return { rowCount: 0, rows: [] };
     }

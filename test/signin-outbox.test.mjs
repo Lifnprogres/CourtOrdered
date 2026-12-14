@@ -120,7 +120,10 @@ test('empty email polls and google failures log safe reasons without locking sta
     const text = queryText(config);
     const values = typeof config === 'string' ? [] : (config.values || []);
     queries.push(text);
-    if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(text) || /SET LOCAL lock_timeout/.test(text)) return { rowCount: 0, rows: [] };
+    if (text === 'SHOW statement_timeout' || text === 'SHOW idle_in_transaction_session_timeout') {
+      return { rowCount: 1, rows: [{ [text.slice(5)]: '0' }] };
+    }
+    if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(text) || /SET LOCAL (lock_timeout|statement_timeout)/.test(text)) return { rowCount: 0, rows: [] };
     if (/CREATE TABLE|CREATE INDEX|ALTER TABLE/.test(text)) return { rowCount: 0, rows: [] };
     if (/jsonb_typeof\(snapshot -> 'users'\)/.test(text)) {
       return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };

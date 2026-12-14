@@ -87,7 +87,7 @@ test('startup count SQL is read-only and the log keeps only integer counts', asy
   });
   assert.equal(identityCountsFromRow({ ...poisoned, user_sessions: 'ada@example.com' }), null);
   assert.equal(identityCountsFromRow({ ...poisoned, active_user_sessions: -1 }), null);
-  assert.equal(countErrorCode(Object.assign(new Error('canceling statement for ada@example.com'), { code: '57014' })), '57014');
+  assert.equal(countErrorCode(Object.assign(new Error('canceling statement for ada@example.com'), { code: '57014' })), 'STATEMENT_TIMEOUT');
   assert.equal(countErrorCode(new Error('Query read timeout')), 'QUERY_READ_TIMEOUT');
   assert.equal(countErrorCode(Object.assign(new Error('nope'), { code: 'ada@example.com' })), 'unknown');
 
@@ -162,7 +162,7 @@ test('a failed startup count logs only an error code', async () => {
     assert.equal(logged.entries.length, 0);
     assert.equal(failed.entries.length, 1);
     assert.equal(failed.entries[0].message, 'Identity read counts failed');
-    assert.deepEqual(failed.entries[0].fields, { code: '57014' });
+    assert.deepEqual(failed.entries[0].fields, { code: 'STATEMENT_TIMEOUT' });
     const serialized = JSON.stringify(failed.entries);
     assert.equal(serialized.includes(secret), false);
     assert.equal(serialized.includes(token), false);
@@ -196,6 +196,9 @@ test('identity counts run on the read pool after profile backfill settles', asyn
       }
     }
     function answer(text) {
+      if (text === 'SHOW statement_timeout' || text === 'SHOW idle_in_transaction_session_timeout') {
+        return { rowCount: 1, rows: [{ [text.slice(5)]: '0' }] };
+      }
       if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|INSERT INTO user_profiles/.test(text)) return { rowCount: 1, rows: [] };
       if (/jsonb_typeof\(snapshot/.test(text)) {
         return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
@@ -238,8 +241,9 @@ test('identity counts run on the read pool after profile backfill settles', asyn
         'COMMIT',
       ]);
       assert.equal(queries.slice(countAt - 2, countAt + 2).every(query => query.pool === 'courtordered-read'), true);
-      assert.equal(logged.entries[0].message, 'Identity read counts');
-      assert.deepEqual(logged.entries[0].fields, {
+      const countsLog = logged.entries.find(entry => entry.message === 'Identity read counts');
+      assert.ok(countsLog);
+      assert.deepEqual(countsLog.fields, {
         legacySnapshotSessions: 1,
         usersMissingProfile: 2,
         userSessions: 3,
@@ -259,6 +263,9 @@ function identityPool(state) {
   function answer(poolName, config) {
     const text = queryText(config);
     queries.push({ pool: poolName, text, timeout: config?.query_timeout, values: config?.values });
+    if (text === 'SHOW statement_timeout' || text === 'SHOW idle_in_transaction_session_timeout') {
+      return { rowCount: 1, rows: [{ [text.slice(5)]: '0' }] };
+    }
     if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|INSERT INTO user_profiles/.test(text)) return { rowCount: 1, rows: [] };
     if (/jsonb_typeof\(snapshot/.test(text)) {
       return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
@@ -783,7 +790,8 @@ test('the server starts listening before the background count and does not chang
   const counts = listen.indexOf('logIdentityReadCounts');
   assert.ok(running > 0);
   assert.ok(counts > running);
-  assert.match(listen, /setImmediate\(\(\) => \{\s*void storage\.logIdentityReadCounts\?\.\(\);\s*\}\)/);
+  assert.match(listen, /setImmediate\(\(\) => \{\s*void storage\.logEffectiveTimeouts\?\.\(\);\s*void storage\.logIdentityReadCounts\?\.\(\);\s*\}\)/);
+  assert.ok(listen.indexOf('logEffectiveTimeouts') > running);
   assert.equal(server.split("app.get('/api/me'").length - 1, 1);
   assert.match(server, /res\.json\(await storage\.readIdentity\(token\)\)/);
   const backfill = storage.indexOf('profileBackfillSql');

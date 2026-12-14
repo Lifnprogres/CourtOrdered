@@ -19,6 +19,23 @@ const driverCodes = new Map([
   ['Connection terminated due to connection timeout', 'POOL_CONNECT_TIMEOUT'],
   ['Query read timeout', 'QUERY_READ_TIMEOUT'],
 ]);
+const statementTimeoutMessage = 'canceling statement due to statement timeout';
+const idleTransactionMessage = 'terminating connection due to idle-in-transaction timeout';
+
+// 57014 is Postgres query_canceled. statement_timeout uses that SQLSTATE, and node-pg
+// surfaces it as error.code. Name it the same way client read timeouts are named so
+// API logs are not a raw SQLSTATE on a generic 500.
+export function postgresTimeoutName(error) {
+  const code = typeof error?.code === 'string' ? error.code : '';
+  const message = String(error?.message ?? '');
+  if (code === '57014' || message === statementTimeoutMessage || message.startsWith(statementTimeoutMessage)) {
+    return 'STATEMENT_TIMEOUT';
+  }
+  if (code === '25P03' || message === idleTransactionMessage || message.startsWith(idleTransactionMessage)) {
+    return 'IDLE_IN_TRANSACTION_TIMEOUT';
+  }
+  return '';
+}
 
 function emptyFallback() {
   return { count: 0, foundCount: 0, missingCount: 0, lastLog: 0 };
@@ -312,6 +329,8 @@ export function identityCountsFromRow(row) {
 }
 
 export function countErrorCode(error) {
+  const named = postgresTimeoutName(error);
+  if (named) return named;
   const code = error?.code;
   if (typeof code === 'string' && safeErrorCode.test(code)) return code;
   const message = String(error?.message ?? '');

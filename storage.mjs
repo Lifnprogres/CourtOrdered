@@ -15,6 +15,143 @@ const catalogFields = [
 export const identityQueryTimeoutMs = 8000;
 const snapshotReadTimeoutMs = 8000;
 
+// Milliseconds. Optional env overrides are read only when set; nothing in the app
+// spec or DigitalOcean database parameters has to change. Allowed range is
+// 1000–600000. Invalid values keep the default.
+//   PG_READ_STATEMENT_TIMEOUT_MS                 default 10000
+//   PG_WRITE_STATEMENT_TIMEOUT_MS                default 120000
+//   PG_READ_IDLE_IN_TRANSACTION_TIMEOUT_MS       default 20000
+//   PG_WRITE_IDLE_IN_TRANSACTION_TIMEOUT_MS      default 90000
+//   PG_READ_COURSE_STATEMENT_TIMEOUT_MS          default 15000
+//   PG_NARRATION_STATEMENT_TIMEOUT_MS            default 25000
+//   PG_LEGACY_SESSION_STATEMENT_TIMEOUT_MS       default 10000
+//   PG_IMPORT_STATEMENT_TIMEOUT_MS               default 180000
+const timeoutFloorMs = 1000;
+const timeoutCeilingMs = 600_000;
+const timeoutDefaults = {
+  readStatementMs: ['PG_READ_STATEMENT_TIMEOUT_MS', 10_000],
+  writeStatementMs: ['PG_WRITE_STATEMENT_TIMEOUT_MS', 120_000],
+  readIdleInTransactionMs: ['PG_READ_IDLE_IN_TRANSACTION_TIMEOUT_MS', 20_000],
+  writeIdleInTransactionMs: ['PG_WRITE_IDLE_IN_TRANSACTION_TIMEOUT_MS', 90_000],
+  readCourseStatementMs: ['PG_READ_COURSE_STATEMENT_TIMEOUT_MS', 15_000],
+  narrationStatementMs: ['PG_NARRATION_STATEMENT_TIMEOUT_MS', 25_000],
+  legacySessionStatementMs: ['PG_LEGACY_SESSION_STATEMENT_TIMEOUT_MS', 10_000],
+  importStatementMs: ['PG_IMPORT_STATEMENT_TIMEOUT_MS', 180_000],
+};
+
+function readTimeoutMs(raw, fallback) {
+  if (typeof raw !== 'string' || !/^[1-9][0-9]*$/.test(raw)) return fallback;
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < timeoutFloorMs || value > timeoutCeilingMs) return fallback;
+  return value;
+}
+
+export function resolvePostgresTimeouts(env = process.env) {
+  const resolved = {};
+  for (const [key, [name, fallback]] of Object.entries(timeoutDefaults)) {
+    resolved[key] = readTimeoutMs(env?.[name], fallback);
+  }
+  return resolved;
+}
+
+export function statementTimeoutLocalSql(ms) {
+  if (!Number.isSafeInteger(ms) || ms < 1) throw new Error('Invalid statement timeout');
+  if (ms % 1000 === 0) return `SET LOCAL statement_timeout = '${ms / 1000}s'`;
+  return `SET LOCAL statement_timeout = '${ms}ms'`;
+}
+
+// PgBouncer rejects statement_timeout and idle_in_transaction_session_timeout
+// in the startup packet ("unsupported startup parameter"). Direct Postgres accepts them.
+export function startupParamsRejected(error) {
+  return /unsupported startup parameter/i.test(String(error?.message ?? ''));
+}
+
+function stripTimeoutStartup(pool) {
+  if (!pool?.options) return;
+  delete pool.options.statement_timeout;
+  delete pool.options.idle_in_transaction_session_timeout;
+}
+
+function retryRejectedTimeoutStartup(pool, poolName) {
+  if (!pool || typeof pool.connect !== 'function' || pool.__coTimeoutFallback) return pool;
+  const connect = pool.connect.bind(pool);
+  let warned = false;
+  function warnOnce() {
+    if (warned) return;
+    warned = true;
+    console.warn('PostgreSQL timeout startup params rejected', { pool: poolName });
+  }
+  function attempt(retried) {
+    return Promise.resolve()
+      .then(() => connect())
+      .catch(error => {
+        if (retried || !startupParamsRejected(error)) throw error;
+        stripTimeoutStartup(pool);
+        warnOnce();
+        return attempt(true);
+      });
+  }
+  pool.connect = function connectWithTimeoutFallback(callback) {
+    if (typeof callback !== 'function') return attempt(false);
+    return connect((error, client, done) => {
+      if (!error || !startupParamsRejected(error)) return callback(error, client, done);
+      stripTimeoutStartup(pool);
+      warnOnce();
+      return connect(callback);
+    });
+  };
+  pool.__coTimeoutFallback = true;
+  return pool;
+}
+
+function showSetting(result) {
+  const row = result?.rows?.[0];
+  if (!row || typeof row !== 'object') return null;
+  const value = Object.values(row)[0];
+  return typeof value === 'string' ? value : null;
+}
+
+const effectiveTimeoutQueryMs = 3000;
+
+function showTimeoutQuery(name) {
+  return { text: 'SHOW ' + name, query_timeout: effectiveTimeoutQueryMs };
+}
+
+async function probeEffectiveTimeouts(targetPool, poolName) {
+  try {
+    const statement = await targetPool.query(showTimeoutQuery('statement_timeout'));
+    const idle = await targetPool.query(showTimeoutQuery('idle_in_transaction_session_timeout'));
+    console.log('PostgreSQL effective timeouts', {
+      pool: poolName,
+      statementTimeout: showSetting(statement),
+      idleInTransactionTimeout: showSetting(idle),
+    });
+  } catch {
+    // The message can include a connection string. Keep the pool name only.
+    console.error('PostgreSQL effective timeouts failed', { pool: poolName });
+  }
+}
+
+async function withLocalStatementTimeout(targetPool, ms, run, readOnly = false) {
+  const client = await targetPool.connect();
+  try {
+    await client.query(readOnly ? 'BEGIN READ ONLY' : 'BEGIN');
+    await client.query(statementTimeoutLocalSql(ms));
+    const result = await run(client);
+    await client.query('COMMIT');
+    client.release();
+    return result;
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+      client.release();
+    } catch {
+      client.release(error);
+    }
+    throw error;
+  }
+}
+
 export const identityReadSql = `SELECT profile.name, profile.email, profile.admin, profile.google_linked
   FROM ${table}
   CROSS JOIN LATERAL (
@@ -460,26 +597,40 @@ export async function createStorage(file, initial, command, options = {}) {
   }
 
   const { Pool } = options.Pool ? { Pool: options.Pool } : await import('pg');
+  const timeouts = resolvePostgresTimeouts(options.env || process.env);
   const connection = new URL(url);
   // pg connection-string SSL options otherwise override certificate validation.
   for (const option of ['ssl', 'sslmode', 'sslcert', 'sslkey', 'sslrootcert']) {
     connection.searchParams.delete(option);
   }
   const ca = process.env.DATABASE_CA_CERT?.replaceAll('\\n', '\n');
-  function makePool(applicationName, max) {
+  function makePool(applicationName, max, statementMs, idleMs) {
     const created = new Pool({
       connectionString: connection.href,
       max,
       connectionTimeoutMillis: 5000,
+      // Startup parameters, in milliseconds. Postgres cancels the statement or
+      // the idle transaction itself. node-pg query_timeout only stops waiting.
+      statement_timeout: statementMs,
+      idle_in_transaction_session_timeout: idleMs,
       ssl: { rejectUnauthorized: true, ca },
       application_name: applicationName,
     });
     created.on('error', () => console.error('Idle PostgreSQL connection failed'));
-    return guardCheckedOutClients(created);
+    console.log('PostgreSQL pool timeouts', {
+      pool: applicationName,
+      statementTimeoutMs: statementMs,
+      idleInTransactionMs: idleMs,
+    });
+    return retryRejectedTimeoutStartup(guardCheckedOutClients(created), applicationName);
   }
   // Writers hold a connection for the whole mutation. Readers use a different pool
   // so a FOR UPDATE transaction cannot consume every connection a GET needs.
-  const pool = makePool('courtordered', 4);
+  // A real snapshot save is about 8–20s, worst plausible case about 45s. The 120s
+  // write ceiling stays above that. profileBackfillSql (client budget 20s) and
+  // CREATE INDEX IF NOT EXISTS on the user tables share it. Statements with a
+  // shorter client budget, or the one-shot import, set their own SET LOCAL.
+  const pool = makePool('courtordered', 4, timeouts.writeStatementMs, timeouts.writeIdleInTransactionMs);
 
   // Require a deliberate import or initialization. A fresh deploy cannot silently start empty.
   if (command === 'db:import' || command === 'db:init') {
@@ -495,9 +646,9 @@ export async function createStorage(file, initial, command, options = {}) {
       await pool.query(emailOutboxHtmlSql);
       for (const indexSql of sessionIndexSql) await pool.query(indexSql);
       await pool.query(emailOutboxIndexSql);
-      const result = await pool.query(
+      const result = await withLocalStatementTimeout(pool, timeouts.importStatementMs, client => client.query(
         `INSERT INTO ${table} (id, snapshot) VALUES (1, $1) ON CONFLICT DO NOTHING`, [snapshot],
-      );
+      ));
       if (!result.rowCount) throw new Error('PostgreSQL state already exists; nothing overwritten');
       console.log('Initialized PostgreSQL with record counts', Object.fromEntries(
         Object.entries(snapshot).filter(([, value]) => value && typeof value === 'object')
@@ -509,7 +660,9 @@ export async function createStorage(file, initial, command, options = {}) {
     return null;
   }
 
-  const readPool = makePool('courtordered-read', 6);
+  const readPool = makePool(
+    'courtordered-read', 6, timeouts.readStatementMs, timeouts.readIdleInTransactionMs,
+  );
 
   async function read(client, lock = false) {
     const text = `SELECT snapshot FROM ${table} WHERE id = 1${lock ? ' FOR UPDATE' : ''}`;
@@ -606,6 +759,7 @@ export async function createStorage(file, initial, command, options = {}) {
     try {
       await client.query('BEGIN');
       await client.query("SET LOCAL lock_timeout = '5s'");
+      await client.query(statementTimeoutLocalSql(timeouts.legacySessionStatementMs));
       const result = await client.query({
         text: `UPDATE ${table}
           SET snapshot = snapshot #- ARRAY['sessions', $1::text]
@@ -979,6 +1133,9 @@ export async function createStorage(file, initial, command, options = {}) {
     try {
       await client.query('BEGIN');
       await client.query("SET LOCAL lock_timeout = '5s'");
+      // Startup parameters may have been rejected by a pooler. Set the write
+      // ceiling inside the transaction so a snapshot rewrite still cannot run on.
+      await client.query(statementTimeoutLocalSql(timeouts.writeStatementMs));
       const context = { snapshot: await read(client, true), dirty: false, failed: false, client };
       await scope.run(context, work);
       if (context.failed) {
@@ -1062,6 +1219,10 @@ export async function createStorage(file, initial, command, options = {}) {
     tickOrder,
     purgeFailedEmails,
     logIdentityReadCounts: () => profileBackfillSettled ? emitIdentityReadCounts(readPool) : Promise.resolve(),
+    logEffectiveTimeouts: () => Promise.all([
+      probeEffectiveTimeouts(pool, 'courtordered'),
+      probeEffectiveTimeouts(readPool, 'courtordered-read'),
+    ]),
     createSession,
     getSession,
     deleteSession,
@@ -1080,13 +1241,16 @@ export async function createStorage(file, initial, command, options = {}) {
     resolveUser,
     async readCourses(ids) {
       if (!ids.length) return [];
-      const { rows } = await readPool.query({
+      // The read pool cancels at readStatementMs, just above the 8s identity
+      // budget. This read's client budget is 12s, so the server limit has to
+      // sit above that or a legitimate course load is cancelled first.
+      const { rows } = await withLocalStatementTimeout(readPool, timeouts.readCourseStatementMs, client => client.query({
         text: `SELECT course.value FROM ${table}
           CROSS JOIN LATERAL jsonb_each(snapshot -> 'courses') AS course
           WHERE id = 1 AND course.key = ANY($1::text[])`,
         values: [ids],
         query_timeout: 12000,
-      });
+      }), true);
       return rows.map(row => row.value);
     },
     async attachGoogleNarration(course, files) {
@@ -1096,7 +1260,7 @@ export async function createStorage(file, initial, command, options = {}) {
       const lessons = course.lessons.map((lesson, index) => ({
         ...lesson, narration: { ...lesson.narration, googleFemale: files[index] },
       }));
-      const { rowCount } = await pool.query({
+      const { rowCount } = await withLocalStatementTimeout(pool, timeouts.narrationStatementMs, client => client.query({
         text: `UPDATE ${table} AS state
           SET snapshot = jsonb_set(
             jsonb_set(state.snapshot, ARRAY['courses', $1::text, 'lessons'], $3::jsonb, false),
@@ -1128,7 +1292,7 @@ export async function createStorage(file, initial, command, options = {}) {
             AND state.snapshot #> ARRAY['courses', $1, 'salesPaused'] IS DISTINCT FROM 'true'::jsonb`,
         values: [course.id, JSON.stringify(course.lessons), JSON.stringify(lessons), JSON.stringify(tracks)],
         query_timeout: 20000,
-      });
+      }));
       return rowCount === 1;
     },
     readUnlocked: fn => withSnapshot(false, () => fn(scope.getStore().snapshot)),

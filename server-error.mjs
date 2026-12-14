@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { requestLogPath } from './api-error.mjs';
+import { postgresTimeoutName } from './identity-log.mjs';
 import { alertsConfigured, reportServerError } from './error-alert.mjs';
 import { localeFromPath } from './src/site-routes.mjs';
 import { renderStatusPage } from './src/status-pages.mjs';
@@ -14,6 +15,8 @@ export function publicErrorName(error) {
 }
 
 export function publicErrorCode(error) {
+  const named = postgresTimeoutName(error);
+  if (named) return named;
   const code = error?.code;
   if (typeof code === 'string' && safeCode.test(code)) return code;
   return publicErrorName(error);
@@ -28,6 +31,8 @@ export function wantsJson(req) {
 
 export function httpErrorStatus(error) {
   const status = Number(error?.status ?? error?.statusCode);
+  const named = postgresTimeoutName(error);
+  if (named && (!Number.isInteger(status) || status === 500)) return 503;
   if (Number.isInteger(status) && status >= 500 && status <= 599) return status;
   return 500;
 }

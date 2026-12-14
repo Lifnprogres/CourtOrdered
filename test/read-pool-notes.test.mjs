@@ -21,6 +21,9 @@ test('evidence downloads and trial narration reads use the read pool', async () 
   function answer(poolName, config) {
     const text = queryText(config);
     calls.push({ pool: poolName, text });
+    if (text === 'SHOW statement_timeout' || text === 'SHOW idle_in_transaction_session_timeout') {
+      return { rowCount: 1, rows: [{ [text.slice(5)]: '0' }] };
+    }
     if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|INSERT INTO user_profiles/.test(text)) return { rowCount: 0, rows: [] };
     if (/jsonb_typeof\(snapshot/.test(text)) {
       return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
