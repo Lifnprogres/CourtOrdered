@@ -241,9 +241,15 @@ test('identity counts run on the read pool after profile backfill settles', asyn
         'COMMIT',
       ]);
       assert.equal(queries.slice(countAt - 2, countAt + 2).every(query => query.pool === 'courtordered-read'), true);
-      const countsLog = logged.entries.find(entry => entry.message === 'Identity read counts');
-      assert.ok(countsLog);
-      assert.deepEqual(countsLog.fields, {
+      const counts = logged.entries.find(entry => entry.message === 'Identity read counts');
+      const backfill = logged.entries.find(entry => entry.message === 'Profile backfill');
+      assert.ok(counts);
+      assert.ok(backfill);
+      assert.equal(backfill.fields.step, 'profile_backfill');
+      assert.equal(backfill.fields.pool, 'write');
+      assert.equal(Number.isInteger(backfill.fields.elapsedMs), true);
+      assert.equal(JSON.stringify(backfill).includes('@'), false);
+      assert.deepEqual(counts.fields, {
         legacySnapshotSessions: 1,
         usersMissingProfile: 2,
         userSessions: 3,

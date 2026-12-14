@@ -10,9 +10,17 @@ export const identityCountTimeout = '5s';
 const fallbackWindowMs = 60_000;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const safeErrorCode = /^[0-9A-Z_]{1,40}$/;
-const identitySteps = new Set(['user_sessions', 'snapshot_session', 'user_profiles', 'snapshot_user']);
+const identitySteps = new Set([
+  'user_sessions', 'snapshot_session', 'user_profiles', 'snapshot_user',
+  'orders_jsonb', 'snapshot_load',
+  'admin_home', 'admin_support', 'admin_report', 'admin_feedback', 'admin_refund', 'admin_evidence',
+  'user_by_email', 'create_session', 'upsert_profile',
+]);
 const pools = new Set(['read', 'write']);
 const timingStore = new AsyncLocalStorage();
+const namedPools = new Map();
+// Salt is the table name plus an env var name. The variable's value is never read.
+const accountHashSalt = 'courtordered_state\0DATABASE_URL';
 
 const driverCodes = new Map([
   ['timeout exceeded when trying to connect', 'POOL_CONNECT_TIMEOUT'],
@@ -49,6 +57,54 @@ const fallbackState = {
 export function resetIdentityDiagnosticsForTests() {
   fallbackState.snapshot_session = emptyFallback();
   fallbackState.snapshot_user = emptyFallback();
+  namedPools.clear();
+}
+
+export function hashAccountId(id) {
+  if (typeof id !== 'string' || id.length < 1 || id.length > 80) return undefined;
+  if (id.includes('@') || /[\s/\\]/.test(id)) return undefined;
+  return crypto.createHash('sha256').update(accountHashSalt).update('\0').update(id).digest('hex').slice(0, 32);
+}
+
+export function registerPoolStats(name, pool) {
+  if ((name !== 'read' && name !== 'write') || !pool) return;
+  namedPools.set(name, pool);
+}
+
+export function poolStatsSnapshot(name) {
+  const pool = namedPools.get(name);
+  if (!pool) return undefined;
+  const stats = {};
+  for (const key of ['totalCount', 'idleCount', 'waitingCount']) {
+    const value = pool[key];
+    if (!Number.isSafeInteger(value) || value < 0 || value > 1_000_000) return undefined;
+    stats[key] = value;
+  }
+  return stats;
+}
+
+export function rememberAccountId(id) {
+  const store = timingStore.getStore();
+  if (!store || hashAccountId(id) === undefined) return;
+  store.accountId = id;
+}
+
+export function noteBigRowWait(outcome) {
+  const store = timingStore.getStore();
+  if (!store || !outcome) return;
+  const waitedMs = Number.isSafeInteger(outcome.waitedMs) && outcome.waitedMs > 0 ? outcome.waitedMs : 0;
+  store.bigRowWaitMs = (store.bigRowWaitMs || 0) + waitedMs;
+  if (outcome.waited === true || outcome.shared === true || waitedMs > 0) store.bigRowWait = true;
+  if (outcome.shared === true) store.bigRowShared = true;
+}
+
+export function bigRowWaitSnapshot() {
+  const store = timingStore.getStore();
+  return {
+    bigRowWait: store?.bigRowWait === true,
+    bigRowWaitMs: Number.isSafeInteger(store?.bigRowWaitMs) ? store.bigRowWaitMs : 0,
+    bigRowShared: store?.bigRowShared === true,
+  };
 }
 
 function routeOf(req) {
@@ -146,9 +202,17 @@ export function routeLogTemplate(value) {
   return 'unknown';
 }
 
-export function timedApiRoute(route) {
+export function heavyDiagnosticsRoute(route) {
   return route === '/api/me'
     || route === '/api/login'
+    || route === '/api/orders'
+    || route.startsWith('/api/orders/')
+    || route === '/api/admin'
+    || route.startsWith('/api/admin/');
+}
+
+export function timedApiRoute(route) {
+  return heavyDiagnosticsRoute(route)
     || route === '/api/auth'
     || route.startsWith('/api/auth/')
     || route.startsWith('/api/order');
@@ -166,6 +230,10 @@ export function sanitizeIdentityStep(step) {
     fallback: step.fallback === true,
   };
   if (typeof step.found === 'boolean') clean.found = step.found;
+  if (step.bigRowWait === true && Number.isSafeInteger(step.bigRowWaitMs) && step.bigRowWaitMs >= 0) {
+    clean.bigRowWait = true;
+    clean.bigRowWaitMs = step.bigRowWaitMs;
+  }
   return clean;
 }
 
@@ -226,6 +294,90 @@ function requestRefId(res) {
   return crypto.randomUUID();
 }
 
+function slowestStep(steps) {
+  return steps.reduce((best, step) => (!best || step.elapsedMs > best.elapsedMs ? step : best), null);
+}
+
+export function heavyFailureFields(route, error) {
+  return heavyDiagnosticFields(route, timingStore.getStore() || {}, error);
+}
+
+export function heavyDiagnosticFields(route, timing = {}, error) {
+  if (!heavyDiagnosticsRoute(route)) return {};
+  const identity = sanitizeIdentityStep(error?.identityRead);
+  const steps = (timing.steps || []).map(step => sanitizeIdentityStep(step)).filter(Boolean);
+  const wait = {
+    bigRowWait: identity?.bigRowWait === true || timing.bigRowWait === true,
+    bigRowWaitMs: identity?.bigRowWaitMs ?? (Number.isSafeInteger(timing.bigRowWaitMs) ? timing.bigRowWaitMs : 0),
+  };
+  if (!Number.isSafeInteger(wait.bigRowWaitMs) || wait.bigRowWaitMs < 0) wait.bigRowWaitMs = 0;
+  const chosen = identity || slowestStep(steps);
+  const fields = { ...wait };
+  if (timing.bigRowShared === true) fields.bigRowShared = true;
+  if (chosen?.step && !identity) {
+    fields.step = chosen.step;
+    fields.timeoutMs = chosen.timeoutMs;
+  }
+  const poolName = identity?.pool || chosen?.pool;
+  if (poolName) {
+    const stats = poolStatsSnapshot(poolName);
+    if (stats) fields.poolStats = stats;
+  }
+  const accountHash = hashAccountId(timing.accountId);
+  if (accountHash) fields.accountHash = accountHash;
+  return fields;
+}
+
+function cleanLogCode(code) {
+  return typeof code === 'string' && safeErrorCode.test(code) ? code : undefined;
+}
+
+export function logSnapshotWrite({
+  elapsedMs,
+  payloadBytes,
+  failed = false,
+  code,
+  log = console,
+} = {}) {
+  const fields = {
+    step: 'snapshot_write',
+    pool: 'write',
+    elapsedMs: Math.max(0, Math.round(Number(elapsedMs) || 0)),
+  };
+  if (Number.isSafeInteger(payloadBytes) && payloadBytes >= 0) fields.payloadBytes = payloadBytes;
+  const stats = poolStatsSnapshot('write');
+  if (stats) fields.poolStats = stats;
+  if (failed) {
+    const cleanCode = cleanLogCode(code);
+    if (cleanCode) fields.code = cleanCode;
+    log.error('Snapshot write failed', fields);
+    return;
+  }
+  if (fields.elapsedMs >= slowRequestMs) log.warn('Snapshot write slow', fields);
+}
+
+export function logProfileBackfill({
+  elapsedMs,
+  failed = false,
+  code,
+  log = console,
+} = {}) {
+  const fields = {
+    step: 'profile_backfill',
+    pool: 'write',
+    elapsedMs: Math.max(0, Math.round(Number(elapsedMs) || 0)),
+  };
+  const stats = poolStatsSnapshot('write');
+  if (stats) fields.poolStats = stats;
+  if (failed) {
+    const cleanCode = cleanLogCode(code);
+    if (cleanCode) fields.code = cleanCode;
+    log.error('Profile backfill failed', fields);
+    return;
+  }
+  log.log('Profile backfill', fields);
+}
+
 export function createApiDurationObserver({
   now = () => performance.now(),
   threshold = slowRequestMs,
@@ -247,13 +399,16 @@ export function createApiDurationObserver({
         elapsedMs,
         refId: requestRefId(res),
       };
-      if (rawRoute === '/api/me') {
+      if (route === '/api/me') {
         fields.steps = timing.steps.map(step => ({ ...step }));
         fields.fallback = {
           snapshot_session: timing.steps.some(step => step.step === 'snapshot_session'),
           snapshot_user: timing.steps.some(step => step.step === 'snapshot_user'),
         };
+      } else if (heavyDiagnosticsRoute(route) && timing.steps.length) {
+        fields.steps = timing.steps.map(step => ({ ...step }));
       }
+      if (heavyDiagnosticsRoute(route)) Object.assign(fields, heavyDiagnosticFields(route, timing));
       log('API request slow', fields);
     });
     return timingStore.run(timing, () => next());
