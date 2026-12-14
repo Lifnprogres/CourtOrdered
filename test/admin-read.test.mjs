@@ -6,12 +6,16 @@ import test from 'node:test';
 import express from 'express';
 import { lessonRequiredSeconds, orderCompleted, publicRefund } from '../order-progress.mjs';
 import {
+  adminCourseSql,
+  courseForSave,
   adminEvidenceOwned,
   adminEvidenceSql,
   adminFeedbackFromState,
   adminFeedbackRowFromSnapshot,
   adminFeedbackSql,
   adminFeedbackStateFromRow,
+  courseSummary,
+  courseSummaryFields,
   adminHomeFromState,
   adminHomeRowFromSnapshot,
   adminHomeSql,
@@ -30,6 +34,7 @@ import {
 } from '../admin-read.mjs';
 import { handleApiError } from '../api-error.mjs';
 import { createBigRowGate } from '../big-row-read.mjs';
+import { adminCourseFromApi, adminCourseToApi } from '../src/design/adapters.js';
 import { adminReadWithoutSnapshot, createStorage } from '../storage.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -87,6 +92,12 @@ function fixture() {
       tie: { id: 'tie', owner: 'noname', subject: 'Same time', status: 'open', updatedAt: '2026-02-01T00:00:00.000Z', messages: [] },
     },
   };
+}
+
+function expectedHome(db) {
+  const home = legacyHome(db);
+  home.courses = home.courses.map(courseSummary);
+  return home;
 }
 
 function legacyHome(db) {
@@ -163,17 +174,57 @@ function legacyReport(db, range, now) {
   };
 }
 
+test('an empty lesson list is rejected for any existing course that already has lessons', () => {
+  const existing = { id: 'anger', title: 'Anger', lessons: [{ title: 'Hour', text: 'KEEP', minutes: 60 }] };
+  assert.equal(courseForSave({ id: 'anger', title: 'Anger', hours: 1, published: false, lessons: [], lessonCount: 1 }, existing), null);
+  assert.equal(courseForSave({ id: 'anger', title: 'Anger', hours: 1, published: true, lessons: [] }, existing), null);
+  assert.equal(courseForSave({ id: 'anger', title: 'Anger', hours: 1, published: false, lessonCount: 1, hasSpanishLessons: false }, existing), null);
+  const saved = courseForSave({
+    id: 'anger', title: 'Anger', hours: 1, published: true, priceCents: 100,
+    lessons: existing.lessons, lessonCount: 1, hasSpanishLessons: false, price: 1, availability: 'Available',
+  }, existing);
+  assert.equal(saved.lessons[0].text, 'KEEP');
+  assert.equal(saved.lessonCount, undefined);
+  assert.equal(saved.hasSpanishLessons, undefined);
+  assert.equal(saved.price, undefined);
+  assert.equal(saved.availability, undefined);
+  assert.deepEqual(courseForSave({ id: 'new', title: 'New', lessons: [], published: false }, undefined).lessons, []);
+
+  const summary = adminCourseFromApi({ id: 'anger', title: 'Anger', hours: 1, priceCents: 100, lessonCount: 1, published: true });
+  assert.equal(summary.lessons, undefined);
+  assert.throws(() => adminCourseToApi(summary), /Open the course before saving it/);
+  const editable = adminCourseFromApi({
+    id: 'anger', title: 'Anger', hours: 1, priceCents: 100, published: true,
+    lessons: [{ title: 'Hour', text: 'KEEP', question: 'Ready?', options: ['No', 'Yes'], correct: 1, minutes: 60 }],
+  });
+  const api = adminCourseToApi({ ...editable, published: false });
+  assert.equal(api.lessons[0].text, 'KEEP');
+  assert.equal(api.lessonCount, undefined);
+  assert.equal(api.hasSpanishLessons, undefined);
+  assert.equal(api.price, undefined);
+  assert.equal(api.availability, undefined);
+});
+
 test('targeted admin payloads match the previous snapshot handlers', () => {
   const snapshot = fixture();
   const now = Date.parse('2026-12-14T12:00:00.000Z');
-  assert.equal(JSON.stringify(adminHomeFromState(snapshot)), JSON.stringify(legacyHome(snapshot)));
+  assert.equal(JSON.stringify(adminHomeFromState(snapshot)), JSON.stringify(expectedHome(snapshot)));
   assert.equal(
     JSON.stringify(adminHomeFromState(adminHomeStateFromRow(adminHomeRowFromSnapshot(snapshot)))),
-    JSON.stringify(legacyHome(snapshot)),
+    JSON.stringify(expectedHome(snapshot)),
   );
   const home = adminHomeFromState(adminHomeStateFromRow(adminHomeRowFromSnapshot(snapshot)));
   const homeText = JSON.stringify(home);
-  assert.equal(homeText.includes('COURSE-HUGE'), true);
+  assert.equal(homeText.includes('COURSE-HUGE'), false);
+  assert.equal(home.courses.every(course => !Object.hasOwn(course, 'lessons')), true);
+  assert.equal(home.courses.find(course => course.id === 'anger').lessonCount, 1);
+  assert.equal(home.courses.find(course => course.id === 'anger').hasSpanishLessons, false);
+  const spanish = courseSummary({ id: 's', title: 'Skills', lessons: [{ text: 'HIDDEN-LESSON', es: { title: 'Hola' } }, { title: 'No' }] });
+  assert.equal(spanish.lessonCount, 2);
+  assert.equal(spanish.hasSpanishLessons, true);
+  assert.equal(JSON.stringify(spanish).includes('HIDDEN-LESSON'), false);
+  assert.equal(JSON.stringify(spanish).includes('Hola'), false);
+  assert.equal(courseSummary(spanish).lessonCount, 2);
   assert.equal(homeText.includes('ORDER-HUGE'), false);
   assert.equal(homeText.includes('secret-hash'), false);
   assert.equal(homeText.includes('ORDER-BASE64-DATA'), false);
@@ -185,6 +236,8 @@ test('targeted admin payloads match the previous snapshot handlers', () => {
   assert.equal(home.orders.find(order => order.id === 'bob'), undefined);
 
   const row = adminHomeRowFromSnapshot(snapshot);
+  assert.equal(JSON.stringify(row.courses).includes('COURSE-HUGE'), false);
+  assert.equal(row.courses.anger.lessonCount, 1);
   assert.equal(JSON.stringify(row.orders).includes('ORDER-HUGE'), false);
   assert.equal(JSON.stringify(row.orders).includes('ORDER-BASE64-DATA'), false);
   assert.equal(JSON.stringify(row.users).includes('secret-hash'), false);
@@ -232,7 +285,7 @@ test('targeted admin payloads match the previous snapshot handlers', () => {
   assert.equal(adminEvidenceOwned(snapshot.orders, 'ev-1'), true);
   assert.equal(adminEvidenceOwned(snapshot.orders, 'missing'), false);
 
-  for (const sql of [adminHomeSql, adminSupportSql, adminReportSql, adminFeedbackSql, adminRefundSql, adminEvidenceSql]) {
+  for (const sql of [adminHomeSql, adminCourseSql, adminSupportSql, adminReportSql, adminFeedbackSql, adminRefundSql, adminEvidenceSql]) {
     assert.doesNotMatch(sql, /SELECT\s+snapshot\s+FROM/i);
     assert.doesNotMatch(sql, /FOR UPDATE/);
     assert.doesNotMatch(sql, /password|salt|googleSubject/);
@@ -240,7 +293,15 @@ test('targeted admin payloads match the previous snapshot handlers', () => {
   assert.match(adminHomeSql, /jsonb_set\(/);
   assert.match(adminHomeSql, /'minutes'/);
   assert.match(adminHomeSql, /#-\s*'\{refund,evidence,data\}'/);
-  assert.match(adminHomeSql, /snapshot -> 'courses'/);
+  assert.match(adminHomeSql, /jsonb_each\(COALESCE\(snapshot -> 'courses'/);
+  assert.doesNotMatch(adminHomeSql, /COALESCE\(snapshot -> 'courses', '\{\}'::jsonb\) AS courses/);
+  assert.match(adminHomeSql, /lessonCount/);
+  assert.match(adminHomeSql, /jsonb_array_length/);
+  assert.match(adminHomeSql, /hasSpanishLessons/);
+  assert.match(adminHomeSql, /jsonb_strip_nulls/);
+  assert.doesNotMatch(adminHomeSql, /'lessons',\s*course\.value\s*->\s*'lessons'/);
+  for (const field of courseSummaryFields) assert.match(adminHomeSql, new RegExp("'" + field + "', course\\.value -> '" + field + "'"));
+  assert.match(adminCourseSql, /ARRAY\['courses', \$1::text\]/);
   assert.match(adminHomeSql, /has_name/);
   assert.match(adminRefundSql, /ARRAY\['orders', \$1::text\]/);
   assert.match(adminEvidenceSql, /\{refund,evidenceId\}/);
@@ -251,7 +312,9 @@ test('targeted admin payloads match the previous snapshot handlers', () => {
   assert.equal(adminReadWithoutSnapshot({ method: 'GET', path: '/admin/refund/order-1/evidence' }), true);
   assert.equal(adminReadWithoutSnapshot({ method: 'GET', path: '/admin/refund-evidence/ev-1' }), true);
   assert.equal(adminReadWithoutSnapshot({ method: 'POST', path: '/admin' }), false);
+  assert.equal(adminReadWithoutSnapshot({ method: 'GET', path: '/admin/course/anger-4' }), true);
   assert.equal(adminReadWithoutSnapshot({ method: 'GET', path: '/admin/course' }), false);
+  assert.equal(adminReadWithoutSnapshot({ method: 'POST', path: '/admin/course/anger-4' }), false);
   assert.equal(adminReadWithoutSnapshot({ method: 'GET', path: '/orders' }), false);
 });
 
@@ -263,7 +326,10 @@ test('file storage admin reads match the handler and skip the database', async (
   delete process.env.DATABASE_URL;
   try {
     const storage = await createStorage(file, snapshot);
-    assert.equal(JSON.stringify(await storage.readAdminHome()), JSON.stringify(legacyHome(snapshot)));
+    assert.equal(JSON.stringify(await storage.readAdminHome()), JSON.stringify(expectedHome(snapshot)));
+    assert.equal((await storage.readAdminCourse('anger')).lessons[0].text, 'COURSE-HUGE');
+    assert.equal(await storage.readAdminCourse('missing'), null);
+    assert.equal(await storage.readAdminCourse('../secret'), null);
     assert.equal(JSON.stringify(await storage.readAdminSupport()), JSON.stringify(legacySupport(snapshot)));
     assert.equal(await storage.readAdminEvidenceOwned('ev-1'), true);
     assert.deepEqual(refundEvidenceSource(await storage.readAdminRefund('partial')), { evidenceId: 'ev-1' });
@@ -281,6 +347,7 @@ function queryText(config) {
 test('postgres admin reads and the snapshot gate do not load the whole row together', async () => {
   const snapshot = fixture();
   const queries = [];
+  const calls = [];
   let releaseSnapshot;
   let snapshotReads = 0;
   let orderReads = 0;
@@ -289,12 +356,15 @@ test('postgres admin reads and the snapshot gate do not load the whole row toget
     const values = typeof config === 'string' ? [] : (config.values || []);
     queries.push(text);
     if (/information_schema\.columns/.test(text)) return { rowCount: 1, rows: [{ column_name: 'course_library' }] };
+    if (/SELECT course_library FROM/.test(text)) return { rowCount: 1, rows: [{ course_library: 'snapshot' }] };
+    calls.push({ text, timeout: typeof config === 'object' && config ? config.query_timeout : undefined });
     if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|information_schema|INSERT INTO user_profiles/.test(text)) return { rowCount: 0, rows: [] };
     if (/jsonb_typeof\(snapshot/.test(text)) {
       return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
     }
-    if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(text) || /SET LOCAL/.test(text)) return { rowCount: 0, rows: [] };
+    if (/^(BEGIN|COMMIT|ROLLBACK)( READ ONLY)?$/.test(text) || /SET LOCAL/.test(text)) return { rowCount: 0, rows: [] };
     if (text === adminHomeSql) return { rowCount: 1, rows: [adminHomeRowFromSnapshot(snapshot)] };
+    if (text === adminCourseSql) return { rowCount: 1, rows: [{ course: snapshot.courses[values[0]] || null }] };
     if (text === adminSupportSql) return { rowCount: 1, rows: [adminSupportRowFromSnapshot(snapshot)] };
     if (/SELECT snapshot FROM/.test(text) && /FOR UPDATE/.test(text)) {
       return { rowCount: 1, rows: [{ snapshot }] };
@@ -344,12 +414,23 @@ test('postgres admin reads and the snapshot gate do not load the whole row toget
   console.error = (message, fields) => logged.push({ message, fields });
   let storage;
   try {
-    storage = await createStorage(path.join(os.tmpdir(), 'co-admin-pg.json'), snapshot, undefined, { Pool });
+    storage = await createStorage(path.join(os.tmpdir(), 'co-admin-pg.json'), snapshot, undefined, { Pool, env: {} });
     const home = await storage.readAdminHome();
-    assert.equal(JSON.stringify(home), JSON.stringify(legacyHome(snapshot)));
+    assert.equal(JSON.stringify(home), JSON.stringify(expectedHome(snapshot)));
+    assert.equal(home.courses.find(course => course.id === 'anger').lessonCount, 1);
+    assert.equal(JSON.stringify(home).includes('COURSE-HUGE'), false);
+    const course = await storage.readAdminCourse('anger');
+    assert.equal(course.lessons[0].text, 'COURSE-HUGE');
+    assert.equal(await storage.readAdminCourse('missing'), null);
     assert.equal(queries.some(sql => sql === adminHomeSql), true);
+    assert.equal(queries.some(sql => sql === adminCourseSql), true);
+    assert.equal(calls.find(call => call.text === adminHomeSql).timeout, 15_000);
+    assert.equal(calls.find(call => call.text === adminCourseSql).timeout, 15_000);
+    assert.equal(calls.some(call => call.text === "SET LOCAL statement_timeout = '17s'"), true);
     assert.equal(queries.some(sql => /SELECT snapshot FROM/.test(sql)), false);
+    const raisedBeforeSnapshot = calls.filter(call => call.text === "SET LOCAL statement_timeout = '17s'").length;
     assert.equal(JSON.stringify(await storage.readAdminSupport()), JSON.stringify(legacySupport(snapshot)));
+    assert.equal(calls.find(call => call.text === adminSupportSql).timeout, 15_000);
 
     const app = express();
     app.use('/api', storage.middleware);
@@ -363,11 +444,12 @@ test('postgres admin reads and the snapshot gate do not load the whole row toget
     try {
       const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/admin');
       assert.equal(response.status, 200);
-      assert.equal(JSON.stringify(await response.json()), JSON.stringify(legacyHome(snapshot)));
+      assert.equal(JSON.stringify(await response.json()), JSON.stringify(expectedHome(snapshot)));
     } finally {
       await new Promise(resolve => server.close(resolve));
     }
     assert.equal(queries.filter(sql => /SELECT snapshot FROM/.test(sql)).length, 0);
+    assert.ok(calls.filter(call => call.text === "SET LOCAL statement_timeout = '17s'").length > raisedBeforeSnapshot);
 
     const first = storage.readUnlocked(state => state.marker);
     const second = storage.readUnlocked(state => state.marker);
@@ -375,11 +457,16 @@ test('postgres admin reads and the snapshot gate do not load the whole row toget
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(snapshotReads, 1);
     assert.equal(orderReads, 0);
+    const snapshotQuery = calls.find(call => /SELECT snapshot FROM/.test(call.text) && !/FOR UPDATE/.test(call.text));
+    assert.equal(snapshotQuery.timeout, 8000);
+    assert.equal(calls.filter(call => call.text === "SET LOCAL statement_timeout = '8s'").length, 0);
     releaseSnapshot();
     assert.equal(await first, 'shared');
     assert.equal(await second, 'shared');
     const adaOrders = await orders;
     assert.equal(orderReads, 1);
+    const orderTimeout = calls.find(call => /->> 'user'/.test(call.text)).timeout;
+    assert.ok(orderTimeout <= 8000 && orderTimeout > 7000);
     assert.deepEqual(adaOrders.map(order => order.id), ['partial']);
 
     await assert.rejects(storage.change(state => { state.failWrite = true; }), /snapshot update failed/);
@@ -536,6 +623,8 @@ test('a queued orders read times out on the big-row gate and a write still commi
     const server = fs.readFileSync(path.join(root, 'server.mjs'), 'utf8');
     const storageSource = fs.readFileSync(path.join(root, 'storage.mjs'), 'utf8');
     assert.match(server, /storage\.readAdminHome\(\)/);
+    assert.match(server, /storage\.readAdminCourse\(/);
+    assert.ok(server.indexOf("app.get('/api/admin/course/:id'") > server.indexOf("app.use('/api/admin'"));
     assert.match(server, /storage\.readAdminSupport\(\)/);
     assert.match(server, /storage\.readAdminReport\(/);
     assert.match(storageSource, /adminReadWithoutSnapshot\(req\)/);

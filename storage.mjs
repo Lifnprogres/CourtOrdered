@@ -8,6 +8,9 @@ import {
   adminFeedbackFromState,
   adminFeedbackSql,
   adminFeedbackStateFromRow,
+  adminCourseFromRow,
+  adminCourseSql,
+  courseForSave,
   adminHomeFromState,
   adminHomeSql,
   adminHomeStateFromRow,
@@ -19,6 +22,7 @@ import {
   adminSupportSql,
   adminSupportStateFromRow,
   refundEvidenceSource,
+  validAdminCourseId,
 } from './admin-read.mjs';
 import { apiErrorLogFields } from './api-error.mjs';
 import { bigRowReadLimit, createBigRowGate } from './big-row-read.mjs';
@@ -57,11 +61,17 @@ const catalogFields = [
   'published', 'reviewed', 'salesPaused', 'priceCents', 'icon', 'color',
 ];
 export const identityQueryTimeoutMs = 8000;
+// Public, student, and checkout snapshot reads stay on this budget.
 const snapshotReadTimeoutMs = 8000;
+// Admin statement_timeout sits this far above the client budget so Postgres
+// does not cancel the admin query before query_timeout. It is not applied to
+// the read pool's startup statement_timeout.
+export const adminReadHeadroomMs = 2000;
 
 // Milliseconds. Optional env overrides are read only when set; nothing in the app
 // spec or DigitalOcean database parameters has to change. Allowed range is
-// 1000–600000. Invalid values keep the default.
+// 1000–600000. A missing, invalid, or out-of-range value falls back to that
+// variable's default. It is not clamped into the range.
 //   PG_READ_STATEMENT_TIMEOUT_MS                 default 10000
 //   PG_WRITE_STATEMENT_TIMEOUT_MS                default 120000
 //   PG_READ_IDLE_IN_TRANSACTION_TIMEOUT_MS       default 20000
@@ -70,6 +80,10 @@ const snapshotReadTimeoutMs = 8000;
 //   PG_NARRATION_STATEMENT_TIMEOUT_MS            default 25000
 //   PG_LEGACY_SESSION_STATEMENT_TIMEOUT_MS       default 10000
 //   PG_IMPORT_STATEMENT_TIMEOUT_MS               default 180000
+//   PG_ADMIN_READ_TIMEOUT_MS                     default 15000
+//     Admin GETs only. The read pool stays at PG_READ_STATEMENT_TIMEOUT_MS.
+//     Each admin read sets its own statement_timeout to this value plus 2s.
+//     Out-of-range or invalid values fall back to 15000. They are not clamped.
 const timeoutFloorMs = 1000;
 const timeoutCeilingMs = 600_000;
 const timeoutDefaults = {
@@ -81,7 +95,14 @@ const timeoutDefaults = {
   narrationStatementMs: ['PG_NARRATION_STATEMENT_TIMEOUT_MS', 25_000],
   legacySessionStatementMs: ['PG_LEGACY_SESSION_STATEMENT_TIMEOUT_MS', 10_000],
   importStatementMs: ['PG_IMPORT_STATEMENT_TIMEOUT_MS', 180_000],
+  adminReadTimeoutMs: ['PG_ADMIN_READ_TIMEOUT_MS', 15_000],
 };
+
+export function adminStatementBudgetMs(clientBudgetMs) {
+  if (!Number.isSafeInteger(clientBudgetMs) || clientBudgetMs < 1) throw new Error('Invalid statement timeout');
+  const raised = clientBudgetMs + adminReadHeadroomMs;
+  return raised <= timeoutCeilingMs ? raised : clientBudgetMs;
+}
 
 function readTimeoutMs(raw, fallback) {
   if (typeof raw !== 'string' || !/^[1-9][0-9]*$/.test(raw)) return fallback;
@@ -286,6 +307,11 @@ export function adminReadWithoutSnapshot(req) {
 function fileAdminApi(db) {
   return {
     async readAdminHome() { return adminHomeFromState(db); },
+    async readAdminCourse(id) {
+      if (!validAdminCourseId(id)) return null;
+      const course = db.courses?.[id];
+      return course && typeof course === 'object' ? course : null;
+    },
     async readAdminSupport() { return adminSupportFromState(db); },
     async readAdminReport(range) { return adminReportFromState(db, range); },
     async readAdminFeedback(courseId) { return adminFeedbackFromState(db, courseId); },
@@ -1423,9 +1449,17 @@ export async function createStorage(file, initial, command, options = {}) {
     });
   }
   async function adminRead(step, text, values = []) {
-    const result = await timeStep(step, 'read', snapshotReadTimeoutMs, () => withHeavyRead({
-      timeoutMs: snapshotReadTimeoutMs,
-      query: timeoutMs => readTimed(readPool, text, values, timeoutMs),
+    const budget = timeouts.adminReadTimeoutMs;
+    // The read pool's statement_timeout stays at readStatementMs (default 10s).
+    // This transaction raises only its own statement_timeout, just above the
+    // admin client budget, and still takes the big-row gate.
+    const result = await timeStep(step, 'read', budget, () => withHeavyRead({
+      timeoutMs: budget,
+      query: timeoutMs => withLocalStatementTimeout(readPool, adminStatementBudgetMs(timeoutMs), client => client.query({
+        text,
+        values,
+        query_timeout: timeoutMs,
+      }), true),
     }));
     const row = result.rows[0];
     if (!row) throw new Error('Initialize or import PostgreSQL before starting CourtOrdered');
@@ -1586,7 +1620,6 @@ export async function createStorage(file, initial, command, options = {}) {
   async function saveCourseRecord(course) {
     const client = scope.getStore()?.client;
     if (!client || !course?.id) throw new Error('Course save requires a database transaction');
-    const body = storedCourse(course);
     const current = await client.query(
       `SELECT version.body, version.content_hash
        FROM courses AS course
@@ -1594,11 +1627,13 @@ export async function createStorage(file, initial, command, options = {}) {
        WHERE course.id = $1`,
       [course.id],
     );
-    if (dropsLiveLessons(body, current.rows[0]?.body)) {
+    const prepared = courseForSave(storedCourse(course), current.rows[0]?.body);
+    if (!prepared || dropsLiveLessons(prepared, current.rows[0]?.body)) {
       const error = new Error('Refusing to drop live course lessons');
       error.status = 409;
       throw error;
     }
+    const body = storedCourse(prepared);
     const hash = contentHash(body);
     const summary = { ...courseSummary(body), pendingVersion: null };
     if (current.rows[0]?.content_hash === hash) {
@@ -1658,10 +1693,10 @@ export async function createStorage(file, initial, command, options = {}) {
   }
 
   async function readAdminCourse(id) {
-    if (typeof id !== 'string' || !id) return null;
+    if (!validAdminCourseId(id)) return null;
     if (courseLibrary === 'external' || await coursesExternal()) {
       const course = await readLiveCourse(id);
-      if (!course) return null;
+      if (!course || course.demo) return null;
       const pending = await readTimed(readPool,
         `SELECT pending_version, summary -> 'narrationAttention' AS attention FROM courses WHERE id = $1`,
         [id]);
@@ -1672,11 +1707,9 @@ export async function createStorage(file, initial, command, options = {}) {
         narrationAttention: row?.attention === true,
       };
     }
-    const result = await withHeavyRead({
-      timeoutMs: snapshotReadTimeoutMs,
-      query: timeoutMs => readTimed(readPool, `SELECT snapshot -> 'courses' -> $1 AS course FROM ${table} WHERE id = 1`, [id], timeoutMs),
-    });
-    return result.rows[0]?.course || null;
+    const course = adminCourseFromRow(await adminRead('admin_course', adminCourseSql, [id]));
+    if (!course || course.demo) return null;
+    return course;
   }
 
   // Matching lessons on every version of this course get the new file, including

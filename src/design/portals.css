@@ -482,6 +482,8 @@ a { color: inherit; text-decoration: none; }
   flex-wrap: wrap;
 }
 .admin-content { padding: 28px; max-width: 1240px; width: 100%; }
+.revision-saved { margin: 0 0 16px; padding: 12px 14px; border-radius: 10px; background: #f4fbfb; color: var(--navy); font-weight: 700; }
+.course-lesson-count { margin-top: 4px; font-size: 12px; color: var(--slate-500); }
 
 .kpi-grid {
   display: grid;

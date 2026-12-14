@@ -13,7 +13,7 @@ const safeErrorCode = /^[0-9A-Z_]{1,40}$/;
 const identitySteps = new Set([
   'user_sessions', 'snapshot_session', 'user_profiles', 'snapshot_user',
   'orders_jsonb', 'snapshot_load',
-  'admin_home', 'admin_support', 'admin_report', 'admin_feedback', 'admin_refund', 'admin_evidence',
+  'admin_home', 'admin_support', 'admin_report', 'admin_feedback', 'admin_refund', 'admin_evidence', 'admin_course',
   'user_by_email', 'create_session', 'upsert_profile',
 ]);
 const pools = new Set(['read', 'write']);

@@ -20,7 +20,7 @@ import { storeText } from './store-language.js';
 import { ClientPortal } from './design/client/ClientPortal.jsx';
 import { AdminPortal } from './design/admin/AdminPortal.jsx';
 import { BrandLogoIcon, SearchIcon, BookIcon, HeadphonesIcon, OfficialSealSvg } from './design/shared/Icons.jsx';
-import { adminCourseFromApi, adminCourseToApi, clientOrder, certificateFromApi, money } from './design/adapters.js';
+import { adminCourseFromApi, adminCourseToApi, clientOrder, certificateFromApi, commitRevisionRefresh, money } from './design/adapters.js';
 import { certificateDisplayLocale, spanishCourseTitle, verifyCertificateLocale } from './certificate-public.mjs';
 import './design/portals.css';
 import './design/store.css';
@@ -985,14 +985,8 @@ function App() {
       })}
       onReviseCourses={revision => run(async () => {
         const result = await api('admin/course/revise', revision);
-        if (revision.token && result) {
-          try {
-            await Promise.all([refreshAdmin(), api('catalog').then(setCatalog)]);
-          } catch {
-            result.refreshFailed = true;
-          }
-        }
-        return result;
+        if (!revision.token) return result;
+        return commitRevisionRefresh(result, () => Promise.all([refreshAdmin(), api('catalog').then(setCatalog)]));
       })}
       onApproveRevision={id => run(async () => {
         await api('admin/course/revision/approve', { id });

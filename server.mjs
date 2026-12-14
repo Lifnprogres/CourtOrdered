@@ -3,6 +3,7 @@ import { configureChirpAudio } from './chirp-audio.mjs';
 import { chirpPreview, chirpVoices, narrationSegments } from './src/chirp-narration.mjs';
 import { localizeLesson } from './src/lesson-language.mjs';
 import { configurePayPal } from './paypal-checkout.mjs';
+import { courseForSave } from './admin-read.mjs';
 import { validateDraft, insertDrafts, validateHourlyQuiz } from './course-drafts.mjs';
 import { applyRevisionToMap, courseReviseImmediate, dropsLiveLessons, prepareCourseRevision, storedCourse } from './course-library.mjs';
 import { googleAuthEnabled, googleRequestSkipsState, mountGoogleAuth } from './google-auth.mjs';
@@ -572,8 +573,8 @@ app.post('/api/admin/course', async (req, res, next) => {
     if (c.id === seed.id) return err(res, 'Demo course is immutable; choose a new ID');
     if (!/^[a-z0-9-]{1,80}$/.test(c.id) || typeof c.title !== 'string' || !c.title.trim() || !Number.isInteger(c.hours) || c.hours < 1 || c.hours > 100 || !Array.isArray(c.lessons) || !c.lessons.every(l => typeof l.title === 'string' && typeof l.text === 'string' && typeof l.question === 'string' && Array.isArray(l.options) && l.options.length >= 2 && l.options.every(x => typeof x === 'string') && Number.isInteger(l.correct) && l.correct >= 0 && l.correct < l.options.length && Number.isInteger(l.minutes) && l.minutes > 0) || (c.published === true && (!c.lessons.length || c.lessons.reduce((n, l) => n + l.minutes, 0) !== c.hours * 60 || c.lessons.some(l => !l.title.trim() || !l.text.trim() || !l.question.trim() || l.options.some(option => !option.trim()))))) return err(res, 'Invalid course: lesson minutes must total course hours × 60');
     if (c.priceCents !== undefined && (!Number.isInteger(c.priceCents) || c.priceCents < 100 || c.priceCents > 1000000)) return err(res, 'Invalid price in cents');
-    const saved = { ...c, demo: false, published: c.published === true };
-    if (dropsLiveLessons(saved, db.courses?.[saved.id])) return err(res, 'Refusing to drop live course lessons', 409);
+    const saved = courseForSave({ ...c, demo: false, published: c.published === true }, db.courses?.[c.id]);
+    if (!saved || dropsLiveLessons(saved, db.courses?.[c.id])) return err(res, 'Refusing to drop live course lessons', 409);
     if (await storage.coursesExternal()) {
       await storage.saveCourseRecord(saved);
       refreshCatalogCache();

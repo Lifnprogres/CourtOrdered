@@ -19,6 +19,23 @@ async function signIn(page, email) {
   await expect(page.getByRole('button', { name: 'Library' })).toBeVisible();
 }
 
+async function signInWhenReady(page, email) {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.locator('input[name="email"]').fill(email);
+  await page.locator('input[name="password"]').fill(password);
+  const submit = page.locator('form.card').getByRole('button', { name: 'Sign in' });
+  await submit.click();
+  const signedIn = page.getByRole('button', { name: email.startsWith('admin@') ? 'Admin' : 'Library' });
+  const limited = page.getByRole('alert').filter({ hasText: 'Try again in one minute' });
+  await expect(signedIn.or(limited)).toBeVisible();
+  if (await limited.isVisible()) {
+    await page.waitForTimeout(61_000);
+    await submit.click();
+  }
+  await expect(signedIn).toBeVisible();
+}
+
 async function openAnger(page) {
   await page.goto('/');
   await page.getByRole('button', { name: /Anger Management/ }).first().click();
@@ -719,7 +736,7 @@ test('a saved course revision stays saved when the admin list cannot refresh', a
     return route.continue();
   });
   await page.getByRole('button', { name: 'Apply revisions' }).click();
-  await expect(page.getByText('Saved. The course list could not refresh.')).toBeVisible();
+  await expect(page.getByText('Saved. The admin is refreshing; reload in a minute.')).toBeVisible();
   await page.unroute('**/api/admin');
   await page.reload();
   await page.getByRole('button', { name: 'Admin' }).click();
@@ -731,4 +748,176 @@ test('a saved course revision stays saved when the admin list cannot refresh', a
   const approveBox = await approve.boundingBox();
   expect(approveBox.height).toBeGreaterThanOrEqual(44);
   await expect(page.getByText(/court-ready|court-approved|official/i)).toHaveCount(0);
+});
+
+function revisionLesson(n) {
+  const quiz = (prefix, yes) => [1, 2, 3].map(index => ({
+    question: `${prefix} ${n}.${index}?`,
+    options: ['No', yes],
+    correct: 1,
+  }));
+  return {
+    title: `Pause ${n}`,
+    text: `Reading ${n}`,
+    narrationScript: `Narration ${n}`,
+    question: `Ready ${n}?`,
+    options: ['No', 'Yes'],
+    correct: 1,
+    minutes: 60,
+    quiz: quiz('Check', 'Yes'),
+    es: {
+      title: `Pausa ${n}`,
+      text: `Lectura ${n}`,
+      narrationScript: `Narracion ${n}`,
+      question: `Listo ${n}?`,
+      options: ['No', 'Si'],
+      correct: 1,
+      quiz: quiz('Control', 'Si'),
+    },
+  };
+}
+
+test('admin home lists course summaries and a saved revision survives a failed refresh', async ({ page }) => {
+  test.setTimeout(180_000);
+  const savedEnglish = 'Saved. The admin is refreshing; reload in a minute.';
+  const savedSpanish = 'Guardado. El panel de administración se está actualizando; vuelve a cargar en un minuto.';
+  const anon = await page.request.get('/api/admin/course/anger-4');
+  expect(anon.status()).toBe(401);
+
+  await signInWhenReady(page, 'admin@example.com');
+  const home = await page.request.get('/api/admin');
+  expect(home.ok()).toBeTruthy();
+  const listed = await home.json();
+  const summary = listed.courses.find(course => course.id === 'anger-4');
+  expect(summary).toMatchObject({ title: 'Anger Management', hours: 4, lessonCount: 4, published: true, priceCents: 400 });
+  expect(summary.lessons).toBeUndefined();
+  expect(JSON.stringify(listed)).not.toContain('Read this lesson before the checkpoint.');
+  const full = await page.request.get('/api/admin/course/anger-4');
+  expect(full.ok()).toBeTruthy();
+  expect((await full.json()).lessons[0].text).toContain('Read this lesson before the checkpoint.');
+  expect((await page.request.get('/api/admin/course/missing-course')).status()).toBe(404);
+
+  let blockRefresh = false;
+  const blockAdminList = async route => {
+    if (blockRefresh && route.request().method() === 'GET') {
+      await route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'Storage temporarily unavailable' }),
+      });
+      return;
+    }
+    await route.continue();
+  };
+  await page.route(/\/api\/admin(?:\?|$)/, blockAdminList);
+  await page.route(/\/api\/admin\/support(?:\?|$)/, blockAdminList);
+
+  await page.getByRole('button', { name: 'Admin' }).click();
+  await page.getByRole('button', { name: 'Course Manager' }).click();
+  const angerRow = page.locator('tr', { hasText: '4 lessons' });
+  await expect(angerRow).toContainText('Anger Management');
+  await angerRow.getByRole('button', { name: 'Preview' }).click();
+  await expect(page.getByRole('dialog').getByText('Read this lesson before the checkpoint.').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Close Preview' }).click();
+
+  const draft = {
+    id: 'course-anger-revision',
+    title: 'Anger Management',
+    titleEs: angerTitleEs,
+    category: 'Anger Management',
+    hours: 4,
+    lessons: [1, 2, 3, 4].map(revisionLesson),
+  };
+  await page.locator('input[type="file"]').nth(1).setInputFiles({
+    name: 'revision.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify([draft])),
+  });
+  await expect(page.getByRole('heading', { name: 'Review course revisions' })).toBeVisible();
+  blockRefresh = true;
+  await page.getByRole('button', { name: 'Apply revisions' }).click();
+  await expect(page.getByRole('status')).toContainText(savedEnglish);
+  await expect(page.getByRole('button', { name: 'Apply revisions' })).toHaveCount(0);
+  await expect(page.getByText('The service is temporarily unavailable')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  await expect(page.getByText(/official|court-ready|court-approved/i)).toHaveCount(0);
+  const revised = await page.request.get('/api/admin/course/anger-4');
+  expect(revised.ok()).toBeTruthy();
+  expect((await revised.json()).lessons[0].title).toBe('Pause and plan');
+
+  await page.locator('.admin-topbar').getByRole('button', { name: 'Español' }).click();
+  await expect(page.getByRole('status')).toContainText(savedSpanish);
+  await expect(page.getByText('4 lecciones').first()).toBeVisible();
+  await page.locator('.admin-topbar').getByRole('button', { name: 'English' }).click();
+  await expect(page.getByRole('status')).toContainText(savedEnglish);
+
+  await page.getByRole('button', { name: 'Lesson Editor' }).click();
+  await expect(page.getByText('Pause and plan').first()).toBeVisible();
+
+  if (process.env.ADMIN_UI_SHOTS === '1') {
+    const dir = '/opt/cursor/artifacts';
+    fs.mkdirSync(dir, { recursive: true });
+    const shot = async name => {
+      await page.getByRole('status').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(dir, name) });
+    };
+    await page.getByRole('button', { name: 'Course Manager' }).click();
+    await expect(page.getByRole('status')).toContainText(savedEnglish);
+    await shot('admin-saved-desktop-en.png');
+    await page.locator('.admin-topbar').getByRole('button', { name: 'Español' }).click();
+    await expect(page.getByRole('status')).toContainText(savedSpanish);
+    await shot('admin-saved-desktop-es.png');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await shot('admin-saved-phone-es.png');
+    await page.locator('.admin-topbar').getByRole('button', { name: 'English' }).click();
+    await expect(page.getByRole('status')).toContainText(savedEnglish);
+    await shot('admin-saved-phone-en.png');
+  }
+});
+
+test('publish, unpublish, and edit from course summaries keep the lessons', async ({ page }) => {
+  test.setTimeout(180_000);
+  await signInWhenReady(page, 'admin@example.com');
+  const before = await (await page.request.get('/api/admin/course/anger-8')).json();
+  expect(before.lessons).toHaveLength(8);
+  const lessonText = before.lessons[0].text;
+
+  await page.getByRole('button', { name: 'Admin' }).click();
+  await page.getByRole('button', { name: 'Course Manager' }).click();
+  const row = page.locator('tr', { hasText: '8 lessons' });
+  await row.getByRole('button', { name: 'Unpublish', exact: true }).click();
+  await expect(row.getByRole('button', { name: 'Publish', exact: true })).toBeEnabled();
+  let saved = await (await page.request.get('/api/admin/course/anger-8')).json();
+  expect(saved.published).toBe(false);
+  expect(saved.lessons).toHaveLength(8);
+  expect(saved.lessons[0].text).toBe(lessonText);
+  expect(saved.lessonCount).toBeUndefined();
+
+  await row.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(row.getByRole('button', { name: 'Unpublish', exact: true })).toBeEnabled();
+  saved = await (await page.request.get('/api/admin/course/anger-8')).json();
+  expect(saved.published).toBe(true);
+  expect(saved.lessons).toHaveLength(8);
+  expect(saved.lessons[0].text).toBe(lessonText);
+
+  await row.getByRole('button', { name: 'Edit' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit Course' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save Course' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit Course' })).toHaveCount(0);
+  saved = await (await page.request.get('/api/admin/course/anger-8')).json();
+  expect(saved.published).toBe(true);
+  expect(saved.lessons).toHaveLength(8);
+  expect(saved.lessons[0].text).toBe(lessonText);
+  expect(saved.lessonCount).toBeUndefined();
+  expect(saved.hasSpanishLessons).toBeUndefined();
+
+  const dropped = await page.request.post('/api/admin/course', {
+    data: { id: 'anger-8', title: 'Anger Management', hours: 8, published: false, lessons: [], lessonCount: 8 },
+  });
+  expect(dropped.status()).toBe(409);
+  expect((await dropped.json()).error).toBe('Refusing to drop live course lessons');
+  const still = await (await page.request.get('/api/admin/course/anger-8')).json();
+  expect(still.lessons).toHaveLength(8);
+  expect(still.lessons[0].text).toBe(lessonText);
+  expect(still.published).toBe(true);
 });

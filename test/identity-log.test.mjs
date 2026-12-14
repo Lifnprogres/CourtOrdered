@@ -604,6 +604,8 @@ test('order ids and query strings stay out of slow and failed request logs', asy
   assert.equal(routeLogTemplate('/api/order/' + orderId + '?token=sekrit-token'), '/api/order/:id');
   assert.equal(routeLogTemplate('/api/order/' + orderId + '/tick?email=ada@example.com'), '/api/order/:id/tick');
   assert.equal(routeLogTemplate('/api/verify/cert-77ab?x=1'), '/api/verify/:id');
+  assert.equal(routeLogTemplate('/api/admin/course/anger-4'), '/api/admin/course/:id');
+  assert.equal(routeLogTemplate('/api/admin/course/revise'), '/api/admin/course/revise');
   assert.equal(routeLogTemplate('/api/admin/refund/' + orderId + '/evidence'), '/api/admin/refund/:id/evidence');
   assert.equal(routeLogTemplate('/api/admin/refund-evidence/cert-77ab'), '/api/admin/refund-evidence/:id');
   assert.equal(routeLogTemplate('/api/support/support-thread-44/reply'), '/api/support/:id/reply');
