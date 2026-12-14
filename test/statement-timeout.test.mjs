@@ -7,7 +7,8 @@ import express from 'express';
 import { apiErrorLogFields, handleApiError } from '../api-error.mjs';
 import { countErrorCode, postgresTimeoutName } from '../identity-log.mjs';
 import { handleServerError, httpErrorStatus, publicErrorCode } from '../server-error.mjs';
-import { createStorage, identityQueryTimeoutMs, resolvePostgresTimeouts, startupParamsRejected, statementTimeoutLocalSql } from '../storage.mjs';
+import { bigRowReadLimit, createBigRowGate } from '../big-row-read.mjs';
+import { adminReadHeadroomMs, adminStatementBudgetMs, createStorage, identityQueryTimeoutMs, resolvePostgresTimeouts, startupParamsRejected, statementTimeoutLocalSql } from '../storage.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 
@@ -39,6 +40,13 @@ function recordingPool() {
     }
     if (/SET snapshot = \$1/.test(text)) return { rowCount: 1, rows: [] };
     if (/SELECT course\.value FROM/.test(text)) return { rowCount: 1, rows: [{ value: { id: 'anger' } }] };
+    if (text.includes('lessonCount') && text.includes('courtordered_state')) {
+      return { rowCount: 1, rows: [{ courses: { anger: { id: 'anger', title: 'Anger', lessonCount: 1, hasSpanishLessons: false } }, orders: [], users: [] }] };
+    }
+    if (/snapshot #> ARRAY\['courses', \$1::text\]/.test(text)) {
+      return { rowCount: 1, rows: [{ course: { id: query.values?.[0] || 'anger', lessons: [{ text: 'FULL-LESSON' }] } }] };
+    }
+    if (/jsonb_each\(COALESCE\(snapshot -> 'orders'/.test(text) && /->> 'user'/.test(text)) return { rowCount: 0, rows: [] };
     if (/UPDATE courtordered_state AS state/.test(text)) return { rowCount: 1, rows: [] };
     if (/snapshot #- ARRAY\['sessions'/.test(text)) return { rowCount: 1, rows: [] };
     throw new Error('unexpected query: ' + text);
@@ -92,7 +100,13 @@ test('statement timeout defaults and env overrides stay in range', () => {
     narrationStatementMs: 25_000,
     legacySessionStatementMs: 10_000,
     importStatementMs: 180_000,
+    adminReadTimeoutMs: 15_000,
   });
+  assert.equal(adminReadHeadroomMs, 2_000);
+  assert.equal(adminStatementBudgetMs(15_000), 17_000);
+  assert.equal(adminStatementBudgetMs(598_000), 600_000);
+  assert.equal(adminStatementBudgetMs(600_000), 600_000);
+  assert.equal(statementTimeoutLocalSql(adminStatementBudgetMs(15_000)), "SET LOCAL statement_timeout = '17s'");
   assert.deepEqual(resolvePostgresTimeouts({
     PG_READ_STATEMENT_TIMEOUT_MS: '11000',
     PG_WRITE_STATEMENT_TIMEOUT_MS: '90000',
@@ -102,6 +116,7 @@ test('statement timeout defaults and env overrides stay in range', () => {
     PG_NARRATION_STATEMENT_TIMEOUT_MS: '30000',
     PG_LEGACY_SESSION_STATEMENT_TIMEOUT_MS: '12000',
     PG_IMPORT_STATEMENT_TIMEOUT_MS: '240000',
+    PG_ADMIN_READ_TIMEOUT_MS: '45000',
   }), {
     readStatementMs: 11_000,
     writeStatementMs: 90_000,
@@ -111,6 +126,7 @@ test('statement timeout defaults and env overrides stay in range', () => {
     narrationStatementMs: 30_000,
     legacySessionStatementMs: 12_000,
     importStatementMs: 240_000,
+    adminReadTimeoutMs: 45_000,
   });
   const invalid = resolvePostgresTimeouts({
     PG_READ_STATEMENT_TIMEOUT_MS: '999',
@@ -121,6 +137,7 @@ test('statement timeout defaults and env overrides stay in range', () => {
     PG_NARRATION_STATEMENT_TIMEOUT_MS: '',
     PG_LEGACY_SESSION_STATEMENT_TIMEOUT_MS: '-10',
     PG_IMPORT_STATEMENT_TIMEOUT_MS: '180000',
+    PG_ADMIN_READ_TIMEOUT_MS: '999',
   });
   assert.equal(invalid.readStatementMs, 10_000);
   assert.equal(invalid.writeStatementMs, 120_000);
@@ -130,6 +147,12 @@ test('statement timeout defaults and env overrides stay in range', () => {
   assert.equal(invalid.narrationStatementMs, 25_000);
   assert.equal(invalid.legacySessionStatementMs, 10_000);
   assert.equal(invalid.importStatementMs, 180_000);
+  assert.equal(invalid.adminReadTimeoutMs, 15_000);
+  assert.equal(resolvePostgresTimeouts({ PG_ADMIN_READ_TIMEOUT_MS: '600001' }).adminReadTimeoutMs, 15_000);
+  assert.equal(resolvePostgresTimeouts({ PG_ADMIN_READ_TIMEOUT_MS: '1000' }).adminReadTimeoutMs, 1_000);
+  assert.equal(resolvePostgresTimeouts({ PG_ADMIN_READ_TIMEOUT_MS: '600000' }).adminReadTimeoutMs, 600_000);
+  assert.equal(resolvePostgresTimeouts({ PG_ADMIN_READ_TIMEOUT_MS: '30s' }).adminReadTimeoutMs, 15_000);
+  assert.equal(resolvePostgresTimeouts({ PG_ADMIN_READ_TIMEOUT_MS: '0' }).adminReadTimeoutMs, 15_000);
   assert.equal(statementTimeoutLocalSql(15_000), "SET LOCAL statement_timeout = '15s'");
   assert.equal(statementTimeoutLocalSql(15_500), "SET LOCAL statement_timeout = '15500ms'");
   assert.throws(() => statementTimeoutLocalSql(0), /Invalid statement timeout/);
@@ -675,4 +698,86 @@ test('effective timeout probes start after listen and do not stall pool creation
     'courtordered',
     'courtordered-read',
   ]);
+});
+
+test('admin reads raise only their statement timeout and keep the big-row gate', async () => {
+  assert.equal(bigRowReadLimit({}), 1);
+  assert.equal(bigRowReadLimit({ BIG_ROW_READ_LIMIT: '' }), 1);
+  const recorded = recordingPool();
+  const real = createBigRowGate({ limit: 1 });
+  assert.equal(real.limit, 1);
+  const waits = [];
+  const bigRowGate = {
+    limit: real.limit,
+    stats: () => real.stats(),
+    run(options) {
+      waits.push(options.timeoutMs);
+      return real.run(options);
+    },
+  };
+  const original = console.log;
+  console.log = () => {};
+  let storage;
+  await withDatabase(async () => {
+    try {
+      storage = await createStorage(path.join(os.tmpdir(), 'co-admin-timeout.json'), {
+        users: {}, sessions: {}, courses: { anger: { id: 'anger', lessons: [{ text: 'FULL-LESSON' }] } }, orders: {},
+      }, undefined, { Pool: recorded.Pool, bigRowGate, env: {} });
+      const read = recorded.pools.find(pool => pool.name === 'courtordered-read').config;
+      const write = recorded.pools.find(pool => pool.name === 'courtordered').config;
+      assert.equal(read.statement_timeout, 10_000);
+      assert.equal(read.idle_in_transaction_session_timeout, 20_000);
+      assert.equal(write.statement_timeout, 120_000);
+      const home = await storage.readAdminHome();
+      assert.equal(home.courses[0].lessonCount, 1);
+      assert.equal(home.courses[0].lessons, undefined);
+      assert.equal(JSON.stringify(home).includes('FULL-LESSON'), false);
+      const course = await storage.readAdminCourse('anger');
+      assert.equal(course.lessons[0].text, 'FULL-LESSON');
+      await storage.readUnlocked(() => null);
+      await storage.readOrdersForUser('ada');
+      const gated = waits.length;
+      await storage.readCourses(['anger']);
+      assert.equal(waits.length, gated);
+      assert.deepEqual(waits, [15_000, 15_000, 8_000, 8_000]);
+      const adminLocal = recorded.queries.filter(query => query.text === "SET LOCAL statement_timeout = '17s'");
+      assert.equal(adminLocal.length, 2);
+      assert.equal(adminLocal.every(query => query.pool === 'courtordered-read'), true);
+      assert.equal(recorded.queries.find(query => query.text.includes('lessonCount')).query_timeout, 15_000);
+      assert.equal(recorded.queries.find(query => /ARRAY\['courses', \$1::text\]/.test(query.text)).query_timeout, 15_000);
+      const snapshot = recorded.queries.find(query => /SELECT snapshot FROM/.test(query.text) && !/FOR UPDATE/.test(query.text));
+      assert.equal(snapshot.query_timeout, 8_000);
+      const orders = recorded.queries.find(query => /->> 'user'/.test(query.text));
+      assert.equal(orders.query_timeout, 8_000);
+      assert.equal(recorded.queries.find(query => /SELECT course\.value FROM/.test(query.text)).query_timeout, 12_000);
+      assert.equal(recorded.queries.some(query => query.text === "SET LOCAL statement_timeout = '15s'" && query.pool === 'courtordered-read'), true);
+    } finally {
+      console.log = original;
+      await storage?.close();
+    }
+  });
+
+  const overridden = recordingPool();
+  console.log = () => {};
+  await withDatabase(async () => {
+    let next;
+    try {
+      next = await createStorage(path.join(os.tmpdir(), 'co-admin-timeout-env.json'), {
+        users: {}, sessions: {}, courses: {}, orders: {},
+      }, undefined, {
+        Pool: overridden.Pool,
+        env: { PG_ADMIN_READ_TIMEOUT_MS: '45000', PG_READ_STATEMENT_TIMEOUT_MS: '11000' },
+      });
+      const read = overridden.pools.find(pool => pool.name === 'courtordered-read').config;
+      assert.equal(read.statement_timeout, 11_000);
+      assert.equal(read.idle_in_transaction_session_timeout, 20_000);
+      await next.readAdminHome();
+      assert.equal(overridden.queries.find(query => query.text.includes('lessonCount')).query_timeout, 45_000);
+      assert.equal(overridden.queries.some(query => query.text === "SET LOCAL statement_timeout = '47s'"), true);
+      assert.equal(overridden.pools.find(pool => pool.name === 'courtordered').config.statement_timeout, 120_000);
+    } finally {
+      console.log = original;
+      await next?.close();
+    }
+  });
 });
