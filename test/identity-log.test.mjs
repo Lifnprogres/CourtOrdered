@@ -87,7 +87,7 @@ test('startup count SQL is read-only and the log keeps only integer counts', asy
   });
   assert.equal(identityCountsFromRow({ ...poisoned, user_sessions: 'ada@example.com' }), null);
   assert.equal(identityCountsFromRow({ ...poisoned, active_user_sessions: -1 }), null);
-  assert.equal(countErrorCode(Object.assign(new Error('canceling statement for ada@example.com'), { code: '57014' })), '57014');
+  assert.equal(countErrorCode(Object.assign(new Error('canceling statement for ada@example.com'), { code: '57014' })), 'STATEMENT_TIMEOUT');
   assert.equal(countErrorCode(new Error('Query read timeout')), 'QUERY_READ_TIMEOUT');
   assert.equal(countErrorCode(Object.assign(new Error('nope'), { code: 'ada@example.com' })), 'unknown');
 
@@ -162,7 +162,7 @@ test('a failed startup count logs only an error code', async () => {
     assert.equal(logged.entries.length, 0);
     assert.equal(failed.entries.length, 1);
     assert.equal(failed.entries[0].message, 'Identity read counts failed');
-    assert.deepEqual(failed.entries[0].fields, { code: '57014' });
+    assert.deepEqual(failed.entries[0].fields, { code: 'STATEMENT_TIMEOUT' });
     const serialized = JSON.stringify(failed.entries);
     assert.equal(serialized.includes(secret), false);
     assert.equal(serialized.includes(token), false);
@@ -238,8 +238,9 @@ test('identity counts run on the read pool after profile backfill settles', asyn
         'COMMIT',
       ]);
       assert.equal(queries.slice(countAt - 2, countAt + 2).every(query => query.pool === 'courtordered-read'), true);
-      assert.equal(logged.entries[0].message, 'Identity read counts');
-      assert.deepEqual(logged.entries[0].fields, {
+      const countsLog = logged.entries.find(entry => entry.message === 'Identity read counts');
+      assert.ok(countsLog);
+      assert.deepEqual(countsLog.fields, {
         legacySnapshotSessions: 1,
         usersMissingProfile: 2,
         userSessions: 3,

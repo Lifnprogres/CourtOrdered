@@ -214,7 +214,7 @@ test('API failures log a sanitized path and keep the client response generic', a
     assert.equal(fields.route, '/api/password/reset');
     assert.equal(fields.path, '/api/password/reset');
     assert.equal(fields.name, 'QueryFailedError');
-    assert.equal(fields.code, '57014');
+    assert.equal(fields.code, 'STATEMENT_TIMEOUT');
     assert.equal(fields.sqlState, '40001');
     assert.equal(fields.pgCode, '40001');
     assert.equal(fields.status, 503);
