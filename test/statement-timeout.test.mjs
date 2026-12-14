@@ -230,6 +230,7 @@ test('pools set server timeouts above client read budgets and below multi-minute
   assert.deepEqual(logged, [
     { message: 'PostgreSQL pool timeouts', fields: { pool: 'courtordered', statementTimeoutMs: 120_000, idleInTransactionMs: 90_000 } },
     { message: 'PostgreSQL pool timeouts', fields: { pool: 'courtordered-read', statementTimeoutMs: 10_000, idleInTransactionMs: 20_000 } },
+    { message: 'Profile backfill', fields: { step: 'profile_backfill', pool: 'write', elapsedMs: logged.find(entry => entry.message === 'Profile backfill')?.fields.elapsedMs } },
     { message: 'PostgreSQL effective timeouts', fields: { pool: 'courtordered', statementTimeout: '2min', idleInTransactionTimeout: '90s' } },
     { message: 'PostgreSQL effective timeouts', fields: { pool: 'courtordered-read', statementTimeout: '10s', idleInTransactionTimeout: '20s' } },
   ]);
