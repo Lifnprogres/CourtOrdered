@@ -41,7 +41,26 @@ const usersAgg = `(
 )`;
 
 export const adminHomeSql = `SELECT
-  COALESCE(snapshot -> 'courses', '{}'::jsonb) AS courses,
+  CASE
+    WHEN course_library = 'external' THEN COALESCE((
+      SELECT jsonb_object_agg(stored.id, stored.summary)
+      FROM courses AS stored
+    ), '{}'::jsonb)
+    ELSE COALESCE((
+      SELECT jsonb_object_agg(
+        catalog.key,
+        CASE
+          WHEN stored.pending_version IS NULL THEN catalog.value
+          ELSE catalog.value || jsonb_build_object(
+            'pendingVersion', stored.pending_version,
+            'narrationAttention', COALESCE(stored.summary -> 'narrationAttention', 'false'::jsonb)
+          )
+        END
+      )
+      FROM jsonb_each(COALESCE(snapshot -> 'courses', '{}'::jsonb)) AS catalog
+      LEFT JOIN courses AS stored ON stored.id = catalog.key
+    ), COALESCE(snapshot -> 'courses', '{}'::jsonb))
+  END AS courses,
   ${ordersAgg} AS orders,
   ${usersAgg} AS users
 FROM ${table}
@@ -69,7 +88,10 @@ FROM ${table}
 WHERE id = 1`;
 
 export const adminFeedbackSql = `SELECT
-  (COALESCE(snapshot -> 'courses', '{}'::jsonb) ? $1) AS course_exists,
+  CASE
+    WHEN course_library = 'external' THEN EXISTS (SELECT 1 FROM courses WHERE id = $1)
+    ELSE (COALESCE(snapshot -> 'courses', '{}'::jsonb) ? $1)
+  END AS course_exists,
   (
     SELECT COALESCE(jsonb_agg(jsonb_build_object(
       'paid', purchase.value -> 'paid',

@@ -643,3 +643,89 @@ test('bilingual certificates, case numbers, and focus rings', async ({ page }) =
   await page.getByRole('button', { name: 'Save case number' }).click();
   await expect(sheet.getByText('Case number:')).toHaveCount(0);
 });
+
+function sampleRevision() {
+  const quiz = [
+    { question: 'One?', options: ['A', 'B', 'C'], correct: 0 },
+    { question: 'Two?', options: ['A', 'B', 'C'], correct: 1 },
+    { question: 'Three?', options: ['A', 'B', 'C'], correct: 2 },
+  ];
+  const esQuiz = quiz.map(item => ({ question: 'Pregunta ' + item.question, options: ['A', 'B', 'C'] }));
+  const lesson = {
+    title: 'Pause and plan',
+    text: 'Read the sample lesson before the checkpoint.',
+    narrationScript: 'Listen to the sample lesson.',
+    question: 'Ready?',
+    options: ['No', 'Yes'],
+    correct: 1,
+    minutes: 60,
+    quiz,
+    es: {
+      title: 'Pausa y plan',
+      text: 'Lee la leccion de ejemplo antes del control.',
+      narrationScript: 'Escucha la leccion de ejemplo.',
+      question: 'Listo?',
+      options: ['No', 'Si'],
+      quiz: esQuiz,
+    },
+  };
+  return {
+    id: 'course-sample-hour',
+    title: 'Sample Skills Hour',
+    titleEs: 'Hora de habilidades de ejemplo',
+    category: 'Anger Management',
+    hours: 1,
+    lessons: [lesson],
+  };
+}
+
+test('a saved course revision stays saved when the admin list cannot refresh', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/');
+  const account = page.getByText(/Hi, /);
+  if (await account.isVisible().catch(() => false)) {
+    await account.click();
+    await page.getByRole('button', { name: 'Sign out' }).click();
+  }
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.locator('input[name="email"]').fill('admin@example.com');
+  await page.locator('input[name="password"]').fill(password);
+  await page.locator('form.card').getByRole('button', { name: 'Sign in' }).click();
+  const library = page.getByRole('button', { name: 'Library' });
+  const limited = page.getByText('Try again in one minute');
+  await expect(library.or(limited)).toBeVisible();
+  if (await limited.isVisible()) {
+    await page.waitForTimeout(61_000);
+    await page.locator('form.card').getByRole('button', { name: 'Sign in' }).click();
+  }
+  await expect(library).toBeVisible();
+  const draft = sampleRevision();
+  const imported = await page.request.post('/api/admin/course/import', { data: { courses: [draft] } });
+  expect(imported.ok()).toBeTruthy();
+  await page.getByRole('button', { name: 'Admin' }).click();
+  await page.getByRole('button', { name: 'Course Manager' }).click();
+  const file = path.join(os.tmpdir(), 'co-e2e-revision.json');
+  const revised = sampleRevision();
+  revised.lessons[0].text = 'Updated sample reading for review.';
+  fs.writeFileSync(file, JSON.stringify({ originalCourseId: draft.id, course: revised }));
+  await page.locator('input[type="file"]').nth(1).setInputFiles(file);
+  await expect(page.getByRole('heading', { name: 'Review course revisions' })).toBeVisible();
+  await expect(page.getByText('These lessons stay pending until you approve them.')).toBeVisible();
+  await page.route('**/api/admin', route => {
+    const url = new URL(route.request().url());
+    if (route.request().method() === 'GET' && url.pathname === '/api/admin') {
+      return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'temporarily unavailable' }) });
+    }
+    return route.continue();
+  });
+  await page.getByRole('button', { name: 'Apply revisions' }).click();
+  await expect(page.getByText('Saved. The course list could not refresh.')).toBeVisible();
+  await page.unroute('**/api/admin');
+  await page.reload();
+  await page.getByRole('button', { name: 'Admin' }).click();
+  await page.getByRole('button', { name: 'Course Manager' }).click();
+  await expect(page.getByText('Sample Skills Hour').first()).toBeVisible();
+  await expect(page.getByText('Pending revision').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve revision' })).toBeVisible();
+  await expect(page.getByText(/court-ready|court-approved|official/i)).toHaveCount(0);
+});

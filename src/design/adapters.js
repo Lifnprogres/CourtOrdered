@@ -23,11 +23,18 @@ export function certificateFromApi(cert, extra = {}) {
 }
 
 export function adminCourseFromApi(course) {
+  const lessons = Array.isArray(course.lessons) ? course.lessons : null;
+  const narrationFlags = course.pendingRevision?.narration;
   return {
     ...course, price: (course.priceCents ?? course.hours * 100) / 100,
     language: course.language || 'English',
     availability: course.salesPaused ? 'Unavailable' : 'Available',
-    lessons: course.lessons.map((lesson, index) => ({
+    lessonsLoaded: Array.isArray(course.lessons),
+    pendingVersion: Number.isInteger(course.pendingVersion) ? course.pendingVersion : null,
+    revisionPending: Boolean(course.pendingVersion || course.pendingRevision),
+    narrationAttention: course.narrationAttention === true || (Array.isArray(narrationFlags) && narrationFlags.some(flag => flag.status === 'rerecord')),
+    lessonCount: course.lessonCount ?? lessons?.length ?? 0,
+    lessons: (lessons || []).map((lesson, index) => ({
       ...lesson, id: lesson.id || 'lesson-' + index, requiredMinutes: lesson.minutes,
       readingText: lesson.text, narrationTitle: lesson.narrationTitle || '',
       narrationScript: lesson.narrationScript || '',

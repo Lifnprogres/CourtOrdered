@@ -3,7 +3,8 @@ import { configureChirpAudio } from './chirp-audio.mjs';
 import { chirpPreview, chirpVoices, narrationSegments } from './src/chirp-narration.mjs';
 import { localizeLesson } from './src/lesson-language.mjs';
 import { configurePayPal } from './paypal-checkout.mjs';
-import { validateDraft, insertDrafts, planCourseRevisions, validateHourlyQuiz } from './course-drafts.mjs';
+import { validateDraft, insertDrafts, validateHourlyQuiz } from './course-drafts.mjs';
+import { applyRevisionToMap, courseReviseImmediate, prepareCourseRevision } from './course-library.mjs';
 import { googleAuthEnabled, googleRequestSkipsState, mountGoogleAuth } from './google-auth.mjs';
 import { checkoutCourseTitle, coursePriceCents } from './src/pricing.mjs';
 import { isSellable, orderCanIssue, regulatedTopicSet } from './src/eligibility.mjs';
@@ -86,6 +87,23 @@ const uid=()=>crypto.randomUUID();const hash=(p,s)=>crypto.scryptSync(p,s,64).to
 const zelleEnabled=process.env.ENABLE_ZELLE==='true'&&Boolean(process.env.ZELLE_RECIPIENT?.trim());const zelleCheckoutEnabled=zelleEnabled&&process.env.ENABLE_ZELLE_CHECKOUT==='true';const cardEnabled=Boolean(stripe&&process.env.STRIPE_WEBHOOK_SECRET?.trim())&&process.env.ENABLE_STRIPE==='true';const policy='2026-11-29-v2';const planned=JSON.parse(fs.readFileSync('src/catalog.json'));const regulated=regulatedTopicSet(planned);
 const certificateOptions=()=>({certificatesEnabled:process.env.ENABLE_OFFICIAL_CERTIFICATES==='true',approvedIds:new Set((process.env.APPROVED_CERTIFICATE_COURSES||'').split(',').map(id=>id.trim()).filter(Boolean)),regulated,demo});
 const sellable=c=>isSellable(c,{...certificateOptions(),salesEnabled:process.env.ENABLE_SALES==='true',paymentReady:Boolean(zelleCheckoutEnabled||cardEnabled||paypal)});
+if (command === 'db:migrate-courses') {
+  const { runCourseMigration } = await import('./course-migrate.mjs');
+  let exitCode = 1;
+  try {
+    exitCode = await runCourseMigration(storage.pool, {
+      dryRun: process.argv.includes('--check') || process.argv.includes('--dry-run'),
+      rollback: process.argv.includes('--rollback'),
+      help: process.argv.includes('--help'),
+    });
+  } catch (error) {
+    console.error(JSON.stringify({ event: 'failed', message: 'migration failed' }));
+    exitCode = 1;
+  } finally {
+    await storage.close?.();
+  }
+  process.exit(exitCode || 0);
+}
 if (command === 'wavenet') {
   try {
     const cap = Number(process.argv[3] ?? 0);
@@ -167,13 +185,16 @@ function loadPublicCatalog() {
 }
 
 function refreshCatalogCache() {
-  const courses = db.courses;
   const apply = () => {
-    try {
-      catalogCache.replace(publicCatalog(courses));
-    } catch (error) {
+    void storage.readCatalog().then(courses => {
+      try {
+        catalogCache.replace(publicCatalog(courses));
+      } catch (error) {
+        console.error('Catalog cache refresh failed', apiErrorLogFields(error));
+      }
+    }).catch(error => {
       console.error('Catalog cache refresh failed', apiErrorLogFields(error));
-    }
+    });
   };
   if (storage.deferUntilCommit?.(apply)) return;
   apply();
@@ -378,7 +399,7 @@ function newOrderReference(orders) {
   throw new Error('Could not allocate a unique order reference');
 }
 
-app.post('/api/buy',async(req,res)=>{try{const c=db.courses[req.body.id],method=req.body.method;if(!c||!sellable(c))return err(res,'Course not available for purchase');const existing=Object.values(db.orders).find(o=>o.user===req.user.id&&o.course.id===c.id&&o.paid);if(existing)return res.json({id:existing.id});if(!c.demo&&!['stripe','zelle','paypal'].includes(method))return err(res,'Choose a payment method');if(!c.demo&&method==='zelle'&&!zelleEnabled)return err(res,'Zelle not configured');if(!c.demo&&(req.body.acceptance?.confirmed!==true||!String(req.body.acceptance?.legalName||'').trim()||!String(req.body.acceptance?.city||'').trim()||!String(req.body.acceptance?.state||'').trim()||!String(req.body.acceptance?.authority||'').trim()||!req.body.acceptance?.date||req.body.acceptance.date>new Date().toISOString().slice(0,10)))return err(res,'Confirm court acceptance before purchase');if(!c.demo&&method==='paypal'&&!paypal)return err(res,'PayPal not configured');if(!c.demo&&method==='stripe'&&!cardEnabled)return err(res,'Stripe not configured');let paymentEmail;
+app.post('/api/buy',async(req,res)=>{try{const c=(await storage.coursesExternal()?await storage.readLiveCourse(req.body.id):db.courses[req.body.id]),method=req.body.method;if(!c||!sellable(c))return err(res,'Course not available for purchase');const existing=Object.values(db.orders).find(o=>o.user===req.user.id&&o.course.id===c.id&&o.paid);if(existing)return res.json({id:existing.id});if(!c.demo&&!['stripe','zelle','paypal'].includes(method))return err(res,'Choose a payment method');if(!c.demo&&method==='zelle'&&!zelleEnabled)return err(res,'Zelle not configured');if(!c.demo&&(req.body.acceptance?.confirmed!==true||!String(req.body.acceptance?.legalName||'').trim()||!String(req.body.acceptance?.city||'').trim()||!String(req.body.acceptance?.state||'').trim()||!String(req.body.acceptance?.authority||'').trim()||!req.body.acceptance?.date||req.body.acceptance.date>new Date().toISOString().slice(0,10)))return err(res,'Confirm court acceptance before purchase');if(!c.demo&&method==='paypal'&&!paypal)return err(res,'PayPal not configured');if(!c.demo&&method==='stripe'&&!cardEnabled)return err(res,'Stripe not configured');let paymentEmail;
 const queueZelleReceipt=async order=>{
   if(order.zelleRequestSentAt||order.zelleReceiptEmail===order.paymentEmail) return;
   order.paymentLocale=req.body.locale==='es'?'es':'en';
@@ -399,7 +420,7 @@ if(!c.demo&&method==='zelle'){
     await queueZelleReceipt(pending);
     return res.json({id:pending.id});
   }
-}if(!c.demo&&method==='zelle'&&!zelleCheckoutEnabled)return err(res,'Zelle not configured');const o={id:uid(),user:req.user.id,course:structuredClone(c),amount:coursePriceCents(c,c.demo?'demo':method),method:c.demo?'demo':method,paid:c.demo,index:0,elapsed:0,last:0,acceptance:c.demo?null:{legalName:String(req.body.acceptance.legalName).trim().slice(0,120),city:String(req.body.acceptance.city).trim().slice(0,120),state:String(req.body.acceptance.state).trim().slice(0,40),authority:String(req.body.acceptance.authority).slice(0,200),date:String(req.body.acceptance.date).slice(0,10),confirmed:true,policy,recordedAt:new Date().toISOString()},created:new Date().toISOString()};o.locale=req.body.locale==='es'?'es':'en';if(o.method==='zelle'){o.paymentCode=newOrderReference(db.orders);o.paymentEmail=paymentEmail;}db.orders[o.id]=o;save();if(o.method==='zelle')await queueZelleReceipt(o);if(o.method==='paypal'){
+}if(!c.demo&&method==='zelle'&&!zelleCheckoutEnabled)return err(res,'Zelle not configured');const orderId=uid();const placed=await storage.placeOrderCourse(orderId,c);const o={id:orderId,user:req.user.id,course:placed.course,courseVersion:placed.version,amount:coursePriceCents(c,c.demo?'demo':method),method:c.demo?'demo':method,paid:c.demo,index:0,elapsed:0,last:0,acceptance:c.demo?null:{legalName:String(req.body.acceptance.legalName).trim().slice(0,120),city:String(req.body.acceptance.city).trim().slice(0,120),state:String(req.body.acceptance.state).trim().slice(0,40),authority:String(req.body.acceptance.authority).slice(0,200),date:String(req.body.acceptance.date).slice(0,10),confirmed:true,policy,recordedAt:new Date().toISOString()},created:new Date().toISOString()};o.locale=req.body.locale==='es'?'es':'en';if(o.method==='zelle'){o.paymentCode=newOrderReference(db.orders);o.paymentEmail=paymentEmail;}db.orders[o.id]=o;save();if(o.method==='zelle')await queueZelleReceipt(o);if(o.method==='paypal'){
   const session=await paypal.create(o,base,req.body.locale);
   o.checkout=session.id;
   o.approvalUrl=session.url;
@@ -407,7 +428,7 @@ if(!c.demo&&method==='zelle'){
   return res.json({url:session.url});
 }if(o.method==='stripe'){const s=await stripe.checkout.sessions.create({mode:'payment',line_items:[{price_data:{currency:'usd',product_data:{name:checkoutCourseTitle(c,req.body.locale)},unit_amount:o.amount},quantity:1}],metadata:{order:o.id},success_url:stripeReturnUrls(base,req.body.locale,{orderId:o.id,courseId:c.id}).success_url,cancel_url:stripeReturnUrls(base,req.body.locale,{orderId:o.id,courseId:c.id}).cancel_url});o.checkout=s.id;save();return res.json({url:s.url})}res.json({id:o.id,zelle:o.method==='zelle'?process.env.ZELLE_RECIPIENT:null})}catch{err(res,'Payment setup failed',503)}});
 const canIssue=o=>orderCanIssue(o,certificateOptions());
-const state=(o,viewer)=>({id:o.id,reference:o.paymentCode??(!o.paid?o.reference:undefined)??o.id,zelleRequestSentAt:o.zelleRequestSentAt,paid:o.paid,method:o.method,amount:o.amount,approvalUrl:o.method==='paypal'&&!o.paid?o.approvalUrl:undefined,refund:publicRefund(o.refund),index:o.index,elapsed:o.elapsed,required:required(o),cert:publicCertificate(o.cert),caseNumber:storedCaseNumber(o.caseNumber),completed:completed(o),course:o.paid?publicCourse(o.course):{title:o.course.title,titleEs:o.course.titleEs,hours:o.course.hours,lessons:[]},paymentEmail:o.method==='zelle'&&!o.paid?o.paymentEmail??(viewer?viewer.email:db.users[o.user]?.email):undefined,zelle:o.method==='zelle'&&!o.paid&&zelleEnabled?process.env.ZELLE_RECIPIENT:null});app.use('/api/order/:id',(req,res,next)=>{const o=db.orders[req.params.id];if(!o||o.user!==req.user.id)return err(res,'Order not found',404);req.order=o;next()});app.get('/api/order/:id/chirp/:voice/:segment',(req,res)=>{
+const state=(o,viewer)=>({id:o.id,reference:o.paymentCode??(!o.paid?o.reference:undefined)??o.id,zelleRequestSentAt:o.zelleRequestSentAt,paid:o.paid,method:o.method,amount:o.amount,approvalUrl:o.method==='paypal'&&!o.paid?o.approvalUrl:undefined,refund:publicRefund(o.refund),index:o.index,elapsed:o.elapsed,required:required(o),cert:publicCertificate(o.cert),caseNumber:storedCaseNumber(o.caseNumber),completed:completed(o),course:o.paid?publicCourse(o.course):{title:o.course.title,titleEs:o.course.titleEs,hours:o.course.hours,lessons:[]},paymentEmail:o.method==='zelle'&&!o.paid?o.paymentEmail??(viewer?viewer.email:db.users[o.user]?.email):undefined,zelle:o.method==='zelle'&&!o.paid&&zelleEnabled?process.env.ZELLE_RECIPIENT:null});app.use('/api/order/:id',async(req,res,next)=>{try{const o=db.orders[req.params.id];if(!o||o.user!==req.user.id)return err(res,'Order not found',404);req.order=await storage.bindOrderView(o);next()}catch(error){next(error)}});app.get('/api/order/:id/chirp/:voice/:segment',(req,res)=>{
   const order=req.order;
   if(!order.paid)return err(res,'Narration unavailable',404);
   return serveChirp(req,res,order.course.lessons[order.index]);
@@ -544,13 +565,18 @@ app.get('/api/admin', async (req, res, next) => {
   } catch (error) {
     next(error);
   }
-});app.post('/api/admin/course',(req,res)=>{const c=req.body;if(c.id===seed.id)return err(res,'Demo course is immutable; choose a new ID');if(!/^[a-z0-9-]{1,80}$/.test(c.id)||typeof c.title!=='string'||!c.title.trim()||!Number.isInteger(c.hours)||c.hours<1||c.hours>100||!Array.isArray(c.lessons)||!c.lessons.every(l=>typeof l.title==='string'&&typeof l.text==='string'&&typeof l.question==='string'&&Array.isArray(l.options)&&l.options.length>=2&&l.options.every(x=>typeof x==='string')&&Number.isInteger(l.correct)&&l.correct>=0&&l.correct<l.options.length&&Number.isInteger(l.minutes)&&l.minutes>0)||(c.published===true&&(!c.lessons.length||c.lessons.reduce((n,l)=>n+l.minutes,0)!==c.hours*60||c.lessons.some(l=>!l.title.trim()||!l.text.trim()||!l.question.trim()||l.options.some(option=>!option.trim())))))return err(res,'Invalid course: lesson minutes must total course hours × 60');if(c.priceCents!==undefined&&(!Number.isInteger(c.priceCents)||c.priceCents<100||c.priceCents>1000000))return err(res,'Invalid price in cents');db.courses[c.id]={...c,demo:false,published:c.published===true};save();refreshCatalogCache();res.json({ok:true})});app.post('/api/admin/course/import', (req, res) => {
+});app.post('/api/admin/course',async(req,res)=>{const c=req.body;if(c.id===seed.id)return err(res,'Demo course is immutable; choose a new ID');if(!/^[a-z0-9-]{1,80}$/.test(c.id)||typeof c.title!=='string'||!c.title.trim()||!Number.isInteger(c.hours)||c.hours<1||c.hours>100||!Array.isArray(c.lessons)||!c.lessons.every(l=>typeof l.title==='string'&&typeof l.text==='string'&&typeof l.question==='string'&&Array.isArray(l.options)&&l.options.length>=2&&l.options.every(x=>typeof x==='string')&&Number.isInteger(l.correct)&&l.correct>=0&&l.correct<l.options.length&&Number.isInteger(l.minutes)&&l.minutes>0)||(c.published===true&&(!c.lessons.length||c.lessons.reduce((n,l)=>n+l.minutes,0)!==c.hours*60||c.lessons.some(l=>!l.title.trim()||!l.text.trim()||!l.question.trim()||l.options.some(option=>!option.trim())))))return err(res,'Invalid course: lesson minutes must total course hours × 60');if(c.priceCents!==undefined&&(!Number.isInteger(c.priceCents)||c.priceCents<100||c.priceCents>1000000))return err(res,'Invalid price in cents');const saved={...c,demo:false,published:c.published===true};if(await storage.coursesExternal()){await storage.saveCourseRecord(saved);refreshCatalogCache();return res.json({ok:true})}db.courses[c.id]=saved;save();refreshCatalogCache();res.json({ok:true})});app.post('/api/admin/course/import', async (req, res) => {
   const sources = req.body?.courses;
   if (!Array.isArray(sources) || sources.length < 1 || sources.length > 30) {
     return err(res, 'Upload between 1 and 30 course drafts');
   }
   try {
     const drafts = sources.map((source, index) => validateDraft(source, planned, 'Course ' + (index + 1)));
+    if (await storage.coursesExternal()) {
+      const result = await storage.importCourseDrafts(drafts);
+      if (result.added.length) refreshCatalogCache();
+      return res.json(result);
+    }
     const result = insertDrafts(db.courses, drafts);
     if (result.added.length) { save(); refreshCatalogCache(); }
     return res.json(result);
@@ -565,27 +591,38 @@ app.post('/api' + revisionPath, (req, res, next) => {
     if (error) return err(res, error.status === 413 ? 'Revision files exceed the size limit' : 'Choose valid JSON revision files', error.status || 400);
     return next();
   });
-}, (req, res) => {
+}, async (req, res) => {
   const { revisions, token } = req.body ?? {};
+  const ids = Array.isArray(revisions) ? revisions.map(item => item?.originalCourseId).filter(id => typeof id === 'string') : [];
+  const external = storage.pool ? await storage.coursesExternal() : false;
+  let courses = db.courses;
+  if (external) {
+    courses = {};
+    for (const id of ids) {
+      const course = await storage.readLiveCourse(id);
+      if (course) courses[id] = course;
+    }
+  }
   let plan;
   try {
-    plan = planCourseRevisions(db.courses, revisions, planned);
+    plan = prepareCourseRevision(courses, revisions, planned);
   } catch (error) {
     return err(res, error.message);
   }
-  const summary = plan.changes.map(({ original, revised }) => ({
-    id: original.id,
-    title: original.title,
-    hours: original.hours,
-    published: original.published,
-    lessons: revised.lessons.length,
-    questions: revised.lessons.reduce((count, lesson) => count + lesson.quiz.length, 0),
-  }));
+  const immediate = courseReviseImmediate();
+  const summary = plan.summary.map(course => ({ ...course, status: immediate ? 'live' : 'pending' }));
   if (token === undefined) return res.json({ token: plan.token, courses: summary });
   if (token !== plan.token) return err(res, 'The catalog or revision files changed. Preview the revisions again.', 409);
-
-  for (const { original, revised } of plan.changes) db.courses[original.id] = revised;
-  save();
+  if (storage.pool) {
+    await storage.commitCourseRevisions(plan, { immediate });
+    if (immediate && !external) {
+      applyRevisionToMap(db.courses, plan, { immediate: true });
+      save();
+    }
+  } else {
+    applyRevisionToMap(db.courses, plan, { immediate });
+    save();
+  }
   refreshCatalogCache();
   return res.json({ courses: summary });
 });
@@ -597,9 +634,50 @@ function completeDraftLanguage(lesson) {
     lesson.options.every(option => typeof option === 'string' && option.trim());
 }
 
-app.post('/api/admin/course/approve', (req, res) => {
+app.get('/api/admin/course/:id', async (req, res, next) => {
+  try {
+    const course = await storage.readAdminCourse(req.params.id);
+    if (!course || course.demo) return err(res, 'Course not found', 404);
+    res.json(course);
+  } catch (error) {
+    next(error);
+  }
+});
+app.post('/api/admin/course/revision/approve', async (req, res) => {
   const id = req.body?.id;
-  const course = typeof id === 'string' && Object.hasOwn(db.courses, id) ? db.courses[id] : null;
+  if (typeof id !== 'string' || !id) return err(res, 'No pending revision for that course', 409);
+  if (!storage.pool) {
+    const course = db.courses[id];
+    const pending = course?.pendingRevision;
+    if (!pending?.lessons) return err(res, 'No pending revision for that course', 409);
+    course.lessons = pending.lessons;
+    if (pending.titleEs) course.titleEs = pending.titleEs;
+    if (pending.language) course.language = pending.language;
+    delete course.pendingRevision;
+    save();
+    refreshCatalogCache();
+    return res.json({ ok: true });
+  }
+  const approved = await storage.approveCourseRevision(id);
+  if (!approved) return err(res, 'No pending revision for that course', 409);
+  if (!(await storage.coursesExternal())) {
+    const course = Object.hasOwn(db.courses, id) ? db.courses[id] : null;
+    if (course) {
+      course.lessons = approved.course.lessons;
+      if (approved.course.titleEs) course.titleEs = approved.course.titleEs;
+      if (approved.course.language) course.language = approved.course.language;
+      delete course.pendingRevision;
+      delete course.pendingVersion;
+      save();
+    }
+  }
+  refreshCatalogCache();
+  return res.json({ ok: true });
+});
+app.post('/api/admin/course/approve', async (req, res) => {
+  const id = req.body?.id;
+  const external = storage.pool ? await storage.coursesExternal() : false;
+  const course = external ? await storage.readLiveCourse(id) : (typeof id === 'string' && Object.hasOwn(db.courses, id) ? db.courses[id] : null);
   if (!course || course.demo || regulated.has(course.category) ||
       !planned.some(item => !item.regulated && item.category === course.category && item.hours === course.hours)) {
     return err(res, 'Educational course not eligible for approval', 409);
@@ -622,8 +700,21 @@ app.post('/api/admin/course/approve', (req, res) => {
     return err(res, error.message, 409);
   }
 
+  const reviewedAt = new Date().toISOString();
+  if (external) {
+    await storage.saveCourseRecord({
+      ...course,
+      reviewed: true,
+      reviewedAt,
+      reviewedBy: req.user.id,
+      published: true,
+      salesPaused: false,
+    });
+    refreshCatalogCache();
+    return res.json({ ok: true });
+  }
   course.reviewed = true;
-  course.reviewedAt = new Date().toISOString();
+  course.reviewedAt = reviewedAt;
   course.reviewedBy = req.user.id;
   course.published = true;
   course.salesPaused = false;

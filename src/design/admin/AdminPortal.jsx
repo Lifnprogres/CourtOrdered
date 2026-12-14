@@ -15,6 +15,8 @@ export function AdminPortal({
   onApproveCourse,
   onImportDrafts,
   onReviseCourses,
+  onApproveRevision,
+  onLoadCourse,
   onExportCourseFeedback,
   categories,
   orders,
@@ -121,7 +123,13 @@ export function AdminPortal({
       const result = await onReviseCourses({ revisions, token });
       if (result) {
         setRevisionPreview(null);
-        setRevisionNotice(label('{count} existing courses revised').replace('{count}', result.courses.length));
+        const pending = result.courses?.some(course => course.status === 'pending');
+        const notice = result.refreshFailed
+          ? label('Saved. The course list could not refresh. Reload this page to see the latest courses.')
+          : pending
+            ? label('{count} course revisions saved for review. They are not live until you approve them.').replace('{count}', result.courses.length)
+            : label('{count} existing courses revised').replace('{count}', result.courses.length);
+        setRevisionNotice(notice);
       }
     } finally {
       setRevisionBusy(false);
@@ -139,6 +147,14 @@ export function AdminPortal({
 
   // Lesson Editor state
   const [selectedCourseId, setSelectedCourseId] = useState(courses[0]?.id || '');
+  const courseLoads = useRef(new Set());
+  useEffect(() => {
+    const course = courses.find(item => item.id === selectedCourseId) || courses[0];
+    if (section !== 'lessons' || !course || course.lessonsLoaded !== false || !onLoadCourse) return;
+    if (courseLoads.current.has(course.id)) return;
+    courseLoads.current.add(course.id);
+    Promise.resolve(onLoadCourse(course.id)).catch(() => courseLoads.current.delete(course.id));
+  }, [section, selectedCourseId, courses, onLoadCourse]);
   const selectedCourse = courses.find((c) => c.id === selectedCourseId) || courses[0];
   const [activeLessonIndex, setActiveLessonIndex] = useState(0);
 
@@ -389,11 +405,13 @@ export function AdminPortal({
               {revisionError && <p className="design-error" role="alert">{revisionError}</p>}
               {revisionPreview && <section aria-label={label('Review course revisions')}>
                 <h2>{label('Review course revisions')}</h2>
-                <p>{label('These lessons and quizzes will apply to future purchases. Existing purchases keep their current curriculum and progress.')}</p>
+                <p>{label('These lessons stay pending until you approve them. People who already enrolled keep the lessons they purchased.')}</p>
                 <ul>
                   {revisionPreview.courses.map(course => <li key={course.id}>
                     <strong>{course.title}</strong> · {label('{hours}h · {questions} quiz questions')
                       .replace('{hours}', course.hours).replace('{questions}', course.questions)}
+                    {course.narration === 'rerecord' && <span> · {label('Narration needs a new recording.')}</span>}
+                    {course.narration === 'preserved' && <span> · {label('Narration audio stays with lessons whose script did not change.')}</span>}
                   </li>)}
                 </ul>
                 <div className="design-actions">
@@ -433,12 +451,15 @@ export function AdminPortal({
                           <span className={`badge ${crs.published ? 'badge-teal' : 'badge-amber'}`}>
                             {crs.published ? 'Published' : 'Draft'}
                           </span>
+                          {crs.revisionPending && <span className="badge badge-amber">{label('Pending revision')}</span>}
+                          {crs.narrationAttention && <p>{label('Narration needs a new recording.')}</p>}
                         </td>
                         <td>
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                             <button className="btn-secondary sm" onClick={() => setEditingCourse(crs)}>{label("Edit")}</button>
                             <button className="btn-secondary sm" onClick={() => { setPreviewCourse(crs); setPreviewIndex(0); setPreviewLocale(lang); }}>{label("Preview")}</button>
                             <button className="btn-secondary sm" onClick={() => onExportCourseFeedback(crs.id)}>{label('Export feedback')}</button>
+                            {crs.revisionPending && <button className="btn-secondary sm" onClick={() => onApproveRevision?.(crs.id)}>{label('Approve revision')}</button>}
                             {!crs.published && crs.titleEs && crs.lessons.some(lesson => lesson.es)
                               ? <button className="btn-secondary sm" onClick={() => onApproveCourse(crs.id)}>{label('Approve and publish')}</button>
                               : <button className="btn-secondary sm" onClick={() => onSaveCourse({ ...crs, published: !crs.published })}>
@@ -481,7 +502,9 @@ export function AdminPortal({
                 </div>
               </div>
 
-              {!selectedCourse || lessons.length === 0 ? (
+              {selectedCourse?.lessonsLoaded === false ? (
+                <LoadingState title={label('Loading this course…')} />
+              ) : !selectedCourse || lessons.length === 0 ? (
                 <EmptyState
                   title="No lessons in this course yet"
                   description="Add your first lesson to configure reading text, audio narration, required time, and checkpoint questions."
