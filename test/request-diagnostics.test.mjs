@@ -3,7 +3,6 @@ import test from 'node:test';
 import express from 'express';
 import { handleApiError } from '../api-error.mjs';
 import {
-  approxJsonBytes,
   createApiDurationObserver,
   hashAccountId,
   heavyDiagnosticsRoute,
@@ -48,32 +47,26 @@ test('diagnostics cover admin and orders, hash the account, and keep pool stats 
   registerPoolStats('read', { totalCount: 1, idleCount: 'nope', waitingCount: 0 });
   assert.equal(poolStatsSnapshot('read'), undefined);
 
-  const sample = { title: 'Anger', n: 2, ok: true, missing: undefined, empty: null, items: [1, undefined] };
-  assert.equal(approxJsonBytes(sample), Buffer.byteLength(JSON.stringify(sample)));
-  const bytes = approxJsonBytes({ email: 'ada@example.com', lesson: 'ORDER-HUGE' });
-  assert.equal(Number.isInteger(bytes), true);
-  assert.equal(String(bytes).includes('ada@example.com'), false);
-
   const logged = [];
-  logSnapshotWrite({ elapsedMs: 1999, payloadBytes: bytes, log: { warn: (message, fields) => logged.push({ message, fields }), error() {} } });
+  logSnapshotWrite({ elapsedMs: 1999, log: { warn: (message, fields) => logged.push({ message, fields }), error() {} } });
   assert.equal(logged.length, 0);
   logSnapshotWrite({
     elapsedMs: slowRequestMs,
-    payloadBytes: bytes,
     log: { warn: (message, fields) => logged.push({ message, fields }), error() {} },
   });
   assert.equal(logged[0].message, 'Snapshot write slow');
   assert.equal(logged[0].fields.step, 'snapshot_write');
   assert.equal(logged[0].fields.pool, 'write');
   assert.equal(logged[0].fields.elapsedMs, 2000);
-  assert.equal(logged[0].fields.payloadBytes, bytes);
+  assert.equal(logged[0].fields.payloadBytes, undefined);
   logSnapshotWrite({
     elapsedMs: 15,
-    payloadBytes: bytes,
+    payloadBytes: 94,
     failed: true,
     code: '57014',
     log: { warn() {}, error: (message, fields) => logged.push({ message, fields }) },
   });
+  assert.equal(logged[1].fields.payloadBytes, 94);
   assert.equal(logged[1].message, 'Snapshot write failed');
   assert.equal(logged[1].fields.code, '57014');
   assert.equal(logged[1].fields.elapsedMs, 15);
@@ -94,6 +87,7 @@ test('diagnostics cover admin and orders, hash the account, and keep pool stats 
   assert.equal(logged[3].fields.code, undefined);
   assert.equal(JSON.stringify(logged).includes('ada@example.com'), false);
   assert.equal(JSON.stringify(logged).includes('ORDER-HUGE'), false);
+  assert.equal(logged[0].fields.payloadBytes, undefined);
 
   let now = 0;
   const slow = [];

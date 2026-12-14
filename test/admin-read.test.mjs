@@ -388,7 +388,7 @@ test('postgres admin reads and the snapshot gate do not load the whole row toget
     assert.equal(failure.fields.pool, 'write');
     assert.equal(failure.fields.code, '57014');
     assert.equal(Number.isInteger(failure.fields.elapsedMs), true);
-    assert.equal(Number.isInteger(failure.fields.payloadBytes), true);
+    assert.equal(failure.fields.payloadBytes, undefined);
     assert.deepEqual(failure.fields.poolStats, { totalCount: 2, idleCount: 1, waitingCount: 0 });
     const serialized = JSON.stringify(failure);
     assert.equal(serialized.includes('ada@example.com'), false);
@@ -398,6 +398,73 @@ test('postgres admin reads and the snapshot gate do not load the whole row toget
     assert.equal(serialized.includes('Ada Learner'), false);
   } finally {
     console.error = originalError;
+    await storage?.close();
+    if (previous === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = previous;
+  }
+});
+
+test('a GET started after commit does not reuse a snapshot read from before it', async () => {
+  const state = { version: 1, users: {}, sessions: {}, courses: {}, orders: {} };
+  const releases = [];
+  let snapshotReads = 0;
+  function answer(config) {
+    const text = queryText(config);
+    if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|INSERT INTO user_profiles/.test(text)) return { rowCount: 0, rows: [] };
+    if (/jsonb_typeof\(snapshot/.test(text)) {
+      return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
+    }
+    if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(text) || /SET LOCAL/.test(text)) return { rowCount: 0, rows: [] };
+    if (/SELECT snapshot FROM/.test(text) && /FOR UPDATE/.test(text)) {
+      return { rowCount: 1, rows: [{ snapshot: state }] };
+    }
+    if (/SELECT snapshot FROM/.test(text)) {
+      snapshotReads += 1;
+      const version = state.version;
+      return new Promise(resolve => {
+        releases.push(() => resolve({
+          rowCount: 1,
+          rows: [{ snapshot: { users: {}, sessions: {}, courses: {}, orders: {}, version } }],
+        }));
+      });
+    }
+    if (/UPDATE courtordered_state SET snapshot/.test(text)) return { rowCount: 1, rows: [] };
+    throw new Error('unexpected generation query: ' + text);
+  }
+  class Pool {
+    constructor() { this.totalCount = 1; this.idleCount = 1; this.waitingCount = 0; }
+    on() {}
+    async end() {}
+    query(config) { return Promise.resolve().then(() => answer(config)); }
+    async connect() {
+      return {
+        query: (config, values) => this.query(typeof config === 'string' ? { text: config, values: values || [] } : config),
+        release() {},
+      };
+    }
+  }
+  const previous = process.env.DATABASE_URL;
+  process.env.DATABASE_URL = 'postgres://courtordered:courtordered@127.0.0.1:5432/courtordered';
+  let storage;
+  try {
+    storage = await createStorage(path.join(os.tmpdir(), 'co-generation.json'), state, undefined, { Pool });
+    let frozen = false;
+    const first = storage.readUnlocked(snapshot => {
+      frozen = Object.isFrozen(snapshot);
+      return snapshot.version;
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(snapshotReads, 1);
+    await storage.change(snapshot => { snapshot.version = 2; });
+    const second = storage.readUnlocked(snapshot => snapshot.version);
+    releases[0]();
+    assert.equal(await first, 1);
+    assert.equal(frozen, true);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(snapshotReads, 2);
+    releases[1]();
+    assert.equal(await second, 2);
+  } finally {
     await storage?.close();
     if (previous === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = previous;
