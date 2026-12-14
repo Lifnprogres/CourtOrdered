@@ -4,7 +4,7 @@ import { storeText } from '../../store-language.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { BrandLogoIcon } from '../shared/Icons';
 import { EmptyState, ErrorState, LoadingState } from '../shared/StateViews';
-import { money } from '../adapters.js';
+import { money, revisionSavedWhileRefreshing } from '../adapters.js';
 import { TRANSLATIONS } from '../translations.js';
 
 export function AdminPortal({
@@ -14,6 +14,7 @@ export function AdminPortal({
   onSaveCourse,
   onApproveCourse,
   onImportDrafts,
+  onLoadCourse,
   onReviseCourses,
   onExportCourseFeedback,
   categories,
@@ -57,8 +58,11 @@ export function AdminPortal({
   const revisionInput = useRef(null);
   const [revisionPreview, setRevisionPreview] = useState(null);
   const [revisionBusy, setRevisionBusy] = useState(false);
-  const [revisionNotice, setRevisionNotice] = useState('');
+  const [revisionNoticeKind, setRevisionNoticeKind] = useState('');
+  const [revisionCount, setRevisionCount] = useState(0);
   const [revisionError, setRevisionError] = useState('');
+  const [openingCourseId, setOpeningCourseId] = useState('');
+  const [courseOpenError, setCourseOpenError] = useState(false);
 
   async function handleDraftUpload(event) {
     const files = Array.from(event.target.files || []);
@@ -88,7 +92,7 @@ export function AdminPortal({
     event.target.value = '';
     if (!files.length) return;
     setRevisionPreview(null);
-    setRevisionNotice('');
+    setRevisionNoticeKind('');
     setRevisionError('');
     if (files.reduce((size, file) => size + file.size, 0) > 30_000_000) {
       setRevisionError(label('Split revisions into batches smaller than 30 MB.'));
@@ -113,24 +117,49 @@ export function AdminPortal({
     }
   }
 
+  async function openFullCourse(id) {
+    if (openingCourseId) return null;
+    setCourseOpenError(false);
+    setOpeningCourseId(id);
+    try {
+      return await onLoadCourse(id);
+    } catch {
+      setCourseOpenError(true);
+      return null;
+    } finally {
+      setOpeningCourseId('');
+    }
+  }
+
   async function applyRevisions() {
     if (!revisionPreview) return;
     const { revisions, token } = revisionPreview;
     setRevisionBusy(true);
+    setRevisionError('');
     try {
       const result = await onReviseCourses({ revisions, token });
-      if (result) {
-        setRevisionPreview(null);
-        setRevisionNotice(label('{count} existing courses revised').replace('{count}', result.courses.length));
+      if (!result) return;
+      setRevisionPreview(null);
+      if (result.refreshPending) {
+        setRevisionNoticeKind('saved');
+        return;
       }
+      setRevisionCount(result.courses.length);
+      setRevisionNoticeKind('revised');
     } finally {
       setRevisionBusy(false);
     }
   }
 
+  const revisionNotice = revisionNoticeKind === 'saved'
+    ? label(revisionSavedWhileRefreshing)
+    : revisionNoticeKind === 'revised'
+      ? label('{count} existing courses revised').replace('{count}', revisionCount)
+      : '';
+
   const [previewLocale, setPreviewLocale] = useState(lang);
   const [previewIndex, setPreviewIndex] = useState(0);
-  const previewSource = previewCourse?.lessons[previewIndex];
+  const previewSource = previewCourse?.lessons?.[previewIndex];
   const previewLesson = previewSource && localizeLesson({
     ...previewSource, text: previewSource.readingText, narration: undefined,
     question: previewSource.checkpoint.question, options: previewSource.checkpoint.options,
@@ -139,7 +168,33 @@ export function AdminPortal({
 
   // Lesson Editor state
   const [selectedCourseId, setSelectedCourseId] = useState(courses[0]?.id || '');
-  const selectedCourse = courses.find((c) => c.id === selectedCourseId) || courses[0];
+  const [openCourse, setOpenCourse] = useState(null);
+  const [lessonStatus, setLessonStatus] = useState('idle');
+  const loadCourseRef = useRef(onLoadCourse);
+  loadCourseRef.current = onLoadCourse;
+  useEffect(() => {
+    if (section !== 'lessons' || !selectedCourseId) return undefined;
+    let active = true;
+    setOpenCourse(null);
+    setLessonStatus('loading');
+    loadCourseRef.current(selectedCourseId).then(course => {
+      if (!active) return;
+      if (!Array.isArray(course?.lessons)) {
+        setLessonStatus('error');
+        return;
+      }
+      setOpenCourse(course);
+      setLessonStatus('ready');
+    }).catch(() => {
+      if (!active) return;
+      setLessonStatus('error');
+    });
+    return () => { active = false; };
+  }, [section, selectedCourseId]);
+  const courseRow = courses.find((c) => c.id === selectedCourseId) || courses[0];
+  const selectedCourse = openCourse && courseRow && openCourse.id === courseRow.id && Array.isArray(openCourse.lessons)
+    ? openCourse
+    : null;
   const [activeLessonIndex, setActiveLessonIndex] = useState(0);
 
   // Inbox state
@@ -158,7 +213,10 @@ export function AdminPortal({
   const activeLesson = lessons[activeLessonIndex] || null;
   const updateLessons = next => setLessonDrafts(drafts => ({ ...drafts, [selectedCourse.id]: next }));
   const saveLessons = async () => {
-    if (!lessonDraft || !await onSaveCourse({ ...selectedCourse, lessons })) return;
+    if (!lessonDraft || !selectedCourse) return;
+    const nextCourse = { ...selectedCourse, lessons: lessonDraft };
+    if (!await onSaveCourse(nextCourse)) return;
+    setOpenCourse(nextCourse);
     setLessonDrafts(drafts => {
       const next = { ...drafts };
       if (next[selectedCourse.id] === lessonDraft) delete next[selectedCourse.id];
@@ -199,7 +257,7 @@ export function AdminPortal({
         correctIndex: 0,
       },
     };
-    const next = [...selectedCourse.lessons, created];
+    const next = [...lessons, created];
     updateLessons(next);
     setActiveLessonIndex(next.length - 1);
   };
@@ -385,8 +443,10 @@ export function AdminPortal({
               </div>
               {importSummary && <p role="status">{importSummary}</p>}
               {importError && <p className="design-error" role="alert">{importError}</p>}
-              {revisionNotice && <p role="status">{revisionNotice}</p>}
+              {revisionNotice && <p role="status" className={revisionNoticeKind === 'saved' ? 'revision-saved' : undefined}>{revisionNotice}</p>}
               {revisionError && <p className="design-error" role="alert">{revisionError}</p>}
+              {openingCourseId && <p role="status">{label('Opening course…')}</p>}
+              {courseOpenError && <p className="design-error" role="alert">{label('The course could not be opened. Reload and try again.')}</p>}
               {revisionPreview && <section aria-label={label('Review course revisions')}>
                 <h2>{label('Review course revisions')}</h2>
                 <p>{label('These lessons and quizzes will apply to future purchases. Existing purchases keep their current curriculum and progress.')}</p>
@@ -419,7 +479,10 @@ export function AdminPortal({
                   <tbody>
                     {courses.map((crs) => (
                       <tr key={crs.id}>
-                        <td><strong>{crs.title}</strong></td>
+                        <td>
+                          <strong>{crs.title}</strong>
+                          <div className="course-lesson-count">{label('{count} lessons').replace('{count}', crs.lessonCount ?? 0)}</div>
+                        </td>
                         <td>{crs.category}</td>
                         <td>{crs.hours}h</td>
                         <td>{money(crs.price * 100)}</td>
@@ -436,12 +499,24 @@ export function AdminPortal({
                         </td>
                         <td>
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                            <button className="btn-secondary sm" onClick={() => setEditingCourse(crs)}>{label("Edit")}</button>
-                            <button className="btn-secondary sm" onClick={() => { setPreviewCourse(crs); setPreviewIndex(0); setPreviewLocale(lang); }}>{label("Preview")}</button>
+                            <button className="btn-secondary sm" disabled={openingCourseId === crs.id} onClick={async () => {
+                              const full = await openFullCourse(crs.id);
+                              if (full) setEditingCourse(full);
+                            }}>{label("Edit")}</button>
+                            <button className="btn-secondary sm" disabled={openingCourseId === crs.id} onClick={async () => {
+                              const full = await openFullCourse(crs.id);
+                              if (!full) return;
+                              setPreviewCourse(full);
+                              setPreviewIndex(0);
+                              setPreviewLocale(lang);
+                            }}>{label("Preview")}</button>
                             <button className="btn-secondary sm" onClick={() => onExportCourseFeedback(crs.id)}>{label('Export feedback')}</button>
-                            {!crs.published && crs.titleEs && crs.lessons.some(lesson => lesson.es)
+                            {!crs.published && crs.titleEs && crs.hasSpanishLessons
                               ? <button className="btn-secondary sm" onClick={() => onApproveCourse(crs.id)}>{label('Approve and publish')}</button>
-                              : <button className="btn-secondary sm" onClick={() => onSaveCourse({ ...crs, published: !crs.published })}>
+                              : <button className="btn-secondary sm" disabled={openingCourseId === crs.id} onClick={async () => {
+                                const full = await openFullCourse(crs.id);
+                                if (full) await onSaveCourse({ ...full, published: !full.published });
+                              }}>
                                 {crs.published ? 'Unpublish' : 'Publish'}
                               </button>}
                           </div>
@@ -466,7 +541,7 @@ export function AdminPortal({
                   <select
                     className="form-control"
                     style={{ width: 260 }}
-                    value={selectedCourse?.id || ''}
+                    value={courseRow?.id || ''}
                     onChange={(e) => {
                       setSelectedCourseId(e.target.value);
                       setActiveLessonIndex(0);
@@ -481,7 +556,11 @@ export function AdminPortal({
                 </div>
               </div>
 
-              {!selectedCourse || lessons.length === 0 ? (
+              {lessonStatus === 'error' ? (
+                <p className="design-error" role="alert">{label('The course could not be opened. Reload and try again.')}</p>
+              ) : !selectedCourse ? (
+                <LoadingState title={label('Opening course…')} />
+              ) : lessons.length === 0 ? (
                 <EmptyState
                   title="No lessons in this course yet"
                   description="Add your first lesson to configure reading text, audio narration, required time, and checkpoint questions."

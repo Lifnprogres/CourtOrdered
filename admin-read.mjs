@@ -40,12 +40,84 @@ const usersAgg = `(
   FROM jsonb_each(COALESCE(snapshot -> 'users', '{}'::jsonb)) WITH ORDINALITY AS usr(key, value, ord)
 )`;
 
+// Fields copied onto an admin course summary. Lesson bodies stay out of this list.
+export const courseSummaryFields = [
+  'id', 'title', 'titleEs', 'category', 'hours', 'priceCents', 'published',
+  'reviewed', 'salesPaused', 'demo', 'language', 'description', 'icon', 'color',
+];
+
+const courseSummarySql = `jsonb_strip_nulls(jsonb_build_object(
+    ${courseSummaryFields.map(field => `'${field}', course.value -> '${field}'`).join(',\n    ')},
+    'lessonCount', CASE
+      WHEN jsonb_typeof(course.value -> 'lessons') = 'array'
+      THEN to_jsonb(jsonb_array_length(course.value -> 'lessons'))
+      ELSE '0'::jsonb
+    END,
+    'hasSpanishLessons', CASE
+      WHEN jsonb_typeof(course.value -> 'lessons') = 'array'
+       AND EXISTS (
+         SELECT 1
+         FROM jsonb_array_elements(course.value -> 'lessons') AS lesson(value)
+         WHERE jsonb_typeof(lesson.value -> 'es') = 'object'
+       )
+      THEN 'true'::jsonb
+      ELSE 'false'::jsonb
+    END
+  ))`;
+
+const coursesAgg = `(
+  SELECT COALESCE(jsonb_object_agg(course.key, ${courseSummarySql}), '{}'::jsonb)
+  FROM jsonb_each(COALESCE(snapshot -> 'courses', '{}'::jsonb)) AS course(key, value)
+)`;
+
 export const adminHomeSql = `SELECT
-  COALESCE(snapshot -> 'courses', '{}'::jsonb) AS courses,
+  ${coursesAgg} AS courses,
   ${ordersAgg} AS orders,
   ${usersAgg} AS users
 FROM ${table}
 WHERE id = 1`;
+
+// One course, including lessons. Admin only, and only after a summary list.
+export const adminCourseSql = `SELECT snapshot #> ARRAY['courses', $1::text] AS course
+FROM ${table}
+WHERE id = 1`;
+
+export function validAdminCourseId(id) {
+  return typeof id === 'string' && /^[a-z0-9-]{1,80}$/.test(id);
+}
+
+const courseUiFields = ['lessonCount', 'hasSpanishLessons', 'price', 'availability'];
+
+// Summary rows omit lessons. Saving one would erase the live course.
+export function courseForSave(body, existing) {
+  const course = { ...(body && typeof body === 'object' ? body : {}) };
+  for (const field of courseUiFields) delete course[field];
+  const liveLessons = Array.isArray(existing?.lessons) ? existing.lessons.length : 0;
+  if (liveLessons > 0 && (!Array.isArray(course.lessons) || course.lessons.length === 0)) return null;
+  return course;
+}
+
+export function courseSummary(course) {
+  const summary = {};
+  if (course && typeof course === 'object') {
+    for (const field of courseSummaryFields) {
+      if (Object.hasOwn(course, field)) summary[field] = course[field];
+    }
+  }
+  const lessons = Array.isArray(course?.lessons) ? course.lessons : null;
+  summary.lessonCount = lessons
+    ? lessons.length
+    : (Number.isInteger(course?.lessonCount) && course.lessonCount >= 0 ? course.lessonCount : 0);
+  summary.hasSpanishLessons = lessons
+    ? lessons.some(lesson => lesson && typeof lesson === 'object' && lesson.es && typeof lesson.es === 'object')
+    : course?.hasSpanishLessons === true;
+  return summary;
+}
+
+export function adminCourseFromRow(row) {
+  const course = row?.course;
+  return course && typeof course === 'object' && !Array.isArray(course) ? course : null;
+}
 
 export const adminSupportSql = `SELECT
   (
@@ -184,7 +256,7 @@ export function adminOrderSummary(order, users) {
 export function adminHomeFromState(state) {
   const users = state?.users || {};
   return {
-    courses: Object.values(state?.courses || {}),
+    courses: Object.values(state?.courses || {}).map(courseSummary),
     orders: Object.values(state?.orders || {}).map(order => adminOrderSummary(order, users)),
   };
 }
@@ -289,7 +361,7 @@ function slimUserRow(id, user) {
 
 export function adminHomeRowFromSnapshot(snapshot) {
   return {
-    courses: snapshot.courses || {},
+    courses: Object.fromEntries(Object.entries(snapshot.courses || {}).map(([key, course]) => [key, courseSummary(course)])),
     orders: Object.entries(snapshot.orders || {}).map(([key, value]) => ({ key, value: slimOrder(value) })),
     users: Object.entries(snapshot.users || {}).map(([id, user]) => slimUserRow(id, user)),
   };

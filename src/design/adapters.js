@@ -23,21 +23,31 @@ export function certificateFromApi(cert, extra = {}) {
 }
 
 export function adminCourseFromApi(course) {
-  return {
+  const summary = {
     ...course, price: (course.priceCents ?? course.hours * 100) / 100,
     language: course.language || 'English',
     availability: course.salesPaused ? 'Unavailable' : 'Available',
-    lessons: course.lessons.map((lesson, index) => ({
-      ...lesson, id: lesson.id || 'lesson-' + index, requiredMinutes: lesson.minutes,
-      readingText: lesson.text, narrationTitle: lesson.narrationTitle || '',
-      narrationScript: lesson.narrationScript || '',
-      checkpoint: { question: lesson.question, options: lesson.options, correctIndex: lesson.correct },
-    })),
+    lessonCount: Array.isArray(course.lessons) ? course.lessons.length : (Number(course.lessonCount) || 0),
+    hasSpanishLessons: Array.isArray(course.lessons)
+      ? course.lessons.some(lesson => lesson?.es)
+      : course.hasSpanishLessons === true,
   };
+  if (!Array.isArray(course.lessons)) {
+    delete summary.lessons;
+    return summary;
+  }
+  summary.lessons = course.lessons.map((lesson, index) => ({
+    ...lesson, id: lesson.id || 'lesson-' + index, requiredMinutes: lesson.minutes,
+    readingText: lesson.text, narrationTitle: lesson.narrationTitle || '',
+    narrationScript: lesson.narrationScript || '',
+    checkpoint: { question: lesson.question, options: lesson.options, correctIndex: lesson.correct },
+  }));
+  return summary;
 }
 
 export function adminCourseToApi(course) {
-  const { availability, price, lessons, ...fields } = course;
+  const { availability, price, lessons, lessonCount, hasSpanishLessons, ...fields } = course;
+  if (!Array.isArray(lessons)) throw new Error('Open the course before saving it.');
   return {
     ...fields, id: fields.id || 'course-' + crypto.randomUUID(), title: fields.title.trim(),
     salesPaused: availability === 'Unavailable', priceCents: Math.round(Number(price) * 100),
@@ -46,4 +56,16 @@ export function adminCourseToApi(course) {
       return { ...rest, title: lesson.title.trim(), minutes: Number(requiredMinutes), text: readingText, question: checkpoint.question, options: checkpoint.options, correct: checkpoint.correctIndex };
     }),
   };
+}
+
+export const revisionSavedWhileRefreshing = 'Saved. The admin is refreshing; reload in a minute.';
+
+export async function commitRevisionRefresh(result, refresh) {
+  try {
+    await refresh();
+    return result;
+  } catch {
+    const saved = result && typeof result === 'object' ? result : {};
+    return { ...saved, refreshPending: true };
+  }
 }

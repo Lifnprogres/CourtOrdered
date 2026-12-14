@@ -3,6 +3,7 @@ import { configureChirpAudio } from './chirp-audio.mjs';
 import { chirpPreview, chirpVoices, narrationSegments } from './src/chirp-narration.mjs';
 import { localizeLesson } from './src/lesson-language.mjs';
 import { configurePayPal } from './paypal-checkout.mjs';
+import { courseForSave } from './admin-read.mjs';
 import { validateDraft, insertDrafts, planCourseRevisions, validateHourlyQuiz } from './course-drafts.mjs';
 import { googleAuthEnabled, googleRequestSkipsState, mountGoogleAuth } from './google-auth.mjs';
 import { checkoutCourseTitle, coursePriceCents } from './src/pricing.mjs';
@@ -544,7 +545,16 @@ app.get('/api/admin', async (req, res, next) => {
   } catch (error) {
     next(error);
   }
-});app.post('/api/admin/course',(req,res)=>{const c=req.body;if(c.id===seed.id)return err(res,'Demo course is immutable; choose a new ID');if(!/^[a-z0-9-]{1,80}$/.test(c.id)||typeof c.title!=='string'||!c.title.trim()||!Number.isInteger(c.hours)||c.hours<1||c.hours>100||!Array.isArray(c.lessons)||!c.lessons.every(l=>typeof l.title==='string'&&typeof l.text==='string'&&typeof l.question==='string'&&Array.isArray(l.options)&&l.options.length>=2&&l.options.every(x=>typeof x==='string')&&Number.isInteger(l.correct)&&l.correct>=0&&l.correct<l.options.length&&Number.isInteger(l.minutes)&&l.minutes>0)||(c.published===true&&(!c.lessons.length||c.lessons.reduce((n,l)=>n+l.minutes,0)!==c.hours*60||c.lessons.some(l=>!l.title.trim()||!l.text.trim()||!l.question.trim()||l.options.some(option=>!option.trim())))))return err(res,'Invalid course: lesson minutes must total course hours × 60');if(c.priceCents!==undefined&&(!Number.isInteger(c.priceCents)||c.priceCents<100||c.priceCents>1000000))return err(res,'Invalid price in cents');db.courses[c.id]={...c,demo:false,published:c.published===true};save();refreshCatalogCache();res.json({ok:true})});app.post('/api/admin/course/import', (req, res) => {
+});
+app.get('/api/admin/course/:id', async (req, res, next) => {
+  try {
+    const course = await storage.readAdminCourse(req.params.id);
+    if (!course) return err(res, 'Course not found', 404);
+    res.json(course);
+  } catch (error) {
+    next(error);
+  }
+});app.post('/api/admin/course',(req,res)=>{const c=req.body;if(c.id===seed.id)return err(res,'Demo course is immutable; choose a new ID');if(!/^[a-z0-9-]{1,80}$/.test(c.id)||typeof c.title!=='string'||!c.title.trim()||!Number.isInteger(c.hours)||c.hours<1||c.hours>100||!Array.isArray(c.lessons)||!c.lessons.every(l=>typeof l.title==='string'&&typeof l.text==='string'&&typeof l.question==='string'&&Array.isArray(l.options)&&l.options.length>=2&&l.options.every(x=>typeof x==='string')&&Number.isInteger(l.correct)&&l.correct>=0&&l.correct<l.options.length&&Number.isInteger(l.minutes)&&l.minutes>0)||(c.published===true&&(!c.lessons.length||c.lessons.reduce((n,l)=>n+l.minutes,0)!==c.hours*60||c.lessons.some(l=>!l.title.trim()||!l.text.trim()||!l.question.trim()||l.options.some(option=>!option.trim())))))return err(res,'Invalid course: lesson minutes must total course hours × 60');if(c.priceCents!==undefined&&(!Number.isInteger(c.priceCents)||c.priceCents<100||c.priceCents>1000000))return err(res,'Invalid price in cents');const stored=courseForSave(c,db.courses[c.id]);if(!stored)return err(res,'Open the course before saving it.');db.courses[c.id]={...stored,demo:false,published:c.published===true};save();refreshCatalogCache();res.json({ok:true})});app.post('/api/admin/course/import', (req, res) => {
   const sources = req.body?.courses;
   if (!Array.isArray(sources) || sources.length < 1 || sources.length > 30) {
     return err(res, 'Upload between 1 and 30 course drafts');
