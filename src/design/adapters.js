@@ -44,11 +44,14 @@ export function adminCourseFromApi(course) {
 }
 
 export function adminCourseToApi(course) {
-  const { availability, price, lessons, ...fields } = course;
+  const {
+    availability, price, lessons, lessonsLoaded, revisionPending, pendingVersion, narrationAttention,
+    lessonCount, lessonMinutes, pendingRevision, pendingLessonCount, version, contentHash, ...fields
+  } = course;
   return {
     ...fields, id: fields.id || 'course-' + crypto.randomUUID(), title: fields.title.trim(),
     salesPaused: availability === 'Unavailable', priceCents: Math.round(Number(price) * 100),
-    lessons: lessons.map(lesson => {
+    lessons: (lessons || []).map(lesson => {
       const { requiredMinutes, readingText, checkpoint, ...rest } = lesson;
       return { ...rest, title: lesson.title.trim(), minutes: Number(requiredMinutes), text: readingText, question: checkpoint.question, options: checkpoint.options, correct: checkpoint.correctIndex };
     }),

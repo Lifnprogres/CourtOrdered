@@ -3,8 +3,10 @@ import { planCourseRevisions } from './course-drafts.mjs';
 
 // Course documents live one row per version. The snapshot keeps accounts,
 // sessions, and orders. Orders point at a version instead of embedding lessons.
+export const courseLibraryColumnSql = `ALTER TABLE courtordered_state ADD COLUMN IF NOT EXISTS course_library text NOT NULL DEFAULT 'snapshot'`;
+
 export const courseSchemaSql = [
-  `ALTER TABLE courtordered_state ADD COLUMN IF NOT EXISTS course_library text NOT NULL DEFAULT 'snapshot'`,
+  courseLibraryColumnSql,
   `CREATE TABLE IF NOT EXISTS courses (
     id text PRIMARY KEY,
     summary jsonb NOT NULL,
@@ -32,6 +34,57 @@ export const courseSchemaSql = [
 ];
 
 const versionStatus = new Set(['live', 'pending', 'archived']);
+
+const uiOnlyFields = [
+  'lessonCount', 'lessonMinutes', 'revisionPending', 'lessonsLoaded', 'pendingVersion',
+  'narrationAttention', 'pendingRevision', 'pendingLessonCount', 'availability', 'price',
+  'version', 'contentHash',
+];
+
+export function storedCourse(course) {
+  const body = { ...(course || {}) };
+  for (const key of uiOnlyFields) delete body[key];
+  return body;
+}
+
+export function dropsLiveLessons(incoming, live) {
+  const lessons = incoming?.lessons;
+  const empty = !Array.isArray(lessons) || lessons.length === 0;
+  return empty && Array.isArray(live?.lessons) && live.lessons.length > 0;
+}
+
+export function mergeApprovedCourse(live, pending) {
+  const next = { ...pending };
+  if (!live || typeof live !== 'object') return next;
+  for (const key of ['priceCents', 'salesPaused', 'reviewed', 'published', 'demo', 'reviewedAt', 'reviewedBy']) {
+    if (Object.hasOwn(live, key)) next[key] = live[key];
+  }
+  return next;
+}
+
+// Skip the ACCESS EXCLUSIVE column add once course_library exists. Creating it
+// uses a short lock_timeout and one retry so a busy startup does not wait forever.
+export async function ensureCourseSchema(query) {
+  const found = await query(`SELECT column_name FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'courtordered_state' AND column_name = 'course_library'`);
+  const exists = (found.rowCount || 0) > 0 || (found.rows || []).length > 0;
+  if (!exists) {
+    await query('BEGIN');
+    try {
+      await query(`SET LOCAL lock_timeout = '3s'`);
+      await query(courseLibraryColumnSql);
+      await query('COMMIT');
+    } catch (error) {
+      await query('ROLLBACK').catch(() => {});
+      if (error?.code !== '55P03') throw error;
+      await query('BEGIN');
+      await query(`SET LOCAL lock_timeout = '3s'`);
+      await query(courseLibraryColumnSql);
+      await query('COMMIT');
+    }
+  }
+  for (const statement of courseSchemaSql.slice(1)) await query(statement);
+}
 
 export function courseReviseImmediate(env = process.env) {
   return env?.COURSE_REVISE_IMMEDIATE === 'true';
@@ -379,7 +432,7 @@ export function migrateSnapshot(snapshot, store = emptyCourseStore(), { external
   for (const [orderId, order] of Object.entries(orders)) {
     if (!order?.course || typeof order.course !== 'object' || !order.course.id) continue;
     if (!lessonBodyStored(order) && next.pins.has(orderId)) {
-      log.push({ event: 'pin', orderId, courseId: order.course.id, version: next.pins.get(orderId).version, action: 'present' });
+      log.push({ event: 'pin', courseId: order.course.id, version: next.pins.get(orderId).version, action: 'present' });
       continue;
     }
     if (!lessonBodyStored(order)) continue;
@@ -390,16 +443,16 @@ export function migrateSnapshot(snapshot, store = emptyCourseStore(), { external
       version = addVersion(next, courseId, order.course, hash, 'archived');
       insertedVersions.push(version);
       if (!next.courses.has(courseId)) ensureCourse(next, courseId, order.course, null);
-      log.push({ event: 'order-version', orderId, courseId, version: version.version, bytes: jsonBytes(order.course), action: 'insert' });
+      log.push({ event: 'order-version', courseId, version: version.version, bytes: jsonBytes(order.course), action: 'insert' });
     } else if (mergeNarration(version, order.course)) {
       version.dirty = true;
-      log.push({ event: 'order-version', orderId, courseId, version: version.version, action: 'narration' });
+      log.push({ event: 'order-version', courseId, version: version.version, action: 'narration' });
     }
     if (!next.pins.has(orderId)) {
       const pin = { orderId, courseId, version: version.version, contentHash: hash };
       next.pins.set(orderId, pin);
       insertedPins.push(pin);
-      log.push({ event: 'pin', orderId, courseId, version: version.version, action: 'insert' });
+      log.push({ event: 'pin', courseId, version: version.version, action: 'insert' });
     }
   }
 

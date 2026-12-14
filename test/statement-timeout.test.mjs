@@ -28,7 +28,8 @@ function recordingPool() {
       return { rowCount: 1, rows: [{ idle_in_transaction_session_timeout: poolName === 'courtordered' ? '90s' : '20s' }] };
     }
     if (/^(BEGIN|COMMIT|ROLLBACK)( READ ONLY)?$/.test(text) || /^SET LOCAL /.test(text)) return { rowCount: 0, rows: [] };
-    if (/CREATE TABLE|CREATE INDEX|ALTER TABLE/.test(text)) return { rowCount: 0, rows: [] };
+    if (/information_schema\.columns/.test(text)) return { rowCount: 1, rows: [{ column_name: 'course_library' }] };
+    if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|information_schema/.test(text)) return { rowCount: 0, rows: [] };
     if (/INSERT INTO user_profiles/.test(text)) return { rowCount: 1, rows: [] };
     if (/INSERT INTO courtordered_state/.test(text)) return { rowCount: 1, rows: [] };
     if (/jsonb_typeof\(snapshot/.test(text)) {
@@ -38,6 +39,7 @@ function recordingPool() {
       return { rowCount: 1, rows: [{ snapshot: { users: {}, sessions: {}, courses: {}, orders: {} } }] };
     }
     if (/SET snapshot = \$1/.test(text)) return { rowCount: 1, rows: [] };
+    if (/SELECT course_library FROM/.test(text)) return { rowCount: 1, rows: [{ course_library: 'snapshot' }] };
     if (/SELECT course\.value FROM/.test(text)) return { rowCount: 1, rows: [{ value: { id: 'anger' } }] };
     if (/UPDATE courtordered_state AS state/.test(text)) return { rowCount: 1, rows: [] };
     if (/snapshot #- ARRAY\['sessions'/.test(text)) return { rowCount: 1, rows: [] };
@@ -199,15 +201,16 @@ test('pools set server timeouts above client read budgets and below multi-minute
       const courses = await storage.readCourses(['anger']);
       assert.deepEqual(courses, [{ id: 'anger' }]);
       const courseSql = recorded.queries.slice(beforeCourses);
-      assert.deepEqual(courseSql.map(query => query.text), [
+      assert.match(courseSql[0].text, /SELECT course_library FROM/);
+      assert.deepEqual(courseSql.slice(1).map(query => query.text), [
         'BEGIN READ ONLY',
         "SET LOCAL statement_timeout = '15s'",
-        courseSql[2].text,
+        courseSql[3].text,
         'COMMIT',
       ]);
-      assert.equal(courseSql.every(query => query.pool === 'courtordered-read'), true);
-      assert.equal(courseSql[2].query_timeout, 12_000);
-      assert.match(courseSql[2].text, /jsonb_each\(snapshot -> 'courses'\)/);
+      assert.equal(courseSql.slice(1).every(query => query.pool === 'courtordered-read'), true);
+      assert.equal(courseSql[3].query_timeout, 12_000);
+      assert.match(courseSql[3].text, /jsonb_each\(snapshot -> 'courses'\)/);
 
       const beforeNarration = recorded.queries.length;
       const saved = await storage.attachGoogleNarration({
@@ -216,11 +219,12 @@ test('pools set server timeouts above client read budgets and below multi-minute
       }, ['wavenet-abc.mp3']);
       assert.equal(saved, true);
       const narrationSql = recorded.queries.slice(beforeNarration);
-      assert.equal(narrationSql[0].text, 'BEGIN');
-      assert.equal(narrationSql[1].text, "SET LOCAL statement_timeout = '25s'");
-      assert.equal(narrationSql[1].pool, 'courtordered');
-      assert.equal(narrationSql[2].query_timeout, 20_000);
-      assert.match(narrationSql[2].text, /UPDATE courtordered_state AS state/);
+      const beginAt = narrationSql.findIndex(query => query.text === 'BEGIN');
+      assert.match(narrationSql[0].text, /SELECT course_library FROM/);
+      assert.equal(narrationSql[beginAt + 1].text, "SET LOCAL statement_timeout = '25s'");
+      assert.equal(narrationSql[beginAt + 1].pool, 'courtordered');
+      assert.equal(narrationSql[beginAt + 2].query_timeout, 20_000);
+      assert.match(narrationSql[beginAt + 2].text, /UPDATE courtordered_state AS state/);
       assert.equal(narrationSql.at(-1).text, 'COMMIT');
     } finally {
       console.log = original;
@@ -263,7 +267,10 @@ test('an env override changes pool timeouts and the snapshot import uses a longe
       assert.equal(write.idle_in_transaction_session_timeout, 75_000);
       const before = recorded.queries.length;
       await storage.readCourses(['anger']);
-      assert.equal(recorded.queries[before + 1].text, "SET LOCAL statement_timeout = '18s'");
+      const courseQueries = recorded.queries.slice(before);
+      const timeoutAt = courseQueries.findIndex(query => query.text === "SET LOCAL statement_timeout = '18s'");
+      assert.ok(timeoutAt > 0);
+      assert.match(courseQueries[0].text, /SELECT course_library FROM/);
     } finally {
       console.log = original;
       await storage?.close();
@@ -584,7 +591,8 @@ test('SHOW failures are logged with the pool name and do not stop startup', asyn
 function startupAnswer(query) {
   const text = query.text;
   if (/^(BEGIN|COMMIT|ROLLBACK)( READ ONLY)?$/.test(text) || /^SET LOCAL /.test(text)) return { rowCount: 0, rows: [] };
-  if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|INSERT INTO user_profiles/.test(text)) return { rowCount: 1, rows: [] };
+  if (/information_schema\.columns/.test(text)) return { rowCount: 1, rows: [{ column_name: 'course_library' }] };
+  if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|information_schema|INSERT INTO user_profiles/.test(text)) return { rowCount: 1, rows: [] };
   if (/jsonb_typeof\(snapshot/.test(text)) {
     return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
   }

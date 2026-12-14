@@ -4,6 +4,9 @@ import path from 'node:path';
 import test from 'node:test';
 import { adminHomeSql } from '../admin-read.mjs';
 import {
+  dropsLiveLessons,
+  mergeApprovedCourse,
+  storedCourse,
   applyRevisionToMap,
   contentHash,
   courseReviseImmediate,
@@ -143,6 +146,7 @@ test('migration moves course bodies off the snapshot and can be resumed and roll
   assert.equal(JSON.stringify(first.log).includes('Ada Learner'), false);
   assert.equal(JSON.stringify(first.log).includes('secret-hash'), false);
   assert.equal(JSON.stringify(first.log).includes('The purchased reading.'), false);
+  assert.equal(JSON.stringify(first.log).includes('orderId'), false);
 
   const again = migrateSnapshot(snapshot, first.store, { external: false });
   assert.equal(again.insertedVersions.length, 0);
@@ -170,6 +174,7 @@ function memoryPool(snapshot) {
     writes: [],
   };
   function rowsFor(text, values) {
+    if (text.includes('information_schema.columns')) return { rows: [], rowCount: 0 };
     if (text === migrationLockSql) return { rows: [{ acquired: true }] };
     if (/^SELECT pg_advisory_unlock/.test(text)) return { rows: [{ }] };
     if (/^(BEGIN|COMMIT|ROLLBACK|RESET|SET |CREATE |ALTER |DELETE FROM order_course_pins|DELETE FROM course_versions|DELETE FROM courses|UPDATE courses )/.test(text)) {
@@ -285,8 +290,24 @@ test('the migration command is idempotent, dry-run writes nothing, and logs skip
 
   const run = memoryPool(snapshot);
   const runLog = [];
-  assert.equal(await runCourseMigration(run.pool, { log: line => runLog.push(line) }), 0);
+  assert.equal(await runCourseMigration(run.pool, {
+    log: line => runLog.push(line),
+    beforeLockedWrite: async () => {
+      const order = run.state.snapshot.orders.paid;
+      order.paid = true;
+      order.elapsed = 40;
+      order.refund = { status: 'requested' };
+      run.state.snapshot.users.nea = { email: 'nea@example.com', name: 'Nea Learner' };
+      run.state.snapshot.supportThreads = { thread: { id: 'thread', subject: 'Help' } };
+    },
+  }), 0);
   assert.equal(run.state.library, 'external');
+  assert.equal(run.state.snapshot.orders.paid.paid, true);
+  assert.equal(run.state.snapshot.orders.paid.elapsed, 40);
+  assert.equal(run.state.snapshot.orders.paid.refund.status, 'requested');
+  assert.equal(run.state.snapshot.users.nea.email, 'nea@example.com');
+  assert.equal(run.state.snapshot.supportThreads.thread.subject, 'Help');
+  assert.equal(run.state.snapshot.orders.paid.course.lessons[0].text, undefined);
   assert.deepEqual(run.state.snapshot.courses, {});
   assert.equal(run.state.snapshot.orders.paid.course.lessons[0].text, undefined);
   assert.equal(run.state.snapshot.sessions.token.user, 'ada');
@@ -298,11 +319,31 @@ test('the migration command is idempotent, dry-run writes nothing, and logs skip
   assert.equal(run.state.versions.length, beforeVersions);
   assert.equal(await runCourseMigration(run.pool, { rollback: true, dryRun: true, log: () => {} }), 0);
   assert.equal(run.state.library, 'external');
-  assert.equal(await runCourseMigration(run.pool, { rollback: true, log: () => {} }), 0);
+  assert.equal(await runCourseMigration(run.pool, {
+    rollback: true,
+    log: () => {},
+    beforeLockedWrite: async () => {
+      run.state.snapshot.orders.paid.index = 3;
+      run.state.snapshot.users.late = { email: 'late@example.com' };
+    },
+  }), 0);
   assert.equal(run.state.library, 'snapshot');
   assert.equal(run.state.snapshot.courses[live.id].lessons[0].text, 'Read the lesson.');
   assert.equal(run.state.snapshot.orders.paid.course.lessons[0].text, 'Purchased lesson text');
+  assert.equal(run.state.snapshot.orders.paid.paid, true);
+  assert.equal(run.state.snapshot.orders.paid.index, 3);
+  assert.equal(run.state.snapshot.users.nea.email, 'nea@example.com');
+  assert.equal(run.state.snapshot.users.late.email, 'late@example.com');
+  assert.equal(run.state.snapshot.supportThreads.thread.subject, 'Help');
+  assert.equal(runLog.join('\n').includes('orderId'), false);
   assert.equal(run.state.versions.length > 0, true);
+  assert.equal(dropsLiveLessons({ lessons: [] }, live), true);
+  assert.equal(dropsLiveLessons(live, live), false);
+  assert.equal(storedCourse({ ...live, lessonCount: 4, revisionPending: true, lessonsLoaded: false }).lessonCount, undefined);
+  const approved = mergeApprovedCourse({ ...live, priceCents: 250, salesPaused: true, reviewed: true }, { ...live, priceCents: 100, salesPaused: false, lessons: [{ text: 'new' }] });
+  assert.equal(approved.priceCents, 250);
+  assert.equal(approved.salesPaused, true);
+  assert.equal(approved.lessons[0].text, 'new');
 });
 
 test('course reads stay summary-shaped and the legacy session path is untouched', () => {

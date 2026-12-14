@@ -41,10 +41,13 @@ import {
 import { applyOrderTick } from './order-progress.mjs';
 import {
   contentHash,
-  courseSchemaSql,
-  courseSummary,
+  dropsLiveLessons,
+  ensureCourseSchema,
+  mergeApprovedCourse,
   narrationSummary,
   orderCourseStub,
+  storedCourse,
+  courseSummary,
   withNarrationFiles,
 } from './course-library.mjs';
 
@@ -731,7 +734,7 @@ export async function createStorage(file, initial, command, options = {}) {
         ? validate(JSON.parse(fs.readFileSync(0, 'utf8'))) : initial;
       await pool.query(`CREATE TABLE IF NOT EXISTS ${table}
         (id integer PRIMARY KEY CHECK (id = 1), snapshot jsonb NOT NULL)`);
-      for (const statement of courseSchemaSql) await pool.query(statement);
+      await ensureCourseSchema(text => pool.query(text));
       await pool.query(evidenceTableSql);
       await pool.query(sessionsTableSql);
       await pool.query(profilesTableSql);
@@ -875,7 +878,7 @@ export async function createStorage(file, initial, command, options = {}) {
   let profileBackfillSettled = false;
   let courseLibrary = 'snapshot';
   if (command === 'wavenet') {
-    for (const statement of courseSchemaSql) await pool.query(statement);
+    await ensureCourseSchema(text => pool.query(text));
     const found = await readPool.query(`SELECT course_library FROM ${table} WHERE id = 1`);
     if (!found.rowCount) throw new Error('Initialize or import PostgreSQL before starting CourtOrdered');
     courseLibrary = found.rows[0].course_library === 'external' ? 'external' : 'snapshot';
@@ -887,7 +890,7 @@ export async function createStorage(file, initial, command, options = {}) {
     await pool.query(emailOutboxHtmlSql);
     for (const indexSql of sessionIndexSql) await pool.query(indexSql);
     await pool.query(emailOutboxIndexSql);
-    for (const statement of courseSchemaSql) await pool.query(statement);
+    await ensureCourseSchema(text => pool.query(text));
     await assertReady();
     const backfillStarted = performance.now();
     try {
@@ -1508,6 +1511,32 @@ export async function createStorage(file, initial, command, options = {}) {
         [id],
       );
       const version = Number(max.rows[0]?.max || 0) + 1;
+      const summary = {
+        ...courseSummary(immediate ? revised : change.original),
+        pendingVersion: immediate ? null : version,
+        pendingLessonCount: revised.lessons?.length || 0,
+        narrationAttention: attention,
+      };
+      await client.query(
+        `INSERT INTO courses (id, summary, live_version, pending_version)
+         VALUES ($1, $2::jsonb, $3, $4)
+         ON CONFLICT (id) DO UPDATE SET
+           summary = CASE
+             WHEN $5::boolean THEN EXCLUDED.summary
+             ELSE courses.summary || jsonb_build_object(
+               'pendingVersion', EXCLUDED.pending_version,
+               'pendingLessonCount', $7::int,
+               'narrationAttention', $6::jsonb
+             )
+           END,
+           live_version = CASE WHEN $5::boolean THEN EXCLUDED.live_version ELSE courses.live_version END,
+           pending_version = CASE WHEN $5::boolean THEN NULL ELSE EXCLUDED.pending_version END,
+           updated_at = now()`,
+        [
+          id, JSON.stringify(summary), immediate ? version : null, immediate ? null : version,
+          immediate, JSON.stringify(attention), revised.lessons?.length || 0,
+        ],
+      );
       await client.query(
         `INSERT INTO course_versions (course_id, version, status, body, content_hash, narration_flags)
          VALUES ($1, $2, $3, $4::jsonb, $5, $6::jsonb)`,
@@ -1520,24 +1549,6 @@ export async function createStorage(file, initial, command, options = {}) {
           [id, version],
         );
       }
-      const summary = {
-        ...courseSummary(immediate ? revised : change.original),
-        pendingVersion: immediate ? null : version,
-        narrationAttention: attention,
-      };
-      await client.query(
-        `INSERT INTO courses (id, summary, live_version, pending_version)
-         VALUES ($1, $2::jsonb, $3, $4)
-         ON CONFLICT (id) DO UPDATE SET
-           summary = CASE
-             WHEN $5::boolean THEN EXCLUDED.summary
-             ELSE courses.summary || jsonb_build_object('pendingVersion', EXCLUDED.pending_version, 'narrationAttention', $6::jsonb)
-           END,
-           live_version = CASE WHEN $5::boolean THEN EXCLUDED.live_version ELSE courses.live_version END,
-           pending_version = CASE WHEN $5::boolean THEN NULL ELSE EXCLUDED.pending_version END,
-           updated_at = now()`,
-        [id, JSON.stringify(summary), immediate ? version : null, immediate ? null : version, immediate, JSON.stringify(attention)],
-      );
     }
   }
 
@@ -1554,40 +1565,48 @@ export async function createStorage(file, initial, command, options = {}) {
     );
     const row = pending.rows[0];
     if (!row?.body) return null;
+    const live = await client.query(
+      `SELECT body FROM course_versions WHERE course_id = $1 AND status = 'live' ORDER BY version DESC LIMIT 1`,
+      [id],
+    );
+    const course = mergeApprovedCourse(live.rows[0]?.body, row.body);
     await client.query(`UPDATE course_versions SET status = 'archived' WHERE course_id = $1 AND status = 'live'`, [id]);
-    await client.query(`UPDATE course_versions SET status = 'live' WHERE course_id = $1 AND version = $2`, [id, row.version]);
-    const summary = { ...courseSummary(row.body), pendingVersion: null, narrationAttention: false };
+    await client.query(
+      `UPDATE course_versions SET status = 'live', body = $3::jsonb WHERE course_id = $1 AND version = $2`,
+      [id, row.version, JSON.stringify(course)],
+    );
+    const summary = { ...courseSummary(course), pendingVersion: null, pendingLessonCount: null, narrationAttention: false };
     await client.query(
       `UPDATE courses SET live_version = $2, pending_version = NULL, summary = $3::jsonb, updated_at = now() WHERE id = $1`,
       [id, row.version, JSON.stringify(summary)],
     );
-    return { course: row.body };
+    return { course };
   }
 
   async function saveCourseRecord(course) {
     const client = scope.getStore()?.client;
     if (!client || !course?.id) throw new Error('Course save requires a database transaction');
-    const hash = contentHash(course);
+    const body = storedCourse(course);
     const current = await client.query(
-      `SELECT version.version, version.content_hash
+      `SELECT version.body, version.content_hash
        FROM courses AS course
        JOIN course_versions AS version ON version.course_id = course.id AND version.version = course.live_version
        WHERE course.id = $1`,
       [course.id],
     );
-    const summary = { ...courseSummary(course), pendingVersion: null };
+    if (dropsLiveLessons(body, current.rows[0]?.body)) {
+      const error = new Error('Refusing to drop live course lessons');
+      error.status = 409;
+      throw error;
+    }
+    const hash = contentHash(body);
+    const summary = { ...courseSummary(body), pendingVersion: null };
     if (current.rows[0]?.content_hash === hash) {
       await client.query('UPDATE courses SET summary = $2::jsonb, updated_at = now() WHERE id = $1', [course.id, JSON.stringify(summary)]);
       return;
     }
     const max = await client.query('SELECT COALESCE(MAX(version), 0)::int AS max FROM course_versions WHERE course_id = $1', [course.id]);
     const version = Number(max.rows[0]?.max || 0) + 1;
-    await client.query(`UPDATE course_versions SET status = 'archived' WHERE course_id = $1 AND status = 'live'`, [course.id]);
-    await client.query(
-      `INSERT INTO course_versions (course_id, version, status, body, content_hash, narration_flags)
-       VALUES ($1, $2, 'live', $3::jsonb, $4, '[]'::jsonb)`,
-      [course.id, version, JSON.stringify(course), hash],
-    );
     await client.query(
       `INSERT INTO courses (id, summary, live_version, pending_version)
        VALUES ($1, $2::jsonb, $3, NULL)
@@ -1596,6 +1615,12 @@ export async function createStorage(file, initial, command, options = {}) {
          live_version = EXCLUDED.live_version,
          updated_at = now()`,
       [course.id, JSON.stringify(summary), version],
+    );
+    await client.query(`UPDATE course_versions SET status = 'archived' WHERE course_id = $1 AND status = 'live' AND version <> $2`, [course.id, version]);
+    await client.query(
+      `INSERT INTO course_versions (course_id, version, status, body, content_hash, narration_flags)
+       VALUES ($1, $2, 'live', $3::jsonb, $4, '[]'::jsonb)`,
+      [course.id, version, JSON.stringify(body), hash],
     );
   }
 
@@ -1654,6 +1679,9 @@ export async function createStorage(file, initial, command, options = {}) {
     return result.rows[0]?.course || null;
   }
 
+  // Matching lessons on every version of this course get the new file, including
+  // archived versions and the versions orders are pinned to. A lesson whose
+  // script or reading differs keeps its own recording.
   async function attachExternalNarration(course, files) {
     const tracks = (course.lessons || []).map((lesson, index) => ({
       script: lesson?.narrationScript ?? null,
@@ -1765,6 +1793,7 @@ export async function createStorage(file, initial, command, options = {}) {
     resolveUser,
     async readCourses(ids) {
       if (!ids.length) return [];
+      await coursesExternal();
       // The read pool cancels at readStatementMs, just above the 8s identity
       // budget. This read's client budget is 12s, so the server limit has to
       // sit above that or a legitimate course load is cancelled first.
@@ -1783,6 +1812,7 @@ export async function createStorage(file, initial, command, options = {}) {
       return rows.map(row => row.value);
     },
     async attachGoogleNarration(course, files) {
+      await coursesExternal();
       if (courseLibrary === 'external') return attachExternalNarration(course, files);
       const tracks = course.lessons.map((lesson, index) => ({
         script: lesson.narrationScript ?? null, lesson_text: lesson.text ?? null, file: files[index],

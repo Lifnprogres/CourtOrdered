@@ -174,7 +174,8 @@ test('targeted reads and ticks avoid a full snapshot load', async () => {
     if (/^(BEGIN|COMMIT|ROLLBACK)$/.test(text) || /SET LOCAL (lock_timeout|statement_timeout)/.test(text)) {
       return { rowCount: 0, rows: [] };
     }
-    if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|INSERT INTO user_profiles/.test(text)) return { rowCount: 0, rows: [] };
+    if (/information_schema\.columns/.test(text)) return { rowCount: 1, rows: [{ column_name: 'course_library' }] };
+    if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|information_schema|INSERT INTO user_profiles/.test(text)) return { rowCount: 0, rows: [] };
     if (/jsonb_typeof\(snapshot/.test(text)) {
       return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
     }
@@ -303,7 +304,8 @@ test('a dropped checked-out client returns 503 instead of crashing', async () =>
     if (text === 'SHOW statement_timeout' || text === 'SHOW idle_in_transaction_session_timeout') {
       return { rowCount: 1, rows: [{ [text.slice(5)]: '0' }] };
     }
-    if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|INSERT INTO user_profiles/.test(text)) return { rowCount: 0, rows: [] };
+    if (/information_schema\.columns/.test(text)) return { rowCount: 1, rows: [{ column_name: 'course_library' }] };
+    if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|information_schema|INSERT INTO user_profiles/.test(text)) return { rowCount: 0, rows: [] };
     if (/jsonb_typeof\(snapshot/.test(text)) {
       return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
     }

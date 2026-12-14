@@ -1,4 +1,4 @@
-import { courseSchemaSql, emptyCourseStore, migrateSnapshot, restoreSnapshot, snapshotSizeStats } from './course-library.mjs';
+import { emptyCourseStore, ensureCourseSchema, migrateSnapshot, restoreSnapshot, snapshotSizeStats } from './course-library.mjs';
 
 // Separate from the WaveNet advisory lock (721514). Try-lock only, so a second
 // operator run exits instead of waiting behind the first.
@@ -9,9 +9,8 @@ export const migrationLoadSql = `SELECT snapshot, course_library,
   pg_column_size(snapshot)::bigint AS snapshot_bytes,
   pg_column_size(COALESCE(snapshot -> 'courses', '{}'::jsonb))::bigint AS course_bytes
   FROM courtordered_state WHERE id = 1`;
-export const migrationKeysSql = `SELECT
-  COALESCE((SELECT jsonb_agg(course.key ORDER BY course.key) FROM jsonb_each(COALESCE(snapshot -> 'courses', '{}'::jsonb)) AS course), '[]'::jsonb) AS course_ids,
-  COALESCE((SELECT jsonb_agg(purchase.key ORDER BY purchase.key) FROM jsonb_each(COALESCE(snapshot -> 'orders', '{}'::jsonb)) AS purchase), '[]'::jsonb) AS order_ids
+export const migrationLockSnapshotSql = `SELECT snapshot, course_library,
+  pg_column_size(snapshot)::bigint AS snapshot_bytes
   FROM courtordered_state WHERE id = 1 FOR UPDATE`;
 export const migrationCutoverSql = `UPDATE courtordered_state
   SET snapshot = $1::jsonb, course_library = 'external'
@@ -74,12 +73,18 @@ env vars, or touch DNS.
 --check and --dry-run read the row and print counts. They do not write.
 A run is idempotent: versions already stored for the same content hash are
 skipped, and a finished cutover logs already-migrated.
-Restart the app after a successful run so in-process caches see course_library.
+Logs include course ids, versions, and counts. They do not include order ids.
+The cutover locks the snapshot row and slims that fresh read, so payments,
+progress, refunds, accounts, and support written during the copy are kept.
+Catalog, admin home, course-body reads, and narration re-check course_library
+on each use. A web restart is not required. Start a wavenet process after the
+cutover. Narration updates every matching version of a course, including
+archived and pinned versions.
 
 Rollback: restoring the backup is the primary path. --rollback after a cutover
-copies live courses and pinned order lessons back into the snapshot and sets
-course_library to snapshot. Version tables are kept. --rollback before a cutover
-deletes only the new course tables and leaves the snapshot as it is.
+locks the row, copies live courses and pinned lessons into that fresh snapshot,
+and sets course_library to snapshot. Version tables are kept. --rollback before
+a cutover deletes only the new course tables and leaves the snapshot as it is.
 `;
 
 function safeMessage(error) {
@@ -95,6 +100,7 @@ function logLine(log, event) {
   delete line.acceptance;
   delete line.body;
   delete line.lessons;
+  delete line.orderId;
   log(JSON.stringify(line));
 }
 
@@ -151,13 +157,17 @@ async function loadState(client) {
   };
 }
 
-function sameIds(left, right) {
-  const a = [...left].map(String).sort();
-  const b = [...right].map(String).sort();
-  return a.length === b.length && a.every((id, index) => id === b[index]);
-}
-
 async function writePlan(client, plan, log) {
+  for (const row of plan.courseRows) {
+    await query(client, migrationUpsertCourseSql, [
+      row.id,
+      JSON.stringify(row.summary || {}),
+      row.liveVersion,
+      row.pendingVersion,
+    ]);
+    logLine(log, { event: 'write-course', id: row.id, liveVersion: row.liveVersion, pendingVersion: row.pendingVersion });
+  }
+  let versions = 0;
   for (const version of plan.store.versions) {
     if (!version.dirty) continue;
     await query(client, migrationInsertVersionSql, [
@@ -168,24 +178,27 @@ async function writePlan(client, plan, log) {
       version.contentHash,
       JSON.stringify(version.narrationFlags || []),
     ]);
-    logLine(log, { event: 'write-version', id: version.courseId, version: version.version, status: version.status });
+    versions += 1;
   }
-  for (const row of plan.courseRows) {
-    await query(client, migrationUpsertCourseSql, [
-      row.id,
-      JSON.stringify(row.summary || {}),
-      row.liveVersion,
-      row.pendingVersion,
-    ]);
-    logLine(log, { event: 'write-course', id: row.id, liveVersion: row.liveVersion, pendingVersion: row.pendingVersion });
-  }
+  logLine(log, { event: 'write-versions', count: versions });
+  let pins = 0;
   for (const pin of plan.insertedPins) {
     await query(client, migrationInsertPinSql, [pin.orderId, pin.courseId, pin.version, pin.contentHash]);
-    logLine(log, { event: 'write-pin', orderId: pin.orderId, courseId: pin.courseId, version: pin.version });
+    pins += 1;
   }
+  logLine(log, { event: 'write-pins', count: pins });
 }
 
-export async function runCourseMigration(pool, { dryRun = false, rollback = false, help = false, log = console.log } = {}) {
+async function reloadStore(client) {
+  const versions = await query(client, migrationVersionsSql);
+  const courses = await query(client, migrationCoursesSql);
+  const pins = await query(client, migrationPinsSql);
+  return storeFromRows(versions.rows, courses.rows, pins.rows);
+}
+
+export async function runCourseMigration(pool, {
+  dryRun = false, rollback = false, help = false, log = console.log, beforeLockedWrite,
+} = {}) {
   if (help) {
     log(migrationHelp);
     return 0;
@@ -201,7 +214,7 @@ export async function runCourseMigration(pool, { dryRun = false, rollback = fals
       logLine(log, { event: 'locked', message: 'Another course migration holds the advisory lock' });
       return 1;
     }
-    for (const statement of courseSchemaSql) await query(client, statement);
+    await ensureCourseSchema(text => query(client, text));
     await query(client, "SET statement_timeout = '10min'");
     const state = await loadState(client);
     logLine(log, {
@@ -240,10 +253,15 @@ export async function runCourseMigration(pool, { dryRun = false, rollback = fals
         jsonSnapshotBytes: after.snapshotBytes,
       });
       if (!dryRun) {
+        if (typeof beforeLockedWrite === 'function') await beforeLockedWrite(client);
         await query(client, 'BEGIN');
         await query(client, "SET LOCAL statement_timeout = '10min'");
         await query(client, "SET LOCAL lock_timeout = '120s'");
-        await query(client, migrationRestoreSql, [JSON.stringify(restored)]);
+        const held = await query(client, migrationLockSnapshotSql);
+        const fresh = held.rows[0]?.snapshot;
+        if (!fresh) throw new Error('Initialize or import PostgreSQL before migrating courses');
+        const restoredFresh = restoreSnapshot(fresh, await reloadStore(client));
+        await query(client, migrationRestoreSql, [JSON.stringify(restoredFresh)]);
         await query(client, 'COMMIT');
       }
       logLine(log, { event: dryRun ? 'rollback-check-complete' : 'rollback-complete' });
@@ -270,20 +288,20 @@ export async function runCourseMigration(pool, { dryRun = false, rollback = fals
     await writePlan(client, plan, log);
     await query(client, 'COMMIT');
 
+    if (typeof beforeLockedWrite === 'function') await beforeLockedWrite(client);
     await query(client, 'BEGIN');
     await query(client, "SET LOCAL statement_timeout = '10min'");
     await query(client, "SET LOCAL lock_timeout = '120s'");
-    const keys = await query(client, migrationKeysSql);
-    const currentCourses = keys.rows[0]?.course_ids || [];
-    const currentOrders = keys.rows[0]?.order_ids || [];
-    const plannedCourses = Object.keys(state.snapshot?.courses || {});
-    const plannedOrders = Object.keys(state.snapshot?.orders || {});
-    if (!sameIds(currentCourses, plannedCourses) || !sameIds(currentOrders, plannedOrders)) {
-      await query(client, 'ROLLBACK');
-      logLine(log, { event: 'rerun', message: 'Snapshot keys changed while versions were written. No cutover. Run again.' });
-      return 1;
+    const held = await query(client, migrationLockSnapshotSql);
+    const fresh = held.rows[0]?.snapshot;
+    if (!fresh) throw new Error('Initialize or import PostgreSQL before migrating courses');
+    const freshPlan = migrateSnapshot(fresh, await reloadStore(client), {
+      external: held.rows[0]?.course_library === 'external',
+    });
+    if (!freshPlan.already) {
+      await writePlan(client, freshPlan, log);
+      await query(client, migrationCutoverSql, [JSON.stringify(freshPlan.snapshot)]);
     }
-    await query(client, migrationCutoverSql, [JSON.stringify(plan.snapshot)]);
     await query(client, 'COMMIT');
     const after = await query(client, migrationLoadSql);
     logLine(log, {

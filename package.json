@@ -26,6 +26,7 @@
     "node": ">=22"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@playwright/test": "^1.66.0"
   }
 }

@@ -148,6 +148,11 @@ export function AdminPortal({
   // Lesson Editor state
   const [selectedCourseId, setSelectedCourseId] = useState(courses[0]?.id || '');
   const courseLoads = useRef(new Set());
+  async function withLessons(course) {
+    if (!course || course.lessonsLoaded !== false) return course;
+    const full = await onLoadCourse?.(course.id);
+    return full || course;
+  }
   useEffect(() => {
     const course = courses.find(item => item.id === selectedCourseId) || courses[0];
     if (section !== 'lessons' || !course || course.lessonsLoaded !== false || !onLoadCourse) return;
@@ -451,18 +456,27 @@ export function AdminPortal({
                           <span className={`badge ${crs.published ? 'badge-teal' : 'badge-amber'}`}>
                             {crs.published ? 'Published' : 'Draft'}
                           </span>
-                          {crs.revisionPending && <span className="badge badge-amber">{label('Pending revision')}</span>}
+                          {crs.revisionPending && <span className="badge badge-amber">{label(crs.pendingLessonCount ? 'Pending revision · {count} lessons' : 'Pending revision').replace('{count}', crs.pendingLessonCount || 0)}</span>}
                           {crs.narrationAttention && <p>{label('Narration needs a new recording.')}</p>}
                         </td>
                         <td>
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                            <button className="btn-secondary sm" onClick={() => setEditingCourse(crs)}>{label("Edit")}</button>
-                            <button className="btn-secondary sm" onClick={() => { setPreviewCourse(crs); setPreviewIndex(0); setPreviewLocale(lang); }}>{label("Preview")}</button>
+                            <button className="btn-secondary sm" onClick={async () => setEditingCourse(await withLessons(crs))}>{label("Edit")}</button>
+                            <button className="btn-secondary sm" onClick={async () => { const full = await withLessons(crs); setPreviewCourse(full); setPreviewIndex(0); setPreviewLocale(lang); }}>{label("Preview")}</button>
                             <button className="btn-secondary sm" onClick={() => onExportCourseFeedback(crs.id)}>{label('Export feedback')}</button>
-                            {crs.revisionPending && <button className="btn-secondary sm" onClick={() => onApproveRevision?.(crs.id)}>{label('Approve revision')}</button>}
-                            {!crs.published && crs.titleEs && crs.lessons.some(lesson => lesson.es)
+                            {crs.revisionPending && <button
+                              type="button"
+                              className="btn-secondary sm approve-revision"
+                              aria-label={label('Approve revision for {title}').replace('{title}', crs.title)}
+                              onClick={() => {
+                                const message = label('Publish the pending lessons for {title}? The current price, sales pause, and review status stay as they are. People who already enrolled keep the lessons they purchased.')
+                                  .replace('{title}', crs.title);
+                                if (window.confirm(message)) onApproveRevision?.(crs.id);
+                              }}
+                            >{label('Approve revision')}</button>}
+                            {!crs.published && crs.titleEs && (crs.lessonsLoaded === false ? (crs.lessonCount || 0) > 0 : crs.lessons.some(lesson => lesson.es))
                               ? <button className="btn-secondary sm" onClick={() => onApproveCourse(crs.id)}>{label('Approve and publish')}</button>
-                              : <button className="btn-secondary sm" onClick={() => onSaveCourse({ ...crs, published: !crs.published })}>
+                              : <button className="btn-secondary sm" onClick={async () => { const full = await withLessons(crs); onSaveCourse({ ...full, published: !crs.published }); }}>
                                 {crs.published ? 'Unpublish' : 'Publish'}
                               </button>}
                           </div>

@@ -288,7 +288,8 @@ test('postgres admin reads and the snapshot gate do not load the whole row toget
     const text = queryText(config);
     const values = typeof config === 'string' ? [] : (config.values || []);
     queries.push(text);
-    if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|INSERT INTO user_profiles/.test(text)) return { rowCount: 0, rows: [] };
+    if (/information_schema\.columns/.test(text)) return { rowCount: 1, rows: [{ column_name: 'course_library' }] };
+    if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|information_schema|INSERT INTO user_profiles/.test(text)) return { rowCount: 0, rows: [] };
     if (/jsonb_typeof\(snapshot/.test(text)) {
       return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
     }
@@ -410,7 +411,8 @@ test('a GET started after commit does not reuse a snapshot read from before it',
   let snapshotReads = 0;
   function answer(config) {
     const text = queryText(config);
-    if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|INSERT INTO user_profiles/.test(text)) return { rowCount: 0, rows: [] };
+    if (/information_schema\.columns/.test(text)) return { rowCount: 1, rows: [{ column_name: 'course_library' }] };
+    if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|information_schema|INSERT INTO user_profiles/.test(text)) return { rowCount: 0, rows: [] };
     if (/jsonb_typeof\(snapshot/.test(text)) {
       return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
     }
@@ -493,7 +495,8 @@ test('a queued orders read times out on the big-row gate and a write still commi
     orders: { one: { id: 'one', user: 'ada', course: { title: 'T', lessons: [] }, paid: true } },
   };
   function answer(text) {
-    if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|INSERT INTO user_profiles/.test(text)) return { rowCount: 0, rows: [] };
+    if (/information_schema\.columns/.test(text)) return { rowCount: 1, rows: [{ column_name: 'course_library' }] };
+    if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|information_schema|INSERT INTO user_profiles/.test(text)) return { rowCount: 0, rows: [] };
     if (/jsonb_typeof\(snapshot/.test(text)) {
       return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
     }

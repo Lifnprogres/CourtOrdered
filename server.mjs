@@ -4,7 +4,7 @@ import { chirpPreview, chirpVoices, narrationSegments } from './src/chirp-narrat
 import { localizeLesson } from './src/lesson-language.mjs';
 import { configurePayPal } from './paypal-checkout.mjs';
 import { validateDraft, insertDrafts, validateHourlyQuiz } from './course-drafts.mjs';
-import { applyRevisionToMap, courseReviseImmediate, prepareCourseRevision } from './course-library.mjs';
+import { applyRevisionToMap, courseReviseImmediate, dropsLiveLessons, prepareCourseRevision, storedCourse } from './course-library.mjs';
 import { googleAuthEnabled, googleRequestSkipsState, mountGoogleAuth } from './google-auth.mjs';
 import { checkoutCourseTitle, coursePriceCents } from './src/pricing.mjs';
 import { isSellable, orderCanIssue, regulatedTopicSet } from './src/eligibility.mjs';
@@ -565,7 +565,30 @@ app.get('/api/admin', async (req, res, next) => {
   } catch (error) {
     next(error);
   }
-});app.post('/api/admin/course',async(req,res)=>{const c=req.body;if(c.id===seed.id)return err(res,'Demo course is immutable; choose a new ID');if(!/^[a-z0-9-]{1,80}$/.test(c.id)||typeof c.title!=='string'||!c.title.trim()||!Number.isInteger(c.hours)||c.hours<1||c.hours>100||!Array.isArray(c.lessons)||!c.lessons.every(l=>typeof l.title==='string'&&typeof l.text==='string'&&typeof l.question==='string'&&Array.isArray(l.options)&&l.options.length>=2&&l.options.every(x=>typeof x==='string')&&Number.isInteger(l.correct)&&l.correct>=0&&l.correct<l.options.length&&Number.isInteger(l.minutes)&&l.minutes>0)||(c.published===true&&(!c.lessons.length||c.lessons.reduce((n,l)=>n+l.minutes,0)!==c.hours*60||c.lessons.some(l=>!l.title.trim()||!l.text.trim()||!l.question.trim()||l.options.some(option=>!option.trim())))))return err(res,'Invalid course: lesson minutes must total course hours × 60');if(c.priceCents!==undefined&&(!Number.isInteger(c.priceCents)||c.priceCents<100||c.priceCents>1000000))return err(res,'Invalid price in cents');const saved={...c,demo:false,published:c.published===true};if(await storage.coursesExternal()){await storage.saveCourseRecord(saved);refreshCatalogCache();return res.json({ok:true})}db.courses[c.id]=saved;save();refreshCatalogCache();res.json({ok:true})});app.post('/api/admin/course/import', async (req, res) => {
+});
+app.post('/api/admin/course', async (req, res, next) => {
+  try {
+    const c = storedCourse(req.body || {});
+    if (c.id === seed.id) return err(res, 'Demo course is immutable; choose a new ID');
+    if (!/^[a-z0-9-]{1,80}$/.test(c.id) || typeof c.title !== 'string' || !c.title.trim() || !Number.isInteger(c.hours) || c.hours < 1 || c.hours > 100 || !Array.isArray(c.lessons) || !c.lessons.every(l => typeof l.title === 'string' && typeof l.text === 'string' && typeof l.question === 'string' && Array.isArray(l.options) && l.options.length >= 2 && l.options.every(x => typeof x === 'string') && Number.isInteger(l.correct) && l.correct >= 0 && l.correct < l.options.length && Number.isInteger(l.minutes) && l.minutes > 0) || (c.published === true && (!c.lessons.length || c.lessons.reduce((n, l) => n + l.minutes, 0) !== c.hours * 60 || c.lessons.some(l => !l.title.trim() || !l.text.trim() || !l.question.trim() || l.options.some(option => !option.trim()))))) return err(res, 'Invalid course: lesson minutes must total course hours × 60');
+    if (c.priceCents !== undefined && (!Number.isInteger(c.priceCents) || c.priceCents < 100 || c.priceCents > 1000000)) return err(res, 'Invalid price in cents');
+    const saved = { ...c, demo: false, published: c.published === true };
+    if (dropsLiveLessons(saved, db.courses?.[saved.id])) return err(res, 'Refusing to drop live course lessons', 409);
+    if (await storage.coursesExternal()) {
+      await storage.saveCourseRecord(saved);
+      refreshCatalogCache();
+      return res.json({ ok: true });
+    }
+    db.courses[c.id] = saved;
+    save();
+    refreshCatalogCache();
+    res.json({ ok: true });
+  } catch (error) {
+    if (error?.status === 409) return err(res, error.message, 409);
+    next(error);
+  }
+});
+app.post('/api/admin/course/import', async (req, res) => {
   const sources = req.body?.courses;
   if (!Array.isArray(sources) || sources.length < 1 || sources.length > 30) {
     return err(res, 'Upload between 1 and 30 course drafts');
@@ -591,7 +614,8 @@ app.post('/api' + revisionPath, (req, res, next) => {
     if (error) return err(res, error.status === 413 ? 'Revision files exceed the size limit' : 'Choose valid JSON revision files', error.status || 400);
     return next();
   });
-}, async (req, res) => {
+}, async (req, res, next) => {
+  try {
   const { revisions, token } = req.body ?? {};
   const ids = Array.isArray(revisions) ? revisions.map(item => item?.originalCourseId).filter(id => typeof id === 'string') : [];
   const external = storage.pool ? await storage.coursesExternal() : false;
@@ -625,6 +649,9 @@ app.post('/api' + revisionPath, (req, res, next) => {
   }
   refreshCatalogCache();
   return res.json({ courses: summary });
+  } catch (error) {
+    next(error);
+  }
 });
 
 function completeDraftLanguage(lesson) {
@@ -643,7 +670,8 @@ app.get('/api/admin/course/:id', async (req, res, next) => {
     next(error);
   }
 });
-app.post('/api/admin/course/revision/approve', async (req, res) => {
+app.post('/api/admin/course/revision/approve', async (req, res, next) => {
+  try {
   const id = req.body?.id;
   if (typeof id !== 'string' || !id) return err(res, 'No pending revision for that course', 409);
   if (!storage.pool) {
@@ -673,8 +701,12 @@ app.post('/api/admin/course/revision/approve', async (req, res) => {
   }
   refreshCatalogCache();
   return res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
 });
-app.post('/api/admin/course/approve', async (req, res) => {
+app.post('/api/admin/course/approve', async (req, res, next) => {
+  try {
   const id = req.body?.id;
   const external = storage.pool ? await storage.coursesExternal() : false;
   const course = external ? await storage.readLiveCourse(id) : (typeof id === 'string' && Object.hasOwn(db.courses, id) ? db.courses[id] : null);
@@ -721,6 +753,9 @@ app.post('/api/admin/course/approve', async (req, res) => {
   save();
   refreshCatalogCache();
   return res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
 });
 
 app.post('/api/admin/zelle-request-sent',async(req,res,next)=>{
