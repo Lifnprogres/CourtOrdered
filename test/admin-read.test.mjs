@@ -386,7 +386,7 @@ test('postgres admin reads and the snapshot gate do not load the whole row toget
     const failure = logged.find(entry => entry.message === 'Snapshot write failed');
     assert.equal(failure.fields.step, 'snapshot_write');
     assert.equal(failure.fields.pool, 'write');
-    assert.equal(failure.fields.code, '57014');
+    assert.equal(failure.fields.code, 'STATEMENT_TIMEOUT');
     assert.equal(Number.isInteger(failure.fields.elapsedMs), true);
     assert.equal(failure.fields.payloadBytes, undefined);
     assert.deepEqual(failure.fields.poolStats, { totalCount: 2, idleCount: 1, waitingCount: 0 });
