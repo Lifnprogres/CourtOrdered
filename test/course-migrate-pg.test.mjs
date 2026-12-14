@@ -5,8 +5,10 @@ import test from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { createPgConfig } from '@electric-sql/pglite/node-postgres';
 import pg from 'pg';
-import { ensureCourseSchema } from '../course-library.mjs';
+import { adminHomeFromState, adminHomeSql, adminHomeStateFromRow } from '../admin-read.mjs';
+import { contentHash, courseSummary, ensureCourseSchema } from '../course-library.mjs';
 import { migrationInsertVersionSql, runCourseMigration } from '../course-migrate.mjs';
+import { adminCourseFromApi } from '../src/design/adapters.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 
@@ -137,6 +139,89 @@ test('check mode does not create course tables or the course_library column', as
     assert.equal(relations.rows[0].pins, null);
     const after = await pool.query(`SELECT snapshot::text AS snapshot FROM courtordered_state WHERE id = 1`);
     assert.equal(after.rows[0].snapshot, before.rows[0].snapshot);
+  } finally {
+    await pool.end();
+  }
+});
+
+function spanishLesson() {
+  return {
+    title: 'Pause and plan', text: 'Read the lesson.', narrationScript: 'Listen.',
+    question: 'Ready?', options: ['No', 'Yes'], correct: 1, minutes: 60,
+    es: { title: 'Pausa y plan', text: 'Lee la leccion.', narrationScript: 'Escucha.', question: 'Listo?', options: ['No', 'Si'] },
+  };
+}
+
+function englishLesson() {
+  return {
+    title: 'Pause and plan', text: 'Read the lesson.', narrationScript: 'Listen.',
+    question: 'Ready?', options: ['No', 'Yes'], correct: 1, minutes: 60,
+  };
+}
+
+function draft(id, lessons) {
+  return {
+    id, title: 'Sample Skills Hour', titleEs: 'Hora de ejemplo',
+    category: 'Anger Management', hours: 1, published: false, reviewed: false,
+    salesPaused: false, priceCents: 100, demo: false, lessons,
+  };
+}
+
+function publishControl(course) {
+  const view = adminCourseFromApi(course);
+  if (!view.published && view.titleEs && view.hasSpanishLessons) return 'Approve and publish';
+  return view.published ? 'Unpublish' : 'Publish';
+}
+
+test('external admin summaries report Spanish lessons for bilingual drafts', async () => {
+  const { pool } = await database();
+  try {
+    const bilingual = draft('course-bilingual-draft', [spanishLesson()]);
+    const english = draft('course-english-draft', [englishLesson()]);
+    await pool.query('INSERT INTO courtordered_state (id, snapshot) VALUES (1, $1::jsonb)', [JSON.stringify({
+      users: {}, sessions: {},
+      courses: { [bilingual.id]: bilingual, [english.id]: english },
+      orders: {},
+    })]);
+    const code = await runCourseMigration(pool, { log: () => {} });
+    assert.equal(code, 0);
+    const stored = await pool.query('SELECT id, summary FROM courses ORDER BY id');
+    const storedById = Object.fromEntries(stored.rows.map(row => [row.id, row.summary]));
+    assert.equal(storedById[bilingual.id].hasSpanishLessons, true);
+    assert.equal(storedById[english.id].hasSpanishLessons, false);
+
+    const homeCourses = async () => {
+      const row = await pool.query(adminHomeSql);
+      return adminHomeFromState(adminHomeStateFromRow(row.rows[0])).courses;
+    };
+    let courses = await homeCourses();
+    const byId = list => Object.fromEntries(list.map(course => [course.id, course]));
+    assert.equal(byId(courses)[bilingual.id].hasSpanishLessons, true);
+    assert.equal(byId(courses)[english.id].hasSpanishLessons, false);
+    assert.equal(publishControl(byId(courses)[bilingual.id]), 'Approve and publish');
+    assert.equal(publishControl(byId(courses)[english.id]), 'Publish');
+
+    await pool.query(`UPDATE courses SET summary = summary - 'hasSpanishLessons' WHERE id = $1`, [bilingual.id]);
+    courses = await homeCourses();
+    assert.equal(byId(courses)[bilingual.id].hasSpanishLessons, true);
+    assert.equal(publishControl(byId(courses)[bilingual.id]), 'Approve and publish');
+
+    const imported = draft('course-imported-draft', [spanishLesson()]);
+    const summary = courseSummary(imported);
+    const hash = contentHash(imported);
+    await pool.query(
+      'INSERT INTO courses (id, summary, live_version, pending_version) VALUES ($1, $2::jsonb, 1, NULL)',
+      [imported.id, JSON.stringify(summary)],
+    );
+    await pool.query(
+      `INSERT INTO course_versions (course_id, version, status, body, content_hash, narration_flags)
+       VALUES ($1, 1, 'live', $2::jsonb, $3, '[]'::jsonb)`,
+      [imported.id, JSON.stringify(imported), hash],
+    );
+    courses = await homeCourses();
+    assert.equal(byId(courses)[imported.id].hasSpanishLessons, true);
+    assert.equal(publishControl(byId(courses)[imported.id]), 'Approve and publish');
+    assert.equal(summary.hasSpanishLessons, true);
   } finally {
     await pool.end();
   }

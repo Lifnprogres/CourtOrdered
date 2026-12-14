@@ -109,9 +109,34 @@ function copyStore(store = emptyCourseStore()) {
   };
 }
 
+// Same rule as the admin-home CASE: a lesson counts when its `es` value is a JSON object.
+export function courseHasSpanishLessons(course) {
+  const lessons = course?.lessons;
+  if (Array.isArray(lessons)) {
+    return lessons.some(lesson => (
+      lesson && typeof lesson === 'object' && !Array.isArray(lesson)
+      && lesson.es && typeof lesson.es === 'object' && !Array.isArray(lesson.es)
+    ));
+  }
+  return course?.hasSpanishLessons === true;
+}
+
+export function hasSpanishLessonsSql(lessonsExpr) {
+  return `CASE
+      WHEN jsonb_typeof(${lessonsExpr}) = 'array'
+       AND EXISTS (
+         SELECT 1
+         FROM jsonb_array_elements(${lessonsExpr}) AS lesson(value)
+         WHERE jsonb_typeof(lesson.value -> 'es') = 'object'
+       )
+      THEN 'true'::jsonb
+      ELSE 'false'::jsonb
+    END`;
+}
+
 export function courseSummary(course) {
   const {
-    lessons, pendingRevision, priorVersion, version, contentHash: _hash, narration, ...rest
+    lessons, pendingRevision, priorVersion, version, contentHash: _hash, narration, hasSpanishLessons: _spanish, ...rest
   } = course || {};
   return {
     ...rest,
@@ -119,6 +144,7 @@ export function courseSummary(course) {
     lessonMinutes: Array.isArray(lessons)
       ? lessons.reduce((sum, lesson) => sum + (Number(lesson?.minutes) || 0), 0)
       : Number(course?.lessonMinutes) || 0,
+    hasSpanishLessons: courseHasSpanishLessons(course),
   };
 }
 

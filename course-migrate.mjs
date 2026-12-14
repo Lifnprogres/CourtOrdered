@@ -1,4 +1,4 @@
-import { emptyCourseStore, ensureCourseSchema, migrateSnapshot, restoreSnapshot, snapshotSizeStats } from './course-library.mjs';
+import { emptyCourseStore, ensureCourseSchema, hasSpanishLessonsSql, migrateSnapshot, restoreSnapshot, snapshotSizeStats } from './course-library.mjs';
 
 // Separate from the WaveNet advisory lock (721514). Try-lock only, so a second
 // operator run exits instead of waiting behind the first.
@@ -43,6 +43,14 @@ export const migrationUpsertCourseSql = `INSERT INTO courses (id, summary, live_
 export const migrationInsertPinSql = `INSERT INTO order_course_pins (order_id, course_id, version, content_hash)
   VALUES ($1, $2, $3, $4)
   ON CONFLICT (order_id) DO NOTHING`;
+export const migrationFillSpanishSql = `UPDATE courses AS stored
+  SET summary = stored.summary || jsonb_build_object(
+    'hasSpanishLessons', ${hasSpanishLessonsSql(`version.body -> 'lessons'`)}
+  )
+  FROM course_versions AS version
+  WHERE version.course_id = stored.id
+    AND version.version = stored.live_version
+    AND NOT (stored.summary ? 'hasSpanishLessons')`;
 export const migrationRollbackStagingSql = [
   'DELETE FROM order_course_pins',
   `DELETE FROM course_versions WHERE status <> 'pending'`,
@@ -314,6 +322,7 @@ export async function runCourseMigration(pool, {
       pins: plan.insertedPins.length,
     });
     if (dryRun || plan.already) {
+      if (!dryRun && plan.already) await query(client, migrationFillSpanishSql);
       if (readOnlyOpen) {
         await query(client, 'COMMIT');
         readOnlyOpen = false;

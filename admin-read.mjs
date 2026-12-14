@@ -1,3 +1,4 @@
+import { hasSpanishLessonsSql, courseHasSpanishLessons } from './course-library.mjs';
 import { lessonRequiredSeconds, orderCompleted, publicRefund } from './order-progress.mjs';
 
 // Read-only admin payloads. The HTTP JSON is built here so the file store and
@@ -53,23 +54,24 @@ const courseSummarySql = `jsonb_strip_nulls(jsonb_build_object(
       THEN to_jsonb(jsonb_array_length(course.value -> 'lessons'))
       ELSE '0'::jsonb
     END,
-    'hasSpanishLessons', CASE
-      WHEN jsonb_typeof(course.value -> 'lessons') = 'array'
-       AND EXISTS (
-         SELECT 1
-         FROM jsonb_array_elements(course.value -> 'lessons') AS lesson(value)
-         WHERE jsonb_typeof(lesson.value -> 'es') = 'object'
-       )
-      THEN 'true'::jsonb
-      ELSE 'false'::jsonb
-    END
+    'hasSpanishLessons', ${hasSpanishLessonsSql(`course.value -> 'lessons'`)}
   ))`;
 
 export const adminHomeSql = `SELECT
   CASE
     WHEN course_library = 'external' THEN COALESCE((
-      SELECT jsonb_object_agg(stored.id, stored.summary)
+      SELECT jsonb_object_agg(
+        stored.id,
+        CASE
+          WHEN stored.summary ? 'hasSpanishLessons' THEN stored.summary
+          ELSE stored.summary || jsonb_build_object(
+            'hasSpanishLessons', ${hasSpanishLessonsSql(`version.body -> 'lessons'`)}
+          )
+        END
+      )
       FROM courses AS stored
+      LEFT JOIN course_versions AS version
+        ON version.course_id = stored.id AND version.version = stored.live_version
     ), '{}'::jsonb)
     ELSE COALESCE((
       SELECT jsonb_object_agg(
@@ -127,9 +129,7 @@ export function courseSummary(course) {
   summary.lessonCount = lessons
     ? lessons.length
     : (Number.isInteger(course?.lessonCount) && course.lessonCount >= 0 ? course.lessonCount : 0);
-  summary.hasSpanishLessons = lessons
-    ? lessons.some(lesson => lesson && typeof lesson === 'object' && lesson.es && typeof lesson.es === 'object')
-    : course?.hasSpanishLessons === true;
+  summary.hasSpanishLessons = courseHasSpanishLessons(course);
   if (Number.isInteger(course?.pendingVersion)) summary.pendingVersion = course.pendingVersion;
   if (course?.narrationAttention === true) summary.narrationAttention = true;
   if (course?.pendingRevision && typeof course.pendingRevision === 'object') {
