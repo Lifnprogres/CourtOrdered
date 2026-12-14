@@ -138,6 +138,9 @@ export function createBigRowGate({
     }
   }
 
+  // Flights are not dropped when the database commits. Callers that share a
+  // full-snapshot read must put the write generation in `key`, or a GET started
+  // after COMMIT can join a read that started before it.
   function run({ key, timeoutMs, singleFlight = false, task }) {
     if (singleFlight && key) {
       const existing = flights.get(key);
