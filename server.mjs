@@ -30,6 +30,7 @@ import { isRawUuid, isUnsellableCourseUuid, plannedTitleEs, publicPlannedStub } 
 import { lessonRequiredSeconds as required, orderCompleted as completed, publicOrderSummary, publicRefund } from './order-progress.mjs';
 import { classifyDocument, injectDocument, renderRobots, renderSitemap } from './src/public-seo.mjs';
 import { mountHashedAssets } from './static-assets.mjs';
+import { refundEvidenceSource } from './admin-read.mjs';
 import { createStorage, readsWithoutState } from './storage.mjs';
 import { mountSupport, publicSupportList } from './support.mjs';
 import express from 'express';import Stripe from 'stripe';import crypto from 'node:crypto';import fs from 'node:fs';import path from 'node:path';
@@ -497,24 +498,21 @@ function sendEvidence(res, file) {
 }
 app.get('/api/admin/refund/:id/evidence', async (req, res, next) => {
   try {
-    const order = db.orders[req.params.id];
-    const refund = order?.refund;
-    if (!order || refund?.status !== 'requested') return err(res, 'Rejection letter not found', 404);
-    if (refund.evidenceId) {
-      const file = await storage.getEvidence(refund.evidenceId);
+    const source = refundEvidenceSource(await storage.readAdminRefund(req.params.id));
+    if (!source) return err(res, 'Rejection letter not found', 404);
+    if (source.evidenceId) {
+      const file = await storage.getEvidence(source.evidenceId);
       if (!file) return err(res, 'Rejection letter not found', 404);
       return sendEvidence(res, file);
     }
-    const legacy = refund.evidence;
-    if (!legacy?.data) return err(res, 'Rejection letter not found', 404);
-    return sendEvidence(res, { mime: legacy.type, ext: legacy.ext, bytes: Buffer.from(legacy.data, 'base64') });
+    return sendEvidence(res, { mime: source.legacy.mime, ext: source.legacy.ext, bytes: Buffer.from(source.legacy.data, 'base64') });
   } catch (error) {
     next(error);
   }
 });
 app.get('/api/admin/refund-evidence/:id', async (req, res, next) => {
   try {
-    const owned = Object.values(db.orders).some(order => order.refund?.evidenceId === req.params.id && order.refund.status === 'requested');
+    const owned = await storage.readAdminEvidenceOwned(req.params.id);
     if (!owned) return err(res, 'Rejection letter not found', 404);
     const file = await storage.getEvidence(req.params.id);
     if (!file) return err(res, 'Rejection letter not found', 404);
@@ -523,20 +521,30 @@ app.get('/api/admin/refund-evidence/:id', async (req, res, next) => {
     next(error);
   }
 });
-mountSupport(app,db,save,mailer.enqueue);
-app.get('/api/admin/course-feedback', (req, res) => {
-  const courseId = req.query.courseId;
-  if (typeof courseId !== 'string' || !Object.hasOwn(db.courses, courseId)) return err(res, 'Choose an existing course');
-  const feedback = Object.values(db.orders).filter(order => order.paid && order.feedback && order.course.id === courseId)
-    .map(order => ({ reflections: order.feedback.reflections, survey: order.feedback.survey }));
-  return res.json({ courseId, feedback });
+mountSupport(app, db, save, mailer.enqueue, { readAdminSupport: () => storage.readAdminSupport() });
+app.get('/api/admin/course-feedback', async (req, res, next) => {
+  try {
+    const body = await storage.readAdminFeedback(req.query.courseId);
+    if (!body) return err(res, 'Choose an existing course');
+    return res.json(body);
+  } catch (error) {
+    next(error);
+  }
 });
-app.get('/api/admin/report',(req,res)=>{const range=req.query.range;
-const days={'7d':7,'30d':30,'90d':90};
-const start=range==='ytd'?Date.UTC(new Date().getUTCFullYear(),0,1):Object.hasOwn(days,range)?Date.now()-days[range]*86400000:-Infinity;
-const all=Object.values(db.orders).filter(o=>!o.course.demo);
-const orders=all.filter(o=>start===-Infinity||Date.parse(o.created)>=start);
-const paid=all.filter(o=>o.paid&&(start===-Infinity||Date.parse(o.paidAt||o.created)>=start));const gross=paid.reduce((a,o)=>a+o.amount,0);const refunds=all.filter(o=>o.paid&&o.refund?.status==='refunded'&&(start===-Infinity||Date.parse(o.refund.refundedAt)>=start)).reduce((a,o)=>a+o.amount,0);const states={};for(const o of paid){const k=o.acceptance?.state||'Unknown';states[k]=(states[k]||0)+1}res.json({students:Object.keys(db.users).length,gross,refunds,net:gross-refunds,pending:orders.filter(o=>!o.paid).length,completed:all.filter(o=>o.cert&&(start===-Infinity||Date.parse(o.cert.date)>=start)).length,enrollments:orders.filter(o=>o.paid).length,states})});app.get('/api/admin',(req,res)=>res.json({courses:Object.values(db.courses),orders:Object.values(db.orders).map(o=>({id:o.id,reference:o.paymentCode??(!o.paid?o.reference:undefined)??o.id,zelleRequestSentAt:o.zelleRequestSentAt,name:db.users[o.user]?.name,paymentEmail:o.method==='zelle'&&!o.paid?o.paymentEmail??db.users[o.user]?.email:undefined,title:o.course.title,hours:o.course.hours,created:o.created,demo:o.course.demo,progress:completed(o)?100:Math.min(99,Math.floor(100*(o.index+(o.elapsed/(required(o)||1)))/o.course.lessons.length)),amount:o.amount,method:o.method,paid:o.paid,acceptance:o.acceptance,refund:publicRefund(o.refund),completed:completed(o),cert:o.cert}))}));app.post('/api/admin/course',(req,res)=>{const c=req.body;if(c.id===seed.id)return err(res,'Demo course is immutable; choose a new ID');if(!/^[a-z0-9-]{1,80}$/.test(c.id)||typeof c.title!=='string'||!c.title.trim()||!Number.isInteger(c.hours)||c.hours<1||c.hours>100||!Array.isArray(c.lessons)||!c.lessons.every(l=>typeof l.title==='string'&&typeof l.text==='string'&&typeof l.question==='string'&&Array.isArray(l.options)&&l.options.length>=2&&l.options.every(x=>typeof x==='string')&&Number.isInteger(l.correct)&&l.correct>=0&&l.correct<l.options.length&&Number.isInteger(l.minutes)&&l.minutes>0)||(c.published===true&&(!c.lessons.length||c.lessons.reduce((n,l)=>n+l.minutes,0)!==c.hours*60||c.lessons.some(l=>!l.title.trim()||!l.text.trim()||!l.question.trim()||l.options.some(option=>!option.trim())))))return err(res,'Invalid course: lesson minutes must total course hours × 60');if(c.priceCents!==undefined&&(!Number.isInteger(c.priceCents)||c.priceCents<100||c.priceCents>1000000))return err(res,'Invalid price in cents');db.courses[c.id]={...c,demo:false,published:c.published===true};save();refreshCatalogCache();res.json({ok:true})});app.post('/api/admin/course/import', (req, res) => {
+app.get('/api/admin/report', async (req, res, next) => {
+  try {
+    res.json(await storage.readAdminReport(req.query.range));
+  } catch (error) {
+    next(error);
+  }
+});
+app.get('/api/admin', async (req, res, next) => {
+  try {
+    res.json(await storage.readAdminHome());
+  } catch (error) {
+    next(error);
+  }
+});app.post('/api/admin/course',(req,res)=>{const c=req.body;if(c.id===seed.id)return err(res,'Demo course is immutable; choose a new ID');if(!/^[a-z0-9-]{1,80}$/.test(c.id)||typeof c.title!=='string'||!c.title.trim()||!Number.isInteger(c.hours)||c.hours<1||c.hours>100||!Array.isArray(c.lessons)||!c.lessons.every(l=>typeof l.title==='string'&&typeof l.text==='string'&&typeof l.question==='string'&&Array.isArray(l.options)&&l.options.length>=2&&l.options.every(x=>typeof x==='string')&&Number.isInteger(l.correct)&&l.correct>=0&&l.correct<l.options.length&&Number.isInteger(l.minutes)&&l.minutes>0)||(c.published===true&&(!c.lessons.length||c.lessons.reduce((n,l)=>n+l.minutes,0)!==c.hours*60||c.lessons.some(l=>!l.title.trim()||!l.text.trim()||!l.question.trim()||l.options.some(option=>!option.trim())))))return err(res,'Invalid course: lesson minutes must total course hours × 60');if(c.priceCents!==undefined&&(!Number.isInteger(c.priceCents)||c.priceCents<100||c.priceCents>1000000))return err(res,'Invalid price in cents');db.courses[c.id]={...c,demo:false,published:c.published===true};save();refreshCatalogCache();res.json({ok:true})});app.post('/api/admin/course/import', (req, res) => {
   const sources = req.body?.courses;
   if (!Array.isArray(sources) || sources.length < 1 || sources.length > 30) {
     return err(res, 'Upload between 1 and 30 course drafts');

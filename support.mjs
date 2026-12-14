@@ -10,7 +10,7 @@ export function publicSupportList(threads) {
   }));
 }
 
-export function mountSupport(app, db, save, notify) {
+export function mountSupport(app, db, save, notify, options = {}) {
   const threads = () => db.supportThreads ??= {};
   const timestamp = () => new Date().toISOString();
   const view = (thread, staff = false) => ({
@@ -66,7 +66,13 @@ export function mountSupport(app, db, save, notify) {
     Promise.resolve(addReply(req, res, staff)).catch(error => { if (!res.headersSent) next(error); });
   };
   app.post('/api/support/:id/reply', reply(false));
-  app.get('/api/admin/support', (req, res) => res.json(list(req, true)));
+  app.get('/api/admin/support', (req, res, next) => {
+    if (typeof options.readAdminSupport !== 'function') return res.json(list(req, true));
+    Promise.resolve()
+      .then(() => options.readAdminSupport())
+      .then(body => { if (!res.headersSent) res.json(body); })
+      .catch(error => { if (!res.headersSent) next(error); });
+  });
   app.post('/api/admin/support/:id/reply', reply(true));
   app.post('/api/admin/support/:id/resolve', (req, res) => {
     const thread = Object.hasOwn(threads(), req.params.id) && threads()[req.params.id];
