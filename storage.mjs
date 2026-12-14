@@ -24,7 +24,6 @@ import { apiErrorLogFields } from './api-error.mjs';
 import { bigRowReadLimit, createBigRowGate } from './big-row-read.mjs';
 import { googleRequestSkipsState } from './google-auth.mjs';
 import {
-  approxJsonBytes,
   bigRowWaitSnapshot,
   countErrorCode,
   identityFailureFields,
@@ -112,8 +111,11 @@ export function readsWithoutState(req) {
   return path === '/auth/providers' || path === '/health' || path === '/narration/voices' || path.startsWith('/trial/');
 }
 
-// Admin GETs that used to load the whole snapshot through middleware.
-// req.path is relative to the /api mount.
+// These six admin GETs used to load the whole snapshot through middleware.
+// They no longer do. req.path is relative to the /api mount. Their admin flag
+// comes from user_profiles.admin in accountFromUserId, the same lookup as
+// GET /api/me. Admin POST routes still run inside withSnapshot and read admin
+// from the snapshot user.
 export function adminReadWithoutSnapshot(req) {
   if (!req || !['GET', 'HEAD'].includes(req.method)) return false;
   const path = req.path || '';
@@ -618,6 +620,17 @@ export async function createStorage(file, initial, command, options = {}) {
     return timeStep(step, 'read', identityQueryTimeoutMs, run, describe);
   }
 
+  // Bumped after each successful commit that writes courtordered_state.
+  // Full-snapshot single-flight keys include it, so a GET that starts after a
+  // commit cannot join a read that started before that commit.
+  let snapshotGeneration = 0;
+  function noteSnapshotWriteCommitted() {
+    snapshotGeneration += 1;
+  }
+  function snapshotFlightKey() {
+    return 'snapshot:' + snapshotGeneration;
+  }
+
   async function withHeavyRead({ key, timeoutMs, singleFlight = false, query }) {
     try {
       const outcome = await bigRowGate.run({ key, timeoutMs, singleFlight, task: query });
@@ -639,7 +652,7 @@ export async function createStorage(file, initial, command, options = {}) {
       return validate(result.rows[0].snapshot);
     }
     const snapshot = await timeStep('snapshot_load', 'read', snapshotReadTimeoutMs, () => withHeavyRead({
-      key: 'snapshot',
+      key: snapshotFlightKey(),
       timeoutMs: snapshotReadTimeoutMs,
       singleFlight: true,
       query: async (timeoutMs) => {
@@ -648,7 +661,15 @@ export async function createStorage(file, initial, command, options = {}) {
         return validate(result.rows[0].snapshot);
       },
     }));
-    return { ...snapshot };
+    // Joined callers share the nested objects from this one parse. Copy and
+    // freeze only the top level so a GET cannot add or replace a section on
+    // that shared object. Do not deep-freeze the row. Handlers must not mutate
+    // nested values; those stay shared for the life of this result.
+    const view = { ...snapshot };
+    for (const key of ['supportThreads', 'emailOutbox', 'passwordResets']) {
+      if (view[key] == null) view[key] = {};
+    }
+    return Object.freeze(view);
   }
 
   async function assertReady() {
@@ -756,6 +777,7 @@ export async function createStorage(file, initial, command, options = {}) {
         query_timeout: identityQueryTimeoutMs,
       });
       await client.query('COMMIT');
+      if (result.rowCount > 0) noteSnapshotWriteCommitted();
       return result.rowCount > 0;
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {});
@@ -909,10 +931,11 @@ export async function createStorage(file, initial, command, options = {}) {
           AND COALESCE(item.value->>'to', '') <> ''
           AND COALESCE(item.value->>'subject', '') <> ''
         ON CONFLICT (id) DO NOTHING`);
-      await client.query(`UPDATE ${table}
+      const removed = await client.query(`UPDATE ${table}
         SET snapshot = snapshot - 'emailOutbox'
         WHERE id = 1 AND jsonb_typeof(snapshot -> 'emailOutbox') = 'object'`);
       await client.query('COMMIT');
+      if (removed.rowCount > 0) noteSnapshotWriteCommitted();
       return inserted.rowCount || 0;
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {});
@@ -953,6 +976,9 @@ export async function createStorage(file, initial, command, options = {}) {
     return accountFromRow(result.rows[0]);
   }
 
+  // Used when no snapshot is in scope, including the six admin GETs from
+  // adminReadWithoutSnapshot. admin is user_profiles.admin, matching GET /api/me.
+  // Admin POSTs still have a snapshot, and resolveUser reads that user instead.
   async function accountFromUserId(userId) {
     rememberAccountId(userId);
     const profileResult = await timeIdentityRead('user_profiles', () =>
@@ -1055,6 +1081,7 @@ export async function createStorage(file, initial, command, options = {}) {
         query_timeout: 8000,
       });
       await client.query('COMMIT');
+      if (result.rowCount > 0) noteSnapshotWriteCommitted();
       return result.rowCount > 0;
     } catch (error) {
       failure = error;
@@ -1128,13 +1155,10 @@ export async function createStorage(file, initial, command, options = {}) {
         try {
           await client.query(`UPDATE ${table} SET snapshot = $1 WHERE id = 1`, [context.snapshot]);
           const elapsedMs = performance.now() - started;
-          if (elapsedMs >= slowRequestMs) {
-            logSnapshotWrite({ elapsedMs, payloadBytes: approxJsonBytes(context.snapshot) });
-          }
+          if (elapsedMs >= slowRequestMs) logSnapshotWrite({ elapsedMs });
         } catch (error) {
           logSnapshotWrite({
             elapsedMs: performance.now() - started,
-            payloadBytes: approxJsonBytes(context.snapshot),
             failed: true,
             code: countErrorCode(error),
           });
@@ -1142,6 +1166,7 @@ export async function createStorage(file, initial, command, options = {}) {
         }
       }
       await client.query('COMMIT');
+      if (context.dirty) noteSnapshotWriteCommitted();
       if (context.dirty) {
         for (const fn of context.afterCommit || []) {
           try { fn(); }
@@ -1315,6 +1340,7 @@ export async function createStorage(file, initial, command, options = {}) {
         values: [course.id, JSON.stringify(course.lessons), JSON.stringify(lessons), JSON.stringify(tracks)],
         query_timeout: 20000,
       });
+      if (rowCount === 1) noteSnapshotWriteCommitted();
       return rowCount === 1;
     },
     readUnlocked: fn => withSnapshot(false, () => fn(scope.getStore().snapshot)),

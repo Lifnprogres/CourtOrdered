@@ -311,56 +311,6 @@ export function heavyDiagnosticFields(route, timing = {}, error) {
   return fields;
 }
 
-export function approxJsonBytes(value) {
-  const seen = new WeakSet();
-  let bytes = 0;
-  const stack = [value];
-  let nodes = 0;
-  while (stack.length && nodes < 2_000_000) {
-    const current = stack.pop();
-    nodes += 1;
-    if (current === null) {
-      bytes += 4;
-      continue;
-    }
-    if (current === undefined) continue;
-    const type = typeof current;
-    if (type === 'string') {
-      bytes += Buffer.byteLength(current) + 2;
-      continue;
-    }
-    if (type === 'number') {
-      bytes += Number.isFinite(current) ? String(current).length : 4;
-      continue;
-    }
-    if (type === 'boolean') {
-      bytes += current ? 4 : 5;
-      continue;
-    }
-    if (type !== 'object') continue;
-    if (seen.has(current)) continue;
-    seen.add(current);
-    if (Buffer.isBuffer(current)) {
-      bytes += current.length;
-      continue;
-    }
-    if (Array.isArray(current)) {
-      bytes += 2 + Math.max(0, current.length - 1);
-      for (let index = current.length - 1; index >= 0; index -= 1) {
-        stack.push(current[index] === undefined ? null : current[index]);
-      }
-      continue;
-    }
-    const keys = Object.keys(current).filter(key => current[key] !== undefined);
-    bytes += 2 + Math.max(0, keys.length - 1);
-    for (let index = keys.length - 1; index >= 0; index -= 1) {
-      bytes += Buffer.byteLength(keys[index]) + 3;
-      stack.push(current[keys[index]]);
-    }
-  }
-  return Number.isSafeInteger(bytes) && bytes >= 0 && nodes < 2_000_000 ? bytes : undefined;
-}
-
 function cleanLogCode(code) {
   return typeof code === 'string' && safeErrorCode.test(code) ? code : undefined;
 }
