@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { reportServerError } from './error-alert.mjs';
+import { identityFailureFields, routeLogTemplate } from './identity-log.mjs';
 
 const emailPattern = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const connectionUrl = /\b[a-z][a-z0-9+.-]*:\/\/[^\s]+/gi;
@@ -42,7 +43,7 @@ export function sanitizeErrorMessage(message) {
 }
 
 export function apiErrorLogFields(error, req) {
-  const path = requestLogPath(req);
+  const path = routeLogTemplate(requestLogPath(req));
   const rawMessage = String(error?.message ?? '');
   const driverCode = driverCodes.get(rawMessage) || [...driverCodes.entries()]
     .find(([text]) => rawMessage.startsWith(text))?.[1];
@@ -68,7 +69,8 @@ export function handleApiError(error, req, res, next) {
   const status = Number(error?.status ?? error?.statusCode);
   if (status === 400 || status === 413) return res.status(status).json({ error: 'Invalid request body' });
   const refId = crypto.randomUUID();
-  const fields = { ...apiErrorLogFields(error, req), refId };
+  if (res.locals) res.locals.refId = refId;
+  const fields = { ...apiErrorLogFields(error, req), ...identityFailureFields(error), refId };
   console.error('API request failed', fields);
   reportServerError({
     code: fields.code || fields.name,
