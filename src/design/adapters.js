@@ -23,20 +23,26 @@ export function certificateFromApi(cert, extra = {}) {
 }
 
 export function adminCourseFromApi(course) {
+  const lessons = Array.isArray(course.lessons) ? course.lessons : null;
+  const narrationFlags = course.pendingRevision?.narration;
   const summary = {
     ...course, price: (course.priceCents ?? course.hours * 100) / 100,
     language: course.language || 'English',
     availability: course.salesPaused ? 'Unavailable' : 'Available',
-    lessonCount: Array.isArray(course.lessons) ? course.lessons.length : (Number(course.lessonCount) || 0),
-    hasSpanishLessons: Array.isArray(course.lessons)
-      ? course.lessons.some(lesson => lesson?.es)
+    lessonsLoaded: Boolean(lessons),
+    pendingVersion: Number.isInteger(course.pendingVersion) ? course.pendingVersion : null,
+    revisionPending: Boolean(course.pendingVersion || course.pendingRevision),
+    narrationAttention: course.narrationAttention === true || (Array.isArray(narrationFlags) && narrationFlags.some(flag => flag.status === 'rerecord')),
+    lessonCount: lessons ? lessons.length : (Number(course.lessonCount) || 0),
+    hasSpanishLessons: lessons
+      ? lessons.some(lesson => lesson?.es)
       : course.hasSpanishLessons === true,
   };
-  if (!Array.isArray(course.lessons)) {
+  if (!lessons) {
     delete summary.lessons;
     return summary;
   }
-  summary.lessons = course.lessons.map((lesson, index) => ({
+  summary.lessons = lessons.map((lesson, index) => ({
     ...lesson, id: lesson.id || 'lesson-' + index, requiredMinutes: lesson.minutes,
     readingText: lesson.text, narrationTitle: lesson.narrationTitle || '',
     narrationScript: lesson.narrationScript || '',
@@ -46,12 +52,15 @@ export function adminCourseFromApi(course) {
 }
 
 export function adminCourseToApi(course) {
-  const { availability, price, lessons, lessonCount, hasSpanishLessons, ...fields } = course;
+  const {
+    availability, price, lessons, lessonsLoaded, revisionPending, pendingVersion, narrationAttention,
+    lessonCount, lessonMinutes, pendingRevision, pendingLessonCount, version, contentHash, hasSpanishLessons, ...fields
+  } = course;
   if (!Array.isArray(lessons)) throw new Error('Open the course before saving it.');
   return {
     ...fields, id: fields.id || 'course-' + crypto.randomUUID(), title: fields.title.trim(),
     salesPaused: availability === 'Unavailable', priceCents: Math.round(Number(price) * 100),
-    lessons: lessons.map(lesson => {
+    lessons: (lessons || []).map(lesson => {
       const { requiredMinutes, readingText, checkpoint, ...rest } = lesson;
       return { ...rest, title: lesson.title.trim(), minutes: Number(requiredMinutes), text: readingText, question: checkpoint.question, options: checkpoint.options, correct: checkpoint.correctIndex };
     }),

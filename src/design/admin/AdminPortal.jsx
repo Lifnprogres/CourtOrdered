@@ -16,6 +16,7 @@ export function AdminPortal({
   onImportDrafts,
   onLoadCourse,
   onReviseCourses,
+  onApproveRevision,
   onExportCourseFeedback,
   categories,
   orders,
@@ -140,12 +141,12 @@ export function AdminPortal({
       const result = await onReviseCourses({ revisions, token });
       if (!result) return;
       setRevisionPreview(null);
-      if (result.refreshPending) {
+      if (result.refreshPending || result.refreshFailed) {
         setRevisionNoticeKind('saved');
         return;
       }
       setRevisionCount(result.courses.length);
-      setRevisionNoticeKind('revised');
+      setRevisionNoticeKind(result.courses?.some(course => course.status === 'pending') ? 'pending' : 'revised');
     } finally {
       setRevisionBusy(false);
     }
@@ -153,9 +154,11 @@ export function AdminPortal({
 
   const revisionNotice = revisionNoticeKind === 'saved'
     ? label(revisionSavedWhileRefreshing)
-    : revisionNoticeKind === 'revised'
-      ? label('{count} existing courses revised').replace('{count}', revisionCount)
-      : '';
+    : revisionNoticeKind === 'pending'
+      ? label('{count} course revisions saved for review. They are not live until you approve them.').replace('{count}', revisionCount)
+      : revisionNoticeKind === 'revised'
+        ? label('{count} existing courses revised').replace('{count}', revisionCount)
+        : '';
 
   const [previewLocale, setPreviewLocale] = useState(lang);
   const [previewIndex, setPreviewIndex] = useState(0);
@@ -449,11 +452,13 @@ export function AdminPortal({
               {courseOpenError && <p className="design-error" role="alert">{label('The course could not be opened. Reload and try again.')}</p>}
               {revisionPreview && <section aria-label={label('Review course revisions')}>
                 <h2>{label('Review course revisions')}</h2>
-                <p>{label('These lessons and quizzes will apply to future purchases. Existing purchases keep their current curriculum and progress.')}</p>
+                <p>{label('These lessons stay pending until you approve them. People who already enrolled keep the lessons they purchased.')}</p>
                 <ul>
                   {revisionPreview.courses.map(course => <li key={course.id}>
                     <strong>{course.title}</strong> · {label('{hours}h · {questions} quiz questions')
                       .replace('{hours}', course.hours).replace('{questions}', course.questions)}
+                    {course.narration === 'rerecord' && <span> · {label('Narration needs a new recording.')}</span>}
+                    {course.narration === 'preserved' && <span> · {label('Narration audio stays with lessons whose script did not change.')}</span>}
                   </li>)}
                 </ul>
                 <div className="design-actions">
@@ -496,6 +501,8 @@ export function AdminPortal({
                           <span className={`badge ${crs.published ? 'badge-teal' : 'badge-amber'}`}>
                             {crs.published ? 'Published' : 'Draft'}
                           </span>
+                          {crs.revisionPending && <span className="badge badge-amber">{label(crs.pendingLessonCount ? 'Pending revision · {count} lessons' : 'Pending revision').replace('{count}', crs.pendingLessonCount || 0)}</span>}
+                          {crs.narrationAttention && <p>{label('Narration needs a new recording.')}</p>}
                         </td>
                         <td>
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -511,6 +518,16 @@ export function AdminPortal({
                               setPreviewLocale(lang);
                             }}>{label("Preview")}</button>
                             <button className="btn-secondary sm" onClick={() => onExportCourseFeedback(crs.id)}>{label('Export feedback')}</button>
+                            {crs.revisionPending && <button
+                              type="button"
+                              className="btn-secondary sm approve-revision"
+                              aria-label={label('Approve revision for {title}').replace('{title}', crs.title)}
+                              onClick={() => {
+                                const message = label('Publish the pending lessons for {title}? The current price, sales pause, and review status stay as they are. People who already enrolled keep the lessons they purchased.')
+                                  .replace('{title}', crs.title);
+                                if (window.confirm(message)) onApproveRevision?.(crs.id);
+                              }}
+                            >{label('Approve revision')}</button>}
                             {!crs.published && crs.titleEs && crs.hasSpanishLessons
                               ? <button className="btn-secondary sm" onClick={() => onApproveCourse(crs.id)}>{label('Approve and publish')}</button>
                               : <button className="btn-secondary sm" disabled={openingCourseId === crs.id} onClick={async () => {

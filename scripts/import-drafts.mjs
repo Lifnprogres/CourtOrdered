@@ -34,7 +34,11 @@ async function run(args) {
   const storage = await createStorage(dataFile, null, 'db:import-drafts');
   let result;
   try {
-    await storage.change(snapshot => {
+    await storage.change(async snapshot => {
+      if (await storage.coursesExternal()) {
+        result = await storage.importCourseDrafts(drafts);
+        return false;
+      }
       result = insertDrafts(snapshot.courses, drafts);
       return result.added.length > 0;
     });

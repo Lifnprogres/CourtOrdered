@@ -983,12 +983,28 @@ function App() {
         await refreshAdmin();
         return result;
       })}
-      onLoadCourse={async id => adminCourseFromApi(await api('admin/course/' + encodeURIComponent(id)))}
       onReviseCourses={revision => run(async () => {
         const result = await api('admin/course/revise', revision);
         if (!revision.token) return result;
         return commitRevisionRefresh(result, () => Promise.all([refreshAdmin(), api('catalog').then(setCatalog)]));
       })}
+      onApproveRevision={id => run(async () => {
+        await api('admin/course/revision/approve', { id });
+        try {
+          await Promise.all([refreshAdmin(), api('catalog').then(setCatalog)]);
+        } catch {
+          setMessage(storeText(locale, 'Saved. The course list could not refresh. Reload this page to see the latest courses.'));
+        }
+      })}
+      onLoadCourse={async id => {
+        const full = await api('admin/course/' + encodeURIComponent(id));
+        const mapped = adminCourseFromApi(full);
+        setStaff(current => current ? {
+          ...current,
+          courses: current.courses.map(course => course.id === id ? { ...course, ...mapped, lessonsLoaded: true } : course),
+        } : current);
+        return mapped;
+      }}
       onApproveCourse={id => run(async () => {
         await api('admin/course/approve', { id });
         await Promise.all([refreshAdmin(), api('catalog').then(setCatalog)]);

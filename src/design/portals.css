@@ -204,6 +204,21 @@ a { color: inherit; text-decoration: none; }
 }
 .btn-secondary:hover { border-color: var(--navy); background: var(--bg-subtle); }
 .btn-secondary.sm { height: 36px; padding: 0 14px; font-size: 13px; }
+.data-table .btn-secondary.sm,
+.data-table .btn-primary.sm {
+  height: auto;
+  min-height: 36px;
+  white-space: normal;
+  line-height: 1.3;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.data-table button.btn-secondary.sm.approve-revision {
+  min-height: 44px;
+  min-width: 44px;
+  height: auto;
+  white-space: normal;
+}
 
 .btn-navy {
   background: var(--navy);

@@ -10,6 +10,7 @@ import {
   adminFeedbackStateFromRow,
   adminCourseFromRow,
   adminCourseSql,
+  courseForSave,
   adminHomeFromState,
   adminHomeSql,
   adminHomeStateFromRow,
@@ -42,6 +43,17 @@ import {
   stampIdentityError,
 } from './identity-log.mjs';
 import { applyOrderTick } from './order-progress.mjs';
+import {
+  contentHash,
+  dropsLiveLessons,
+  ensureCourseSchema,
+  mergeApprovedCourse,
+  narrationSummary,
+  orderCourseStub,
+  storedCourse,
+  courseSummary,
+  withNarrationFiles,
+} from './course-library.mjs';
 
 const table = 'courtordered_state';
 const catalogFields = [
@@ -229,9 +241,18 @@ export function catalogReadQuery() {
       FROM unnest($1::text[]) AS field
       WHERE course.value ? field
     ) AS value
-    FROM ${table}
-    CROSS JOIN LATERAL jsonb_each(snapshot -> 'courses') AS course
-    WHERE id = 1 AND course.value -> 'published' = 'true'::jsonb`,
+    FROM ${table} AS state
+    CROSS JOIN LATERAL jsonb_each(
+      CASE
+        WHEN state.course_library = 'external' THEN COALESCE((
+          SELECT jsonb_object_agg(stored.id, stored.summary)
+          FROM courses AS stored
+          WHERE stored.summary -> 'published' = 'true'::jsonb
+        ), '{}'::jsonb)
+        ELSE state.snapshot -> 'courses'
+      END
+    ) AS course
+    WHERE state.id = 1 AND course.value -> 'published' = 'true'::jsonb`,
     values: [catalogFields],
     query_timeout: 7000,
   };
@@ -607,8 +628,17 @@ export async function createStorage(file, initial, command, options = {}) {
       fs.renameSync(file + '.tmp', file);
     };
     const evidence = fileEvidenceApi(path.join(path.dirname(path.resolve(file)), 'refund-evidence'));
-    return { db, save, ...fileAdminApi(db), readCatalog: async () => db.courses,
+    return { db, save, ...fileAdminApi(db),       readCatalog: async () => db.courses,
       readCourses: async ids => ids.map(id => db.courses[id]).filter(Boolean),
+      coursesExternal: async () => false,
+      readLiveCourse: async () => null,
+      placeOrderCourse: async (_orderId, course) => ({ course: structuredClone(course) }),
+      readAdminCourse: async id => (id && db.courses?.[id]) || null,
+      bindOrderView: async order => order,
+      commitCourseRevisions: async () => { throw new Error('Course versions require PostgreSQL'); },
+      approveCourseRevision: async () => false,
+      saveCourseRecord: async () => { throw new Error('Course versions require PostgreSQL'); },
+      importCourseDrafts: async () => { throw new Error('Course versions require PostgreSQL'); },
       readIdentity: async token => publicIdentity(db, token),
       async readAccount(token) {
         const session = legacySession(db, token);
@@ -730,6 +760,7 @@ export async function createStorage(file, initial, command, options = {}) {
         ? validate(JSON.parse(fs.readFileSync(0, 'utf8'))) : initial;
       await pool.query(`CREATE TABLE IF NOT EXISTS ${table}
         (id integer PRIMARY KEY CHECK (id = 1), snapshot jsonb NOT NULL)`);
+      await ensureCourseSchema(text => pool.query(text));
       await pool.query(evidenceTableSql);
       await pool.query(sessionsTableSql);
       await pool.query(profilesTableSql);
@@ -859,19 +890,24 @@ export async function createStorage(file, initial, command, options = {}) {
     const result = await readPool.query(`SELECT jsonb_typeof(snapshot -> 'users') AS users,
       jsonb_typeof(snapshot -> 'sessions') AS sessions,
       jsonb_typeof(snapshot -> 'courses') AS courses,
-      jsonb_typeof(snapshot -> 'orders') AS orders
+      jsonb_typeof(snapshot -> 'orders') AS orders,
+      course_library
       FROM ${table} WHERE id = 1`);
     if (!result.rowCount) throw new Error('Initialize or import PostgreSQL before starting CourtOrdered');
     for (const key of ['users', 'sessions', 'courses', 'orders']) {
       if (result.rows[0][key] !== 'object') throw new Error('Invalid snapshot section: ' + key);
     }
+    courseLibrary = result.rows[0].course_library === 'external' ? 'external' : 'snapshot';
   }
 
   let profilesBackfilled = false;
   let profileBackfillSettled = false;
+  let courseLibrary = 'snapshot';
   if (command === 'wavenet') {
-    const { rowCount } = await readPool.query(`SELECT 1 FROM ${table} WHERE id = 1`);
-    if (!rowCount) throw new Error('Initialize or import PostgreSQL before starting CourtOrdered');
+    await ensureCourseSchema(text => pool.query(text));
+    const found = await readPool.query(`SELECT course_library FROM ${table} WHERE id = 1`);
+    if (!found.rowCount) throw new Error('Initialize or import PostgreSQL before starting CourtOrdered');
+    courseLibrary = found.rows[0].course_library === 'external' ? 'external' : 'snapshot';
   } else {
     await pool.query(evidenceTableSql);
     await pool.query(sessionsTableSql);
@@ -880,6 +916,7 @@ export async function createStorage(file, initial, command, options = {}) {
     await pool.query(emailOutboxHtmlSql);
     for (const indexSql of sessionIndexSql) await pool.query(indexSql);
     await pool.query(emailOutboxIndexSql);
+    await ensureCourseSchema(text => pool.query(text));
     await assertReady();
     const backfillStarted = performance.now();
     try {
@@ -1212,7 +1249,7 @@ export async function createStorage(file, initial, command, options = {}) {
     const result = await readTimed(readPool, `SELECT snapshot #> ARRAY['orders', $1::text] AS value
       FROM ${table}
       WHERE id = 1 AND snapshot #>> ARRAY['orders', $1::text, 'user'] = $2`, [orderId, userId]);
-    return result.rows[0]?.value ?? null;
+    return presentOrder(result.rows[0]?.value ?? null);
   }
 
   async function readSupportForUser(userId) {
@@ -1354,11 +1391,9 @@ export async function createStorage(file, initial, command, options = {}) {
       }
       await client.query('COMMIT');
       if (context.dirty) noteSnapshotWriteCommitted();
-      if (context.dirty) {
-        for (const fn of context.afterCommit || []) {
-          try { fn(); }
-          catch (error) { console.error('Post-commit task failed', apiErrorLogFields(error)); }
-        }
+      for (const fn of context.afterCommit || []) {
+        try { fn(); }
+        catch (error) { console.error('Post-commit task failed', apiErrorLogFields(error)); }
       }
     } catch (error) {
       failure = error;
@@ -1431,14 +1466,311 @@ export async function createStorage(file, initial, command, options = {}) {
     return row;
   }
 
+  async function coursesExternal() {
+    const result = await readTimed(readPool, `SELECT course_library FROM ${table} WHERE id = 1`, [], 3000);
+    courseLibrary = result.rows[0]?.course_library === 'external' ? 'external' : 'snapshot';
+    return courseLibrary === 'external';
+  }
+
+  async function readLiveCourse(id) {
+    if (typeof id !== 'string' || !id) return null;
+    const result = await readTimed(readPool, `SELECT version.body, version.version, version.content_hash
+      FROM course_versions AS version
+      JOIN courses AS course ON course.id = version.course_id AND course.live_version = version.version
+      WHERE course.id = $1`, [id], 12000);
+    const row = result.rows[0];
+    if (!row?.body || typeof row.body !== 'object') return null;
+    return { ...row.body, version: Number(row.version), contentHash: row.content_hash };
+  }
+
+  async function presentOrder(order) {
+    if (!order || !Number.isInteger(order.courseVersion)) return order;
+    const lessons = order.course?.lessons;
+    if (Array.isArray(lessons) && lessons.some(lesson => typeof lesson?.text === 'string' && lesson.text)) return order;
+    const courseId = order.course?.id;
+    if (typeof courseId !== 'string' || !courseId) return order;
+    const result = await readTimed(readPool,
+      'SELECT body FROM course_versions WHERE course_id = $1 AND version = $2',
+      [courseId, order.courseVersion], 12000);
+    const body = result.rows[0]?.body;
+    if (!body || typeof body !== 'object') {
+      console.error(JSON.stringify({ event: 'course-version-missing', courseId, version: order.courseVersion }));
+      return order;
+    }
+    return { ...order, course: body };
+  }
+
+  async function bindOrderView(stored) {
+    const view = await presentOrder(stored);
+    if (view === stored) return stored;
+    return new Proxy(view, {
+      set(target, key, value) {
+        target[key] = value;
+        if (key !== 'course') stored[key] = value;
+        return true;
+      },
+      deleteProperty(target, key) {
+        delete target[key];
+        if (key !== 'course') delete stored[key];
+        return true;
+      },
+    });
+  }
+
+  async function placeOrderCourse(orderId, course) {
+    if (courseLibrary !== 'external') return { course: structuredClone(course) };
+    const version = Number(course?.version);
+    const hash = course?.contentHash || contentHash(course);
+    const client = scope.getStore()?.client;
+    if (!client || !Number.isInteger(version)) throw new Error('Course version is unavailable');
+    await client.query(
+      `INSERT INTO order_course_pins (order_id, course_id, version, content_hash)
+       VALUES ($1, $2, $3, $4) ON CONFLICT (order_id) DO NOTHING`,
+      [orderId, course.id, version, hash],
+    );
+    return { course: orderCourseStub(course, version), version };
+  }
+
+  async function commitCourseRevisions(plan, { immediate }) {
+    const client = scope.getStore()?.client;
+    if (!client) throw new Error('Course revision requires a database transaction');
+    for (const change of plan.changes) {
+      const id = change.original.id;
+      const revised = change.revised;
+      const hash = contentHash(revised);
+      const flags = change.narration || [];
+      const attention = narrationSummary(flags) === 'rerecord';
+      const max = await client.query(
+        'SELECT COALESCE(MAX(version), 0)::int AS max FROM course_versions WHERE course_id = $1',
+        [id],
+      );
+      const version = Number(max.rows[0]?.max || 0) + 1;
+      const summary = {
+        ...courseSummary(immediate ? revised : change.original),
+        pendingVersion: immediate ? null : version,
+        pendingLessonCount: revised.lessons?.length || 0,
+        narrationAttention: attention,
+      };
+      await client.query(
+        `INSERT INTO courses (id, summary, live_version, pending_version)
+         VALUES ($1, $2::jsonb, $3, $4)
+         ON CONFLICT (id) DO UPDATE SET
+           summary = CASE
+             WHEN $5::boolean THEN EXCLUDED.summary
+             ELSE courses.summary || jsonb_build_object(
+               'pendingVersion', EXCLUDED.pending_version,
+               'pendingLessonCount', $7::int,
+               'narrationAttention', $6::jsonb
+             )
+           END,
+           live_version = CASE WHEN $5::boolean THEN EXCLUDED.live_version ELSE courses.live_version END,
+           pending_version = CASE WHEN $5::boolean THEN NULL ELSE EXCLUDED.pending_version END,
+           updated_at = now()`,
+        [
+          id, JSON.stringify(summary), immediate ? version : null, immediate ? null : version,
+          immediate, JSON.stringify(attention), revised.lessons?.length || 0,
+        ],
+      );
+      await client.query(
+        `INSERT INTO course_versions (course_id, version, status, body, content_hash, narration_flags)
+         VALUES ($1, $2, $3, $4::jsonb, $5, $6::jsonb)`,
+        [id, version, immediate ? 'live' : 'pending', JSON.stringify(revised), hash, JSON.stringify(flags)],
+      );
+      if (immediate) {
+        await client.query(
+          `UPDATE course_versions SET status = 'archived'
+           WHERE course_id = $1 AND status = 'live' AND version <> $2`,
+          [id, version],
+        );
+      }
+    }
+  }
+
+  async function approveCourseRevision(id) {
+    const client = scope.getStore()?.client;
+    if (!client || typeof id !== 'string' || !id) return null;
+    const pending = await client.query(
+      `SELECT version.version, version.body
+       FROM courses AS course
+       JOIN course_versions AS version
+         ON version.course_id = course.id AND version.version = course.pending_version
+       WHERE course.id = $1 AND version.status = 'pending'`,
+      [id],
+    );
+    const row = pending.rows[0];
+    if (!row?.body) return null;
+    const live = await client.query(
+      `SELECT body FROM course_versions WHERE course_id = $1 AND status = 'live' ORDER BY version DESC LIMIT 1`,
+      [id],
+    );
+    const course = mergeApprovedCourse(live.rows[0]?.body, row.body);
+    await client.query(`UPDATE course_versions SET status = 'archived' WHERE course_id = $1 AND status = 'live'`, [id]);
+    await client.query(
+      `UPDATE course_versions SET status = 'live', body = $3::jsonb WHERE course_id = $1 AND version = $2`,
+      [id, row.version, JSON.stringify(course)],
+    );
+    const summary = { ...courseSummary(course), pendingVersion: null, pendingLessonCount: null, narrationAttention: false };
+    await client.query(
+      `UPDATE courses SET live_version = $2, pending_version = NULL, summary = $3::jsonb, updated_at = now() WHERE id = $1`,
+      [id, row.version, JSON.stringify(summary)],
+    );
+    return { course };
+  }
+
+  async function saveCourseRecord(course) {
+    const client = scope.getStore()?.client;
+    if (!client || !course?.id) throw new Error('Course save requires a database transaction');
+    const current = await client.query(
+      `SELECT version.body, version.content_hash
+       FROM courses AS course
+       JOIN course_versions AS version ON version.course_id = course.id AND version.version = course.live_version
+       WHERE course.id = $1`,
+      [course.id],
+    );
+    const prepared = courseForSave(storedCourse(course), current.rows[0]?.body);
+    if (!prepared || dropsLiveLessons(prepared, current.rows[0]?.body)) {
+      const error = new Error('Refusing to drop live course lessons');
+      error.status = 409;
+      throw error;
+    }
+    const body = storedCourse(prepared);
+    const hash = contentHash(body);
+    const summary = { ...courseSummary(body), pendingVersion: null };
+    if (current.rows[0]?.content_hash === hash) {
+      await client.query('UPDATE courses SET summary = $2::jsonb, updated_at = now() WHERE id = $1', [course.id, JSON.stringify(summary)]);
+      return;
+    }
+    const max = await client.query('SELECT COALESCE(MAX(version), 0)::int AS max FROM course_versions WHERE course_id = $1', [course.id]);
+    const version = Number(max.rows[0]?.max || 0) + 1;
+    await client.query(
+      `INSERT INTO courses (id, summary, live_version, pending_version)
+       VALUES ($1, $2::jsonb, $3, NULL)
+       ON CONFLICT (id) DO UPDATE SET
+         summary = EXCLUDED.summary,
+         live_version = EXCLUDED.live_version,
+         updated_at = now()`,
+      [course.id, JSON.stringify(summary), version],
+    );
+    await client.query(`UPDATE course_versions SET status = 'archived' WHERE course_id = $1 AND status = 'live' AND version <> $2`, [course.id, version]);
+    await client.query(
+      `INSERT INTO course_versions (course_id, version, status, body, content_hash, narration_flags)
+       VALUES ($1, $2, 'live', $3::jsonb, $4, '[]'::jsonb)`,
+      [course.id, version, JSON.stringify(body), hash],
+    );
+  }
+
+  async function importCourseDrafts(drafts) {
+    const client = scope.getStore()?.client;
+    if (!client) throw new Error('Course import requires a database transaction');
+    const added = [];
+    const unchanged = [];
+    for (const draft of drafts) {
+      const existing = await client.query('SELECT live_version FROM courses WHERE id = $1', [draft.id]);
+      if (!existing.rowCount) {
+        const hash = contentHash(draft);
+        await client.query(
+          'INSERT INTO courses (id, summary, live_version, pending_version) VALUES ($1, $2::jsonb, 1, NULL)',
+          [draft.id, JSON.stringify(courseSummary(draft))],
+        );
+        await client.query(
+          `INSERT INTO course_versions (course_id, version, status, body, content_hash, narration_flags)
+           VALUES ($1, 1, 'live', $2::jsonb, $3, '[]'::jsonb)`,
+          [draft.id, JSON.stringify(draft), hash],
+        );
+        added.push(draft.id);
+        continue;
+      }
+      const live = await client.query(
+        `SELECT version.content_hash FROM course_versions AS version
+         JOIN courses AS course ON course.id = version.course_id AND course.live_version = version.version
+         WHERE course.id = $1`,
+        [draft.id],
+      );
+      if (live.rows[0]?.content_hash === contentHash(draft)) unchanged.push(draft.id);
+      else throw new Error('Refusing to overwrite existing course ' + draft.id);
+    }
+    return { added, unchanged };
+  }
+
+  async function readAdminCourse(id) {
+    if (!validAdminCourseId(id)) return null;
+    if (courseLibrary === 'external' || await coursesExternal()) {
+      const course = await readLiveCourse(id);
+      if (!course || course.demo) return null;
+      const pending = await readTimed(readPool,
+        `SELECT pending_version, summary -> 'narrationAttention' AS attention FROM courses WHERE id = $1`,
+        [id]);
+      const row = pending.rows[0];
+      return {
+        ...course,
+        pendingVersion: row?.pending_version == null ? null : Number(row.pending_version),
+        narrationAttention: row?.attention === true,
+      };
+    }
+    const course = adminCourseFromRow(await adminRead('admin_course', adminCourseSql, [id]));
+    if (!course || course.demo) return null;
+    return course;
+  }
+
+  // Matching lessons on every version of this course get the new file, including
+  // archived versions and the versions orders are pinned to. A lesson whose
+  // script or reading differs keeps its own recording.
+  async function attachExternalNarration(course, files) {
+    const tracks = (course.lessons || []).map((lesson, index) => ({
+      script: lesson?.narrationScript ?? null,
+      text: lesson?.text ?? null,
+      file: files[index] || null,
+    }));
+    const { rowCount } = await withLocalStatementTimeout(pool, timeouts.narrationStatementMs, async client => {
+      const found = await client.query(
+        `SELECT course.live_version, version.body
+         FROM courses AS course
+         JOIN course_versions AS version ON version.course_id = course.id AND version.version = course.live_version
+         WHERE course.id = $1
+           AND course.summary -> 'published' = 'true'::jsonb
+           AND course.summary -> 'reviewed' = 'true'::jsonb
+           AND course.summary -> 'salesPaused' IS DISTINCT FROM 'true'::jsonb`,
+        [course.id],
+      );
+      const live = found.rows[0];
+      if (!live || JSON.stringify(live.body?.lessons || []) !== JSON.stringify(course.lessons || [])) return { rowCount: 0 };
+      const versions = await client.query('SELECT version, body FROM course_versions WHERE course_id = $1', [course.id]);
+      let wrote = 0;
+      for (const row of versions.rows) {
+        if (!Array.isArray(row.body?.lessons)) continue;
+        let changed = false;
+        const lessons = row.body.lessons.map(lesson => {
+          const track = tracks.find(item => item.file && item.script === (lesson?.narrationScript ?? null) && item.text === (lesson?.text ?? null));
+          if (!track) return lesson;
+          changed = true;
+          return { ...lesson, narration: { ...lesson.narration, googleFemale: track.file } };
+        });
+        if (!changed) continue;
+        await client.query(
+          `UPDATE course_versions SET body = jsonb_set(body, '{lessons}', $3::jsonb, false)
+           WHERE course_id = $1 AND version = $2`,
+          [course.id, row.version, JSON.stringify(lessons)],
+        );
+        wrote += 1;
+      }
+      return { rowCount: wrote > 0 ? 1 : 0 };
+    });
+    return rowCount === 1;
+  }
+
   return {
     db, save, middleware, pool, readPool,
+    coursesExternal,
+    readLiveCourse,
+    placeOrderCourse,
+    bindOrderView,
+    commitCourseRevisions,
+    approveCourseRevision,
+    saveCourseRecord,
+    importCourseDrafts,
+    readAdminCourse,
     async readAdminHome() {
       return adminHomeFromState(adminHomeStateFromRow(await adminRead('admin_home', adminHomeSql)));
-    },
-    async readAdminCourse(id) {
-      if (!validAdminCourseId(id)) return null;
-      return adminCourseFromRow(await adminRead('admin_course', adminCourseSql, [id]));
     },
     async readAdminSupport() {
       return adminSupportFromState(adminSupportStateFromRow(await adminRead('admin_support', adminSupportSql)));
@@ -1494,19 +1826,27 @@ export async function createStorage(file, initial, command, options = {}) {
     resolveUser,
     async readCourses(ids) {
       if (!ids.length) return [];
+      await coursesExternal();
       // The read pool cancels at readStatementMs, just above the 8s identity
       // budget. This read's client budget is 12s, so the server limit has to
       // sit above that or a legitimate course load is cancelled first.
-      const { rows } = await withLocalStatementTimeout(readPool, timeouts.readCourseStatementMs, client => client.query({
-        text: `SELECT course.value FROM ${table}
+      const text = courseLibrary === 'external'
+        ? `SELECT version.body AS value FROM course_versions AS version
+          JOIN courses AS course ON course.id = version.course_id AND course.live_version = version.version
+          WHERE course.id = ANY($1::text[])`
+        : `SELECT course.value FROM ${table}
           CROSS JOIN LATERAL jsonb_each(snapshot -> 'courses') AS course
-          WHERE id = 1 AND course.key = ANY($1::text[])`,
+          WHERE id = 1 AND course.key = ANY($1::text[])`;
+      const { rows } = await withLocalStatementTimeout(readPool, timeouts.readCourseStatementMs, client => client.query({
+        text,
         values: [ids],
         query_timeout: 12000,
       }), true);
       return rows.map(row => row.value);
     },
     async attachGoogleNarration(course, files) {
+      await coursesExternal();
+      if (courseLibrary === 'external') return attachExternalNarration(course, files);
       const tracks = course.lessons.map((lesson, index) => ({
         script: lesson.narrationScript ?? null, lesson_text: lesson.text ?? null, file: files[index],
       }));

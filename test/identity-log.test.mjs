@@ -199,7 +199,8 @@ test('identity counts run on the read pool after profile backfill settles', asyn
       if (text === 'SHOW statement_timeout' || text === 'SHOW idle_in_transaction_session_timeout') {
         return { rowCount: 1, rows: [{ [text.slice(5)]: '0' }] };
       }
-      if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|INSERT INTO user_profiles/.test(text)) return { rowCount: 1, rows: [] };
+      if (/information_schema\.columns/.test(text)) return { rowCount: 1, rows: [{ column_name: 'course_library' }] };
+      if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|information_schema|INSERT INTO user_profiles/.test(text)) return { rowCount: 1, rows: [] };
       if (/jsonb_typeof\(snapshot/.test(text)) {
         return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
       }
@@ -272,7 +273,8 @@ function identityPool(state) {
     if (text === 'SHOW statement_timeout' || text === 'SHOW idle_in_transaction_session_timeout') {
       return { rowCount: 1, rows: [{ [text.slice(5)]: '0' }] };
     }
-    if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|INSERT INTO user_profiles/.test(text)) return { rowCount: 1, rows: [] };
+    if (/information_schema\.columns/.test(text)) return { rowCount: 1, rows: [{ column_name: 'course_library' }] };
+    if (/CREATE TABLE|CREATE INDEX|ALTER TABLE|information_schema|INSERT INTO user_profiles/.test(text)) return { rowCount: 1, rows: [] };
     if (/jsonb_typeof\(snapshot/.test(text)) {
       return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
     }

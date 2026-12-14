@@ -1,3 +1,4 @@
+import { hasSpanishLessonsSql, courseHasSpanishLessons } from './course-library.mjs';
 import { lessonRequiredSeconds, orderCompleted, publicRefund } from './order-progress.mjs';
 
 // Read-only admin payloads. The HTTP JSON is built here so the file store and
@@ -53,25 +54,43 @@ const courseSummarySql = `jsonb_strip_nulls(jsonb_build_object(
       THEN to_jsonb(jsonb_array_length(course.value -> 'lessons'))
       ELSE '0'::jsonb
     END,
-    'hasSpanishLessons', CASE
-      WHEN jsonb_typeof(course.value -> 'lessons') = 'array'
-       AND EXISTS (
-         SELECT 1
-         FROM jsonb_array_elements(course.value -> 'lessons') AS lesson(value)
-         WHERE jsonb_typeof(lesson.value -> 'es') = 'object'
-       )
-      THEN 'true'::jsonb
-      ELSE 'false'::jsonb
-    END
+    'hasSpanishLessons', ${hasSpanishLessonsSql(`course.value -> 'lessons'`)}
   ))`;
 
-const coursesAgg = `(
-  SELECT COALESCE(jsonb_object_agg(course.key, ${courseSummarySql}), '{}'::jsonb)
-  FROM jsonb_each(COALESCE(snapshot -> 'courses', '{}'::jsonb)) AS course(key, value)
-)`;
-
 export const adminHomeSql = `SELECT
-  ${coursesAgg} AS courses,
+  CASE
+    WHEN course_library = 'external' THEN COALESCE((
+      SELECT jsonb_object_agg(
+        stored.id,
+        CASE
+          WHEN stored.summary ? 'hasSpanishLessons' THEN stored.summary
+          ELSE stored.summary || jsonb_build_object(
+            'hasSpanishLessons', ${hasSpanishLessonsSql(`version.body -> 'lessons'`)}
+          )
+        END
+      )
+      FROM courses AS stored
+      LEFT JOIN course_versions AS version
+        ON version.course_id = stored.id AND version.version = stored.live_version
+    ), '{}'::jsonb)
+    ELSE COALESCE((
+      SELECT jsonb_object_agg(
+        catalog.key,
+        CASE
+          WHEN stored.pending_version IS NULL THEN catalog.summary
+          ELSE catalog.summary || jsonb_build_object(
+            'pendingVersion', stored.pending_version,
+            'narrationAttention', COALESCE(stored.summary -> 'narrationAttention', 'false'::jsonb)
+          )
+        END
+      )
+      FROM (
+        SELECT course.key, ${courseSummarySql} AS summary
+        FROM jsonb_each(COALESCE(snapshot -> 'courses', '{}'::jsonb)) AS course(key, value)
+      ) AS catalog
+      LEFT JOIN courses AS stored ON stored.id = catalog.key
+    ), '{}'::jsonb)
+  END AS courses,
   ${ordersAgg} AS orders,
   ${usersAgg} AS users
 FROM ${table}
@@ -110,9 +129,16 @@ export function courseSummary(course) {
   summary.lessonCount = lessons
     ? lessons.length
     : (Number.isInteger(course?.lessonCount) && course.lessonCount >= 0 ? course.lessonCount : 0);
-  summary.hasSpanishLessons = lessons
-    ? lessons.some(lesson => lesson && typeof lesson === 'object' && lesson.es && typeof lesson.es === 'object')
-    : course?.hasSpanishLessons === true;
+  summary.hasSpanishLessons = courseHasSpanishLessons(course);
+  if (Number.isInteger(course?.pendingVersion)) summary.pendingVersion = course.pendingVersion;
+  if (course?.narrationAttention === true) summary.narrationAttention = true;
+  if (course?.pendingRevision && typeof course.pendingRevision === 'object') {
+    const flags = course.pendingRevision.narration;
+    summary.pendingRevision = Array.isArray(flags) ? { narration: flags } : {};
+    if (Array.isArray(course.pendingRevision.lessons)) summary.pendingLessonCount = course.pendingRevision.lessons.length;
+  } else if (Number.isInteger(course?.pendingLessonCount)) {
+    summary.pendingLessonCount = course.pendingLessonCount;
+  }
   return summary;
 }
 
@@ -143,7 +169,10 @@ FROM ${table}
 WHERE id = 1`;
 
 export const adminFeedbackSql = `SELECT
-  (COALESCE(snapshot -> 'courses', '{}'::jsonb) ? $1) AS course_exists,
+  CASE
+    WHEN course_library = 'external' THEN EXISTS (SELECT 1 FROM courses WHERE id = $1)
+    ELSE (COALESCE(snapshot -> 'courses', '{}'::jsonb) ? $1)
+  END AS course_exists,
   (
     SELECT COALESCE(jsonb_agg(jsonb_build_object(
       'paid', purchase.value -> 'paid',
