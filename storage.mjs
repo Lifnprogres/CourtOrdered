@@ -58,7 +58,8 @@ export const adminReadHeadroomMs = 2000;
 
 // Milliseconds. Optional env overrides are read only when set; nothing in the app
 // spec or DigitalOcean database parameters has to change. Allowed range is
-// 1000–600000. Invalid values keep the default.
+// 1000–600000. A missing, invalid, or out-of-range value falls back to that
+// variable's default. It is not clamped into the range.
 //   PG_READ_STATEMENT_TIMEOUT_MS                 default 10000
 //   PG_WRITE_STATEMENT_TIMEOUT_MS                default 120000
 //   PG_READ_IDLE_IN_TRANSACTION_TIMEOUT_MS       default 20000
@@ -67,9 +68,10 @@ export const adminReadHeadroomMs = 2000;
 //   PG_NARRATION_STATEMENT_TIMEOUT_MS            default 25000
 //   PG_LEGACY_SESSION_STATEMENT_TIMEOUT_MS       default 10000
 //   PG_IMPORT_STATEMENT_TIMEOUT_MS               default 180000
-//   PG_ADMIN_READ_TIMEOUT_MS                     default 30000
+//   PG_ADMIN_READ_TIMEOUT_MS                     default 15000
 //     Admin GETs only. The read pool stays at PG_READ_STATEMENT_TIMEOUT_MS.
 //     Each admin read sets its own statement_timeout to this value plus 2s.
+//     Out-of-range or invalid values fall back to 15000. They are not clamped.
 const timeoutFloorMs = 1000;
 const timeoutCeilingMs = 600_000;
 const timeoutDefaults = {
@@ -81,7 +83,7 @@ const timeoutDefaults = {
   narrationStatementMs: ['PG_NARRATION_STATEMENT_TIMEOUT_MS', 25_000],
   legacySessionStatementMs: ['PG_LEGACY_SESSION_STATEMENT_TIMEOUT_MS', 10_000],
   importStatementMs: ['PG_IMPORT_STATEMENT_TIMEOUT_MS', 180_000],
-  adminReadTimeoutMs: ['PG_ADMIN_READ_TIMEOUT_MS', 30_000],
+  adminReadTimeoutMs: ['PG_ADMIN_READ_TIMEOUT_MS', 15_000],
 };
 
 export function adminStatementBudgetMs(clientBudgetMs) {

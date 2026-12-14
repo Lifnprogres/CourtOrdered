@@ -100,13 +100,13 @@ test('statement timeout defaults and env overrides stay in range', () => {
     narrationStatementMs: 25_000,
     legacySessionStatementMs: 10_000,
     importStatementMs: 180_000,
-    adminReadTimeoutMs: 30_000,
+    adminReadTimeoutMs: 15_000,
   });
   assert.equal(adminReadHeadroomMs, 2_000);
-  assert.equal(adminStatementBudgetMs(30_000), 32_000);
+  assert.equal(adminStatementBudgetMs(15_000), 17_000);
   assert.equal(adminStatementBudgetMs(598_000), 600_000);
   assert.equal(adminStatementBudgetMs(600_000), 600_000);
-  assert.equal(statementTimeoutLocalSql(adminStatementBudgetMs(30_000)), "SET LOCAL statement_timeout = '32s'");
+  assert.equal(statementTimeoutLocalSql(adminStatementBudgetMs(15_000)), "SET LOCAL statement_timeout = '17s'");
   assert.deepEqual(resolvePostgresTimeouts({
     PG_READ_STATEMENT_TIMEOUT_MS: '11000',
     PG_WRITE_STATEMENT_TIMEOUT_MS: '90000',
@@ -147,11 +147,12 @@ test('statement timeout defaults and env overrides stay in range', () => {
   assert.equal(invalid.narrationStatementMs, 25_000);
   assert.equal(invalid.legacySessionStatementMs, 10_000);
   assert.equal(invalid.importStatementMs, 180_000);
-  assert.equal(invalid.adminReadTimeoutMs, 30_000);
-  assert.equal(resolvePostgresTimeouts({ PG_ADMIN_READ_TIMEOUT_MS: '600001' }).adminReadTimeoutMs, 30_000);
+  assert.equal(invalid.adminReadTimeoutMs, 15_000);
+  assert.equal(resolvePostgresTimeouts({ PG_ADMIN_READ_TIMEOUT_MS: '600001' }).adminReadTimeoutMs, 15_000);
   assert.equal(resolvePostgresTimeouts({ PG_ADMIN_READ_TIMEOUT_MS: '1000' }).adminReadTimeoutMs, 1_000);
   assert.equal(resolvePostgresTimeouts({ PG_ADMIN_READ_TIMEOUT_MS: '600000' }).adminReadTimeoutMs, 600_000);
-  assert.equal(resolvePostgresTimeouts({ PG_ADMIN_READ_TIMEOUT_MS: '30s' }).adminReadTimeoutMs, 30_000);
+  assert.equal(resolvePostgresTimeouts({ PG_ADMIN_READ_TIMEOUT_MS: '30s' }).adminReadTimeoutMs, 15_000);
+  assert.equal(resolvePostgresTimeouts({ PG_ADMIN_READ_TIMEOUT_MS: '0' }).adminReadTimeoutMs, 15_000);
   assert.equal(statementTimeoutLocalSql(15_000), "SET LOCAL statement_timeout = '15s'");
   assert.equal(statementTimeoutLocalSql(15_500), "SET LOCAL statement_timeout = '15500ms'");
   assert.throws(() => statementTimeoutLocalSql(0), /Invalid statement timeout/);
@@ -738,12 +739,12 @@ test('admin reads raise only their statement timeout and keep the big-row gate',
       const gated = waits.length;
       await storage.readCourses(['anger']);
       assert.equal(waits.length, gated);
-      assert.deepEqual(waits, [30_000, 30_000, 8_000, 8_000]);
-      const adminLocal = recorded.queries.filter(query => query.text === "SET LOCAL statement_timeout = '32s'");
+      assert.deepEqual(waits, [15_000, 15_000, 8_000, 8_000]);
+      const adminLocal = recorded.queries.filter(query => query.text === "SET LOCAL statement_timeout = '17s'");
       assert.equal(adminLocal.length, 2);
       assert.equal(adminLocal.every(query => query.pool === 'courtordered-read'), true);
-      assert.equal(recorded.queries.find(query => query.text.includes('lessonCount')).query_timeout, 30_000);
-      assert.equal(recorded.queries.find(query => /ARRAY\['courses', \$1::text\]/.test(query.text)).query_timeout, 30_000);
+      assert.equal(recorded.queries.find(query => query.text.includes('lessonCount')).query_timeout, 15_000);
+      assert.equal(recorded.queries.find(query => /ARRAY\['courses', \$1::text\]/.test(query.text)).query_timeout, 15_000);
       const snapshot = recorded.queries.find(query => /SELECT snapshot FROM/.test(query.text) && !/FOR UPDATE/.test(query.text));
       assert.equal(snapshot.query_timeout, 8_000);
       const orders = recorded.queries.find(query => /->> 'user'/.test(query.text));

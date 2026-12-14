@@ -88,7 +88,9 @@ export function validAdminCourseId(id) {
 
 const courseUiFields = ['lessonCount', 'hasSpanishLessons', 'price', 'availability'];
 
-// Summary rows omit lessons. Saving one would erase the live course.
+// Summary rows omit lessons. An empty lesson list is rejected for any existing
+// course that already has lessons, published or not. A course with no stored
+// lessons may still be saved empty.
 export function courseForSave(body, existing) {
   const course = { ...(body && typeof body === 'object' ? body : {}) };
   for (const field of courseUiFields) delete course[field];

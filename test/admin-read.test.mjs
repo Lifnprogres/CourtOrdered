@@ -174,9 +174,10 @@ function legacyReport(db, range, now) {
   };
 }
 
-test('saving a course summary cannot drop lessons that are already stored', () => {
+test('an empty lesson list is rejected for any existing course that already has lessons', () => {
   const existing = { id: 'anger', title: 'Anger', lessons: [{ title: 'Hour', text: 'KEEP', minutes: 60 }] };
   assert.equal(courseForSave({ id: 'anger', title: 'Anger', hours: 1, published: false, lessons: [], lessonCount: 1 }, existing), null);
+  assert.equal(courseForSave({ id: 'anger', title: 'Anger', hours: 1, published: true, lessons: [] }, existing), null);
   assert.equal(courseForSave({ id: 'anger', title: 'Anger', hours: 1, published: false, lessonCount: 1, hasSpanishLessons: false }, existing), null);
   const saved = courseForSave({
     id: 'anger', title: 'Anger', hours: 1, published: true, priceCents: 100,
@@ -421,13 +422,13 @@ test('postgres admin reads and the snapshot gate do not load the whole row toget
     assert.equal(await storage.readAdminCourse('missing'), null);
     assert.equal(queries.some(sql => sql === adminHomeSql), true);
     assert.equal(queries.some(sql => sql === adminCourseSql), true);
-    assert.equal(calls.find(call => call.text === adminHomeSql).timeout, 30_000);
-    assert.equal(calls.find(call => call.text === adminCourseSql).timeout, 30_000);
-    assert.equal(calls.some(call => call.text === "SET LOCAL statement_timeout = '32s'"), true);
+    assert.equal(calls.find(call => call.text === adminHomeSql).timeout, 15_000);
+    assert.equal(calls.find(call => call.text === adminCourseSql).timeout, 15_000);
+    assert.equal(calls.some(call => call.text === "SET LOCAL statement_timeout = '17s'"), true);
     assert.equal(queries.some(sql => /SELECT snapshot FROM/.test(sql)), false);
-    const raisedBeforeSnapshot = calls.filter(call => call.text === "SET LOCAL statement_timeout = '32s'").length;
+    const raisedBeforeSnapshot = calls.filter(call => call.text === "SET LOCAL statement_timeout = '17s'").length;
     assert.equal(JSON.stringify(await storage.readAdminSupport()), JSON.stringify(legacySupport(snapshot)));
-    assert.equal(calls.find(call => call.text === adminSupportSql).timeout, 30_000);
+    assert.equal(calls.find(call => call.text === adminSupportSql).timeout, 15_000);
 
     const app = express();
     app.use('/api', storage.middleware);
@@ -446,7 +447,7 @@ test('postgres admin reads and the snapshot gate do not load the whole row toget
       await new Promise(resolve => server.close(resolve));
     }
     assert.equal(queries.filter(sql => /SELECT snapshot FROM/.test(sql)).length, 0);
-    assert.ok(calls.filter(call => call.text === "SET LOCAL statement_timeout = '32s'").length > raisedBeforeSnapshot);
+    assert.ok(calls.filter(call => call.text === "SET LOCAL statement_timeout = '17s'").length > raisedBeforeSnapshot);
 
     const first = storage.readUnlocked(state => state.marker);
     const second = storage.readUnlocked(state => state.marker);
