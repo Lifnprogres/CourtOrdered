@@ -9,6 +9,10 @@ export const migrationLoadSql = `SELECT snapshot, course_library,
   pg_column_size(snapshot)::bigint AS snapshot_bytes,
   pg_column_size(COALESCE(snapshot -> 'courses', '{}'::jsonb))::bigint AS course_bytes
   FROM courtordered_state WHERE id = 1`;
+export const migrationLoadPlainSql = `SELECT snapshot, NULL::text AS course_library,
+  pg_column_size(snapshot)::bigint AS snapshot_bytes,
+  pg_column_size(COALESCE(snapshot -> 'courses', '{}'::jsonb))::bigint AS course_bytes
+  FROM courtordered_state WHERE id = 1`;
 export const migrationLockSnapshotSql = `SELECT snapshot, course_library,
   pg_column_size(snapshot)::bigint AS snapshot_bytes
   FROM courtordered_state WHERE id = 1 FOR UPDATE`;
@@ -70,7 +74,7 @@ env vars, or touch DNS.
   node server.mjs db:migrate-courses --rollback
   node server.mjs db:migrate-courses --rollback --check
 
---check and --dry-run read the row and print counts. They do not write.
+--check and --dry-run only read. They do not add columns, create tables, or change rows.
 A run is idempotent: versions already stored for the same content hash are
 skipped, and a finished cutover logs already-migrated.
 Logs include course ids, versions, and counts. They do not include order ids.
@@ -139,13 +143,28 @@ async function query(client, text, values) {
   return client.query({ text, values, query_timeout: heavyTimeoutMs });
 }
 
-async function loadState(client) {
-  const loaded = await query(client, migrationLoadSql);
+async function relationExists(client, name) {
+  const found = await query(client, 'SELECT to_regclass($1) AS rel', [name]);
+  return Boolean(found.rows[0]?.rel);
+}
+
+async function libraryColumnExists(client) {
+  const found = await query(client, `SELECT 1 AS ok FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'courtordered_state' AND column_name = 'course_library'`);
+  return (found.rowCount || 0) > 0 || (found.rows || []).length > 0;
+}
+
+async function loadState(client, { tolerateMissing = false } = {}) {
+  const hasColumn = tolerateMissing ? await libraryColumnExists(client) : true;
+  const loaded = await query(client, hasColumn ? migrationLoadSql : migrationLoadPlainSql);
   const row = loaded.rows[0];
   if (!row) throw new Error('Initialize or import PostgreSQL before migrating courses');
-  const versions = await query(client, migrationVersionsSql);
-  const courses = await query(client, migrationCoursesSql);
-  const pins = await query(client, migrationPinsSql);
+  const versions = !tolerateMissing || await relationExists(client, 'public.course_versions')
+    ? await query(client, migrationVersionsSql) : { rows: [] };
+  const courses = !tolerateMissing || await relationExists(client, 'public.courses')
+    ? await query(client, migrationCoursesSql) : { rows: [] };
+  const pins = !tolerateMissing || await relationExists(client, 'public.order_course_pins')
+    ? await query(client, migrationPinsSql) : { rows: [] };
   return {
     snapshot: row.snapshot,
     external: row.course_library === 'external',
@@ -207,16 +226,23 @@ export async function runCourseMigration(pool, {
   if (dryRun && rollback) logLine(log, { event: 'rollback-check' });
   const client = await pool.connect();
   let locked = false;
+  let readOnlyOpen = false;
   try {
-    const lock = await query(client, migrationLockSql, [migrationLockKey]);
-    locked = lock.rows[0]?.acquired === true;
-    if (!locked) {
-      logLine(log, { event: 'locked', message: 'Another course migration holds the advisory lock' });
-      return 1;
+    if (dryRun) {
+      await query(client, 'BEGIN READ ONLY');
+      await query(client, "SET LOCAL statement_timeout = '10min'");
+      readOnlyOpen = true;
+    } else {
+      const lock = await query(client, migrationLockSql, [migrationLockKey]);
+      locked = lock.rows[0]?.acquired === true;
+      if (!locked) {
+        logLine(log, { event: 'locked', message: 'Another course migration holds the advisory lock' });
+        return 1;
+      }
+      await ensureCourseSchema(text => query(client, text));
+      await query(client, "SET statement_timeout = '10min'");
     }
-    await ensureCourseSchema(text => query(client, text));
-    await query(client, "SET statement_timeout = '10min'");
-    const state = await loadState(client);
+    const state = await loadState(client, { tolerateMissing: dryRun });
     logLine(log, {
       event: 'size',
       phase: 'before',
@@ -239,6 +265,10 @@ export async function runCourseMigration(pool, {
         });
         if (!dryRun) {
           for (const statement of migrationRollbackStagingSql) await query(client, statement);
+        }
+        if (readOnlyOpen) {
+          await query(client, 'COMMIT');
+          readOnlyOpen = false;
         }
         logLine(log, { event: dryRun ? 'rollback-check-complete' : 'rollback-staging-cleared' });
         return 0;
@@ -264,6 +294,10 @@ export async function runCourseMigration(pool, {
         await query(client, migrationRestoreSql, [JSON.stringify(restoredFresh)]);
         await query(client, 'COMMIT');
       }
+      if (readOnlyOpen) {
+        await query(client, 'COMMIT');
+        readOnlyOpen = false;
+      }
       logLine(log, { event: dryRun ? 'rollback-check-complete' : 'rollback-complete' });
       return 0;
     }
@@ -280,6 +314,10 @@ export async function runCourseMigration(pool, {
       pins: plan.insertedPins.length,
     });
     if (dryRun || plan.already) {
+      if (readOnlyOpen) {
+        await query(client, 'COMMIT');
+        readOnlyOpen = false;
+      }
       logLine(log, { event: dryRun ? 'check-complete' : 'already-complete', writes: 0 });
       return 0;
     }

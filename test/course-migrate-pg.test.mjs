@@ -115,3 +115,29 @@ test('PGlite enforces the course version foreign key and migration inserts the c
     await pool.end();
   }
 });
+
+test('check mode does not create course tables or the course_library column', async () => {
+  const { pool } = await database();
+  try {
+    const live = course();
+    await pool.query('INSERT INTO courtordered_state (id, snapshot) VALUES (1, $1::jsonb)', [JSON.stringify({
+      users: {}, sessions: {}, courses: { [live.id]: live }, orders: {},
+    })]);
+    const before = await pool.query(`SELECT snapshot::text AS snapshot FROM courtordered_state WHERE id = 1`);
+    const code = await runCourseMigration(pool, { dryRun: true, log: () => {} });
+    assert.equal(code, 0);
+    const column = await pool.query(`SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'courtordered_state' AND column_name = 'course_library'`);
+    assert.equal(column.rowCount, 0);
+    const relations = await pool.query(`SELECT to_regclass('public.courses') AS courses,
+      to_regclass('public.course_versions') AS versions,
+      to_regclass('public.order_course_pins') AS pins`);
+    assert.equal(relations.rows[0].courses, null);
+    assert.equal(relations.rows[0].versions, null);
+    assert.equal(relations.rows[0].pins, null);
+    const after = await pool.query(`SELECT snapshot::text AS snapshot FROM courtordered_state WHERE id = 1`);
+    assert.equal(after.rows[0].snapshot, before.rows[0].snapshot);
+  } finally {
+    await pool.end();
+  }
+});

@@ -726,6 +726,9 @@ test('a saved course revision stays saved when the admin list cannot refresh', a
   await page.getByRole('button', { name: 'Course Manager' }).click();
   await expect(page.getByText('Sample Skills Hour').first()).toBeVisible();
   await expect(page.getByText('Pending revision').first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Approve revision' })).toBeVisible();
+  const approve = page.getByRole('button', { name: /Approve revision/ });
+  await expect(approve).toBeVisible();
+  const approveBox = await approve.boundingBox();
+  expect(approveBox.height).toBeGreaterThanOrEqual(44);
   await expect(page.getByText(/court-ready|court-approved|official/i)).toHaveCount(0);
 });

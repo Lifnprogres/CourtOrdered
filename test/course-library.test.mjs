@@ -175,6 +175,7 @@ function memoryPool(snapshot) {
   };
   function rowsFor(text, values) {
     if (text.includes('information_schema.columns')) return { rows: [], rowCount: 0 };
+    if (text.includes('to_regclass')) return { rows: [{ rel: null }], rowCount: 1 };
     if (text === migrationLockSql) return { rows: [{ acquired: true }] };
     if (/^SELECT pg_advisory_unlock/.test(text)) return { rows: [{ }] };
     if (/^(BEGIN|COMMIT|ROLLBACK|RESET|SET |CREATE |ALTER |DELETE FROM order_course_pins|DELETE FROM course_versions|DELETE FROM courses|UPDATE courses )/.test(text)) {
