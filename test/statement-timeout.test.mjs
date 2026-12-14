@@ -146,6 +146,7 @@ test('pools set server timeouts above client read budgets and below multi-minute
       storage = await createStorage(path.join(os.tmpdir(), 'co-statement-timeout.json'), {
         users: {}, sessions: {}, courses: {}, orders: {},
       }, undefined, { Pool: recorded.Pool });
+      await storage.logEffectiveTimeouts();
       const read = recorded.pools.find(pool => pool.name === 'courtordered-read').config;
       const write = recorded.pools.find(pool => pool.name === 'courtordered').config;
       assert.equal(read.max, 6);
@@ -166,6 +167,7 @@ test('pools set server timeouts above client read budgets and below multi-minute
       assert.equal(recorded.queries.filter(query => query.text === 'SHOW idle_in_transaction_session_timeout' && query.pool === 'courtordered').length, 1);
       assert.equal(recorded.queries.filter(query => query.text === 'SHOW statement_timeout' && query.pool === 'courtordered-read').length, 1);
       assert.equal(recorded.queries.filter(query => query.text === 'SHOW idle_in_transaction_session_timeout' && query.pool === 'courtordered-read').length, 1);
+      assert.equal(recorded.queries.filter(query => query.text.startsWith('SHOW ')).every(query => query.query_timeout === 3000), true);
 
       const backfill = recorded.queries.find(query => /INSERT INTO user_profiles/.test(query.text) && /jsonb_each/.test(query.text));
       assert.equal(backfill.pool, 'courtordered');
@@ -177,8 +179,8 @@ test('pools set server timeouts above client read budgets and below multi-minute
       await storage.change(snapshot => { snapshot.orders.touched = { id: 'touched' }; });
       const writeSql = recorded.queries.slice(beforeWrite).map(query => query.text);
       assert.equal(writeSql.includes("SET LOCAL lock_timeout = '5s'"), true);
+      assert.equal(writeSql.includes("SET LOCAL statement_timeout = '120s'"), true);
       assert.equal(writeSql.some(text => /SET snapshot = \$1/.test(text)), true);
-      assert.equal(writeSql.some(text => /SET LOCAL statement_timeout/.test(text)), false);
       assert.equal(writeSql.some(text => /FOR UPDATE/.test(text)), true);
 
       const beforeLegacy = recorded.queries.length;
@@ -227,8 +229,8 @@ test('pools set server timeouts above client read budgets and below multi-minute
   });
   assert.deepEqual(logged, [
     { message: 'PostgreSQL pool timeouts', fields: { pool: 'courtordered', statementTimeoutMs: 120_000, idleInTransactionMs: 90_000 } },
-    { message: 'PostgreSQL effective timeouts', fields: { pool: 'courtordered', statementTimeout: '2min', idleInTransactionTimeout: '90s' } },
     { message: 'PostgreSQL pool timeouts', fields: { pool: 'courtordered-read', statementTimeoutMs: 10_000, idleInTransactionMs: 20_000 } },
+    { message: 'PostgreSQL effective timeouts', fields: { pool: 'courtordered', statementTimeout: '2min', idleInTransactionTimeout: '90s' } },
     { message: 'PostgreSQL effective timeouts', fields: { pool: 'courtordered-read', statementTimeout: '10s', idleInTransactionTimeout: '20s' } },
   ]);
   assert.equal(JSON.stringify(logged).includes('postgres://'), false);
@@ -452,10 +454,12 @@ test('a pooler that rejects timeout startup params is retried once and the site 
       assert.equal(attempts.at(-1).statement_timeout, undefined);
       assert.equal(attempts.at(-1).application_name, 'courtordered');
       await new Promise((resolve, reject) => {
-        storage.readPool.connect((error, connected) => {
+        storage.readPool.connect((error, connected, done) => {
           if (error) reject(error);
           else {
-            connected.release();
+            assert.equal(typeof done, 'function');
+            assert.equal(done, connected.release);
+            done();
             resolve();
           }
         });
@@ -557,6 +561,8 @@ test('SHOW failures are logged with the pool name and do not stop startup', asyn
         users: {}, sessions: {}, courses: {}, orders: {},
       }, undefined, { Pool });
       assert.ok(storage.readPool);
+      assert.equal(errors.length, 0);
+      await storage.logEffectiveTimeouts();
       assert.deepEqual(await storage.readCourses([]), []);
     } finally {
       console.error = originalError;
@@ -605,5 +611,67 @@ test('advisory locks stay non-blocking and existing transaction timeouts stay in
   assert.match(storage, /profileBackfillSql, query_timeout: 20000/);
   const snapshotWrite = storage.slice(storage.indexOf('async function withSnapshot'), storage.indexOf('function middleware'));
   assert.match(snapshotWrite, /SET LOCAL lock_timeout = '5s'/);
-  assert.doesNotMatch(snapshotWrite, /SET LOCAL statement_timeout/);
+  assert.match(snapshotWrite, /statementTimeoutLocalSql\(timeouts\.writeStatementMs\)/);
+});
+
+test('effective timeout probes start after listen and do not stall pool creation', async () => {
+  let releaseShow = () => {};
+  const gate = new Promise(resolve => { releaseShow = resolve; });
+  const shows = [];
+  class Pool {
+    constructor(config) { this.name = config.application_name; }
+    on() {}
+    async end() {}
+    query(config) {
+      const text = typeof config === 'string' ? config : config.text;
+      if (text.startsWith('SHOW ')) {
+        shows.push({ pool: this.name, text, query_timeout: config.query_timeout });
+        return gate.then(() => ({ rowCount: 1, rows: [{ [text.slice(5)]: '1min' }] }));
+      }
+      return Promise.resolve(startupAnswer(normalize(config)));
+    }
+    async connect() {
+      return { query: config => this.query(config), release() {} };
+    }
+  }
+  const server = fs.readFileSync(path.join(root, 'server.mjs'), 'utf8');
+  const listen = server.slice(server.indexOf('app.listen'));
+  const running = listen.indexOf("console.log('CourtOrdered.me running')");
+  const probe = listen.indexOf('logEffectiveTimeouts');
+  assert.ok(running > 0);
+  assert.ok(probe > running);
+  assert.match(listen, /void storage\.logEffectiveTimeouts\?\.\(\)/);
+
+  let storage;
+  const originalLog = console.log;
+  const logged = [];
+  console.log = (message, fields) => logged.push({ message, fields });
+  await withDatabase(async () => {
+    try {
+      const started = Date.now();
+      storage = await createStorage(path.join(os.tmpdir(), 'co-show-unawaited.json'), {
+        users: {}, sessions: {}, courses: {}, orders: {},
+      }, undefined, { Pool });
+      assert.ok(Date.now() - started < 500);
+      assert.equal(shows.length, 0);
+      const pending = storage.logEffectiveTimeouts();
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(shows.length, 2);
+      assert.equal(shows.every(query => query.query_timeout === 3000), true);
+      const raced = await Promise.race([
+        pending.then(() => 'done'),
+        new Promise(resolve => setTimeout(() => resolve('waiting'), 40)),
+      ]);
+      assert.equal(raced, 'waiting');
+      releaseShow();
+      await pending;
+    } finally {
+      console.log = originalLog;
+      await storage?.close();
+    }
+  });
+  assert.deepEqual(logged.filter(entry => entry.message === 'PostgreSQL effective timeouts').map(entry => entry.fields.pool), [
+    'courtordered',
+    'courtordered-read',
+  ]);
 });

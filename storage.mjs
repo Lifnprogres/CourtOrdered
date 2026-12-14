@@ -92,9 +92,13 @@ function retryRejectedTimeoutStartup(pool, poolName) {
       });
   }
   pool.connect = function connectWithTimeoutFallback(callback) {
-    const promise = attempt(false);
-    if (typeof callback !== 'function') return promise;
-    promise.then(client => callback(null, client), error => callback(error));
+    if (typeof callback !== 'function') return attempt(false);
+    return connect((error, client, done) => {
+      if (!error || !startupParamsRejected(error)) return callback(error, client, done);
+      stripTimeoutStartup(pool);
+      warnOnce();
+      return connect(callback);
+    });
   };
   pool.__coTimeoutFallback = true;
   return pool;
@@ -107,10 +111,16 @@ function showSetting(result) {
   return typeof value === 'string' ? value : null;
 }
 
-async function logEffectiveTimeouts(targetPool, poolName) {
+const effectiveTimeoutQueryMs = 3000;
+
+function showTimeoutQuery(name) {
+  return { text: 'SHOW ' + name, query_timeout: effectiveTimeoutQueryMs };
+}
+
+async function probeEffectiveTimeouts(targetPool, poolName) {
   try {
-    const statement = await targetPool.query('SHOW statement_timeout');
-    const idle = await targetPool.query('SHOW idle_in_transaction_session_timeout');
+    const statement = await targetPool.query(showTimeoutQuery('statement_timeout'));
+    const idle = await targetPool.query(showTimeoutQuery('idle_in_transaction_session_timeout'));
     console.log('PostgreSQL effective timeouts', {
       pool: poolName,
       statementTimeout: showSetting(statement),
@@ -594,7 +604,7 @@ export async function createStorage(file, initial, command, options = {}) {
     connection.searchParams.delete(option);
   }
   const ca = process.env.DATABASE_CA_CERT?.replaceAll('\\n', '\n');
-  async function makePool(applicationName, max, statementMs, idleMs) {
+  function makePool(applicationName, max, statementMs, idleMs) {
     const created = new Pool({
       connectionString: connection.href,
       max,
@@ -612,9 +622,7 @@ export async function createStorage(file, initial, command, options = {}) {
       statementTimeoutMs: statementMs,
       idleInTransactionMs: idleMs,
     });
-    const pool = retryRejectedTimeoutStartup(guardCheckedOutClients(created), applicationName);
-    await logEffectiveTimeouts(pool, applicationName);
-    return pool;
+    return retryRejectedTimeoutStartup(guardCheckedOutClients(created), applicationName);
   }
   // Writers hold a connection for the whole mutation. Readers use a different pool
   // so a FOR UPDATE transaction cannot consume every connection a GET needs.
@@ -622,7 +630,7 @@ export async function createStorage(file, initial, command, options = {}) {
   // write ceiling stays above that. profileBackfillSql (client budget 20s) and
   // CREATE INDEX IF NOT EXISTS on the user tables share it. Statements with a
   // shorter client budget, or the one-shot import, set their own SET LOCAL.
-  const pool = await makePool('courtordered', 4, timeouts.writeStatementMs, timeouts.writeIdleInTransactionMs);
+  const pool = makePool('courtordered', 4, timeouts.writeStatementMs, timeouts.writeIdleInTransactionMs);
 
   // Require a deliberate import or initialization. A fresh deploy cannot silently start empty.
   if (command === 'db:import' || command === 'db:init') {
@@ -652,7 +660,7 @@ export async function createStorage(file, initial, command, options = {}) {
     return null;
   }
 
-  const readPool = await makePool(
+  const readPool = makePool(
     'courtordered-read', 6, timeouts.readStatementMs, timeouts.readIdleInTransactionMs,
   );
 
@@ -1125,6 +1133,9 @@ export async function createStorage(file, initial, command, options = {}) {
     try {
       await client.query('BEGIN');
       await client.query("SET LOCAL lock_timeout = '5s'");
+      // Startup parameters may have been rejected by a pooler. Set the write
+      // ceiling inside the transaction so a snapshot rewrite still cannot run on.
+      await client.query(statementTimeoutLocalSql(timeouts.writeStatementMs));
       const context = { snapshot: await read(client, true), dirty: false, failed: false, client };
       await scope.run(context, work);
       if (context.failed) {
@@ -1208,6 +1219,10 @@ export async function createStorage(file, initial, command, options = {}) {
     tickOrder,
     purgeFailedEmails,
     logIdentityReadCounts: () => profileBackfillSettled ? emitIdentityReadCounts(readPool) : Promise.resolve(),
+    logEffectiveTimeouts: () => Promise.all([
+      probeEffectiveTimeouts(pool, 'courtordered'),
+      probeEffectiveTimeouts(readPool, 'courtordered-read'),
+    ]),
     createSession,
     getSession,
     deleteSession,

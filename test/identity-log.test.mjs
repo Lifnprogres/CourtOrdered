@@ -790,7 +790,8 @@ test('the server starts listening before the background count and does not chang
   const counts = listen.indexOf('logIdentityReadCounts');
   assert.ok(running > 0);
   assert.ok(counts > running);
-  assert.match(listen, /setImmediate\(\(\) => \{\s*void storage\.logIdentityReadCounts\?\.\(\);\s*\}\)/);
+  assert.match(listen, /setImmediate\(\(\) => \{\s*void storage\.logEffectiveTimeouts\?\.\(\);\s*void storage\.logIdentityReadCounts\?\.\(\);\s*\}\)/);
+  assert.ok(listen.indexOf('logEffectiveTimeouts') > running);
   assert.equal(server.split("app.get('/api/me'").length - 1, 1);
   assert.match(server, /res\.json\(await storage\.readIdentity\(token\)\)/);
   const backfill = storage.indexOf('profileBackfillSql');

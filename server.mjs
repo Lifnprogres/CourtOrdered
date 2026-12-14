@@ -755,6 +755,7 @@ app.listen(process.env.PORT||3001,()=>{
   });
   console.log('CourtOrdered.me running');
   setImmediate(() => {
+    void storage.logEffectiveTimeouts?.();
     void storage.logIdentityReadCounts?.();
   });
 });
