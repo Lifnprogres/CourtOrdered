@@ -1,0 +1,331 @@
+import { lessonRequiredSeconds, orderCompleted, publicRefund } from './order-progress.mjs';
+
+// Read-only admin payloads. The HTTP JSON is built here so the file store and
+// the targeted Postgres reads share one shape. Postgres never selects the whole
+// snapshot row for these routes.
+
+const table = 'courtordered_state';
+
+const slimOrderValue = `(
+  CASE
+    WHEN jsonb_typeof(purchase.value #> '{course,lessons}') = 'array'
+    THEN jsonb_set(
+      purchase.value,
+      '{course,lessons}',
+      COALESCE((
+        SELECT jsonb_agg(jsonb_build_object('minutes', lesson.value -> 'minutes') ORDER BY lesson.ord)
+        FROM jsonb_array_elements(purchase.value #> '{course,lessons}') WITH ORDINALITY AS lesson(value, ord)
+      ), '[]'::jsonb)
+    )
+    ELSE purchase.value
+  END
+) #- '{refund,evidence,data}'`;
+
+const ordersAgg = `(
+  SELECT COALESCE(jsonb_agg(
+    jsonb_build_object('key', purchase.key, 'value', ${slimOrderValue})
+    ORDER BY purchase.ord
+  ), '[]'::jsonb)
+  FROM jsonb_each(COALESCE(snapshot -> 'orders', '{}'::jsonb)) WITH ORDINALITY AS purchase(key, value, ord)
+)`;
+
+const usersAgg = `(
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'id', usr.key,
+    'name', usr.value -> 'name',
+    'has_name', usr.value ? 'name',
+    'email', usr.value -> 'email',
+    'has_email', usr.value ? 'email'
+  ) ORDER BY usr.ord), '[]'::jsonb)
+  FROM jsonb_each(COALESCE(snapshot -> 'users', '{}'::jsonb)) WITH ORDINALITY AS usr(key, value, ord)
+)`;
+
+export const adminHomeSql = `SELECT
+  COALESCE(snapshot -> 'courses', '{}'::jsonb) AS courses,
+  ${ordersAgg} AS orders,
+  ${usersAgg} AS users
+FROM ${table}
+WHERE id = 1`;
+
+export const adminSupportSql = `SELECT
+  (
+    SELECT COALESCE(jsonb_agg(
+      jsonb_build_object('key', thread.key, 'value', thread.value)
+      ORDER BY thread.ord
+    ), '[]'::jsonb)
+    FROM jsonb_each(COALESCE(snapshot -> 'supportThreads', '{}'::jsonb)) WITH ORDINALITY AS thread(key, value, ord)
+  ) AS threads,
+  ${usersAgg} AS users
+FROM ${table}
+WHERE id = 1`;
+
+export const adminReportSql = `SELECT
+  ${ordersAgg} AS orders,
+  (
+    SELECT count(*)::int
+    FROM jsonb_object_keys(COALESCE(snapshot -> 'users', '{}'::jsonb))
+  ) AS students
+FROM ${table}
+WHERE id = 1`;
+
+export const adminFeedbackSql = `SELECT
+  (COALESCE(snapshot -> 'courses', '{}'::jsonb) ? $1) AS course_exists,
+  (
+    SELECT COALESCE(jsonb_agg(jsonb_build_object(
+      'paid', purchase.value -> 'paid',
+      'courseId', purchase.value #>> '{course,id}',
+      'feedback', purchase.value -> 'feedback'
+    ) ORDER BY purchase.ord), '[]'::jsonb)
+    FROM jsonb_each(COALESCE(snapshot -> 'orders', '{}'::jsonb)) WITH ORDINALITY AS purchase(key, value, ord)
+  ) AS orders
+FROM ${table}
+WHERE id = 1`;
+
+export const adminRefundSql = `SELECT
+  (snapshot #> ARRAY['orders', $1::text]) IS NOT NULL AS present,
+  CASE
+    WHEN NULLIF(snapshot #>> ARRAY['orders', $1::text, 'refund', 'evidenceId'], '') IS NOT NULL
+    THEN (snapshot #> ARRAY['orders', $1::text, 'refund']) - 'evidence'
+    ELSE snapshot #> ARRAY['orders', $1::text, 'refund']
+  END AS refund
+FROM ${table}
+WHERE id = 1`;
+
+export const adminEvidenceSql = `SELECT EXISTS (
+  SELECT 1
+  FROM jsonb_each(COALESCE(snapshot -> 'orders', '{}'::jsonb)) AS purchase
+  WHERE purchase.value #>> '{refund,status}' = 'requested'
+    AND purchase.value #>> '{refund,evidenceId}' = $1
+) AS owned
+FROM ${table}
+WHERE id = 1`;
+
+function objectFromEntries(entries) {
+  const object = {};
+  for (const entry of entries || []) {
+    if (!entry || typeof entry.key !== 'string') continue;
+    object[entry.key] = entry.value;
+  }
+  return object;
+}
+
+function usersFromRows(rows) {
+  const users = {};
+  for (const row of rows || []) {
+    if (!row || typeof row.id !== 'string') continue;
+    const user = {};
+    if (row.has_name === true) user.name = row.name ?? null;
+    if (row.has_email === true) user.email = row.email ?? null;
+    users[row.id] = user;
+  }
+  return users;
+}
+
+export function adminHomeStateFromRow(row) {
+  return {
+    courses: row?.courses && typeof row.courses === 'object' ? row.courses : {},
+    orders: objectFromEntries(row?.orders),
+    users: usersFromRows(row?.users),
+  };
+}
+
+export function adminSupportStateFromRow(row) {
+  return {
+    supportThreads: objectFromEntries(row?.threads),
+    users: usersFromRows(row?.users),
+  };
+}
+
+export function adminReportStateFromRow(row) {
+  const students = Number(row?.students);
+  return {
+    orders: objectFromEntries(row?.orders),
+    userCount: Number.isInteger(students) && students >= 0 ? students : 0,
+  };
+}
+
+export function adminFeedbackStateFromRow(row, courseId) {
+  const orders = {};
+  for (const [index, item] of (row?.orders || []).entries()) {
+    orders[String(index)] = {
+      paid: item?.paid ?? undefined,
+      course: { id: item?.courseId ?? undefined },
+      feedback: item?.feedback ?? undefined,
+    };
+  }
+  return {
+    courses: row?.course_exists === true && typeof courseId === 'string' ? { [courseId]: {} } : {},
+    orders,
+  };
+}
+
+export function adminOrderSummary(order, users) {
+  return {
+    id: order.id,
+    reference: order.paymentCode ?? (!order.paid ? order.reference : undefined) ?? order.id,
+    zelleRequestSentAt: order.zelleRequestSentAt,
+    name: users[order.user]?.name,
+    paymentEmail: order.method === 'zelle' && !order.paid ? order.paymentEmail ?? users[order.user]?.email : undefined,
+    title: order.course.title,
+    hours: order.course.hours,
+    created: order.created,
+    demo: order.course.demo,
+    progress: orderCompleted(order) ? 100 : Math.min(99, Math.floor(100 * (order.index + (order.elapsed / (lessonRequiredSeconds(order) || 1))) / order.course.lessons.length)),
+    amount: order.amount,
+    method: order.method,
+    paid: order.paid,
+    acceptance: order.acceptance,
+    refund: publicRefund(order.refund),
+    completed: orderCompleted(order),
+    cert: order.cert,
+  };
+}
+
+export function adminHomeFromState(state) {
+  const users = state?.users || {};
+  return {
+    courses: Object.values(state?.courses || {}),
+    orders: Object.values(state?.orders || {}).map(order => adminOrderSummary(order, users)),
+  };
+}
+
+export function adminSupportFromState(state) {
+  const users = state?.users || {};
+  return Object.values(state?.supportThreads || {})
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .map(thread => ({
+      id: thread.id,
+      subject: thread.subject,
+      status: thread.status,
+      updatedAt: thread.updatedAt,
+      messages: thread.messages,
+      clientName: users[thread.owner]?.name,
+      clientEmail: users[thread.owner]?.email,
+    }));
+}
+
+export function adminFeedbackFromState(state, courseId) {
+  if (typeof courseId !== 'string' || !Object.hasOwn(state?.courses || {}, courseId)) return null;
+  const feedback = Object.values(state?.orders || {})
+    .filter(order => order.paid && order.feedback && order.course?.id === courseId)
+    .map(order => ({ reflections: order.feedback.reflections, survey: order.feedback.survey }));
+  return { courseId, feedback };
+}
+
+export function adminReportFromState(state, range, now = Date.now()) {
+  const days = { '7d': 7, '30d': 30, '90d': 90 };
+  const start = range === 'ytd'
+    ? Date.UTC(new Date(now).getUTCFullYear(), 0, 1)
+    : Object.hasOwn(days, range) ? now - days[range] * 86400000 : -Infinity;
+  const all = Object.values(state?.orders || {}).filter(order => !order.course?.demo);
+  const orders = all.filter(order => start === -Infinity || Date.parse(order.created) >= start);
+  const paid = all.filter(order => order.paid && (start === -Infinity || Date.parse(order.paidAt || order.created) >= start));
+  const gross = paid.reduce((sum, order) => sum + order.amount, 0);
+  const refunds = all.filter(order => order.paid && order.refund?.status === 'refunded' && (start === -Infinity || Date.parse(order.refund.refundedAt) >= start))
+    .reduce((sum, order) => sum + order.amount, 0);
+  const states = {};
+  for (const order of paid) {
+    const key = order.acceptance?.state || 'Unknown';
+    states[key] = (states[key] || 0) + 1;
+  }
+  const students = Number.isInteger(state?.userCount) ? state.userCount : Object.keys(state?.users || {}).length;
+  return {
+    students,
+    gross,
+    refunds,
+    net: gross - refunds,
+    pending: orders.filter(order => !order.paid).length,
+    completed: all.filter(order => order.cert && (start === -Infinity || Date.parse(order.cert.date) >= start)).length,
+    enrollments: orders.filter(order => order.paid).length,
+    states,
+  };
+}
+
+export function refundEvidenceSource(found) {
+  if (!found?.present) return null;
+  const refund = found.refund;
+  if (refund?.status !== 'requested') return null;
+  if (refund.evidenceId) return { evidenceId: refund.evidenceId };
+  if (!refund.evidence?.data) return null;
+  return {
+    legacy: { mime: refund.evidence.type, ext: refund.evidence.ext, data: refund.evidence.data },
+  };
+}
+
+export function adminEvidenceOwned(orders, evidenceId) {
+  return Object.values(orders || {}).some(order => order?.refund?.evidenceId === evidenceId && order.refund.status === 'requested');
+}
+
+function slimOrder(order) {
+  const copy = { ...order };
+  if (order?.course && typeof order.course === 'object') {
+    copy.course = { ...order.course };
+    if (Array.isArray(order.course.lessons)) {
+      copy.course.lessons = order.course.lessons.map(lesson => (
+        lesson && Object.hasOwn(lesson, 'minutes') ? { minutes: lesson.minutes } : {}
+      ));
+    }
+  }
+  if (order?.refund && typeof order.refund === 'object') {
+    copy.refund = { ...order.refund };
+    if (order.refund.evidence && typeof order.refund.evidence === 'object') {
+      const evidence = { ...order.refund.evidence };
+      delete evidence.data;
+      copy.refund.evidence = evidence;
+    }
+  }
+  return copy;
+}
+
+function slimUserRow(id, user) {
+  return {
+    id,
+    name: user?.name ?? null,
+    has_name: Boolean(user && Object.hasOwn(user, 'name')),
+    email: user?.email ?? null,
+    has_email: Boolean(user && Object.hasOwn(user, 'email')),
+  };
+}
+
+export function adminHomeRowFromSnapshot(snapshot) {
+  return {
+    courses: snapshot.courses || {},
+    orders: Object.entries(snapshot.orders || {}).map(([key, value]) => ({ key, value: slimOrder(value) })),
+    users: Object.entries(snapshot.users || {}).map(([id, user]) => slimUserRow(id, user)),
+  };
+}
+
+export function adminSupportRowFromSnapshot(snapshot) {
+  return {
+    threads: Object.entries(snapshot.supportThreads || {}).map(([key, value]) => ({ key, value })),
+    users: Object.entries(snapshot.users || {}).map(([id, user]) => slimUserRow(id, user)),
+  };
+}
+
+export function adminReportRowFromSnapshot(snapshot) {
+  return {
+    orders: Object.entries(snapshot.orders || {}).map(([key, value]) => ({ key, value: slimOrder(value) })),
+    students: Object.keys(snapshot.users || {}).length,
+  };
+}
+
+export function adminFeedbackRowFromSnapshot(snapshot, courseId) {
+  return {
+    course_exists: typeof courseId === 'string' && Object.hasOwn(snapshot.courses || {}, courseId),
+    orders: Object.values(snapshot.orders || {}).map(order => ({
+      paid: order.paid ?? null,
+      courseId: order.course?.id ?? null,
+      feedback: order.feedback ?? null,
+    })),
+  };
+}
+
+export function adminRefundRowFromSnapshot(snapshot, orderId) {
+  const order = snapshot.orders?.[orderId];
+  if (!order) return { present: false, refund: null };
+  const refund = order.refund && typeof order.refund === 'object' ? { ...order.refund } : order.refund ?? null;
+  if (refund && typeof refund === 'object' && refund.evidenceId) {
+    delete refund.evidence;
+  }
+  return { present: true, refund };
+}

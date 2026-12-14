@@ -2,9 +2,43 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import fs from 'node:fs';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
+import {
+  adminEvidenceOwned as evidenceOwnedInOrders,
+  adminEvidenceSql,
+  adminFeedbackFromState,
+  adminFeedbackSql,
+  adminFeedbackStateFromRow,
+  adminHomeFromState,
+  adminHomeSql,
+  adminHomeStateFromRow,
+  adminRefundSql,
+  adminReportFromState,
+  adminReportSql,
+  adminReportStateFromRow,
+  adminSupportFromState,
+  adminSupportSql,
+  adminSupportStateFromRow,
+  refundEvidenceSource,
+} from './admin-read.mjs';
 import { apiErrorLogFields } from './api-error.mjs';
+import { bigRowReadLimit, createBigRowGate } from './big-row-read.mjs';
 import { googleRequestSkipsState } from './google-auth.mjs';
-import { logIdentityReadCounts as emitIdentityReadCounts, noteSnapshotFallback, rememberIdentityStep, stampIdentityError } from './identity-log.mjs';
+import {
+  approxJsonBytes,
+  bigRowWaitSnapshot,
+  countErrorCode,
+  identityFailureFields,
+  logIdentityReadCounts as emitIdentityReadCounts,
+  logProfileBackfill,
+  logSnapshotWrite,
+  slowRequestMs,
+  noteBigRowWait,
+  noteSnapshotFallback,
+  registerPoolStats,
+  rememberAccountId,
+  rememberIdentityStep,
+  stampIdentityError,
+} from './identity-log.mjs';
 import { applyOrderTick } from './order-progress.mjs';
 
 const table = 'courtordered_state';
@@ -213,6 +247,35 @@ export function readsWithoutState(req) {
   if (!req || !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return false;
   const path = req.path || '';
   return path === '/auth/providers' || path === '/health' || path === '/narration/voices' || path.startsWith('/trial/');
+}
+
+// Admin GETs that used to load the whole snapshot through middleware.
+// req.path is relative to the /api mount.
+export function adminReadWithoutSnapshot(req) {
+  if (!req || !['GET', 'HEAD'].includes(req.method)) return false;
+  const path = req.path || '';
+  if (path === '/admin' || path === '/admin/support' || path === '/admin/course-feedback' || path === '/admin/report') return true;
+  if (/^\/admin\/refund\/[^/]+\/evidence$/.test(path)) return true;
+  if (/^\/admin\/refund-evidence\/[^/]+$/.test(path)) return true;
+  return false;
+}
+
+function fileAdminApi(db) {
+  return {
+    async readAdminHome() { return adminHomeFromState(db); },
+    async readAdminSupport() { return adminSupportFromState(db); },
+    async readAdminReport(range) { return adminReportFromState(db, range); },
+    async readAdminFeedback(courseId) { return adminFeedbackFromState(db, courseId); },
+    async readAdminRefund(orderId) {
+      const order = db.orders?.[orderId];
+      if (!order) return { present: false, refund: null };
+      return { present: true, refund: order.refund };
+    },
+    async readAdminEvidenceOwned(evidenceId) {
+      return evidenceOwnedInOrders(db.orders, evidenceId);
+    },
+    refundEvidenceSource,
+  };
 }
 const sessionsTableSql = `CREATE TABLE IF NOT EXISTS user_sessions (
   token text PRIMARY KEY,
@@ -516,7 +579,7 @@ export async function createStorage(file, initial, command, options = {}) {
       fs.renameSync(file + '.tmp', file);
     };
     const evidence = fileEvidenceApi(path.join(path.dirname(path.resolve(file)), 'refund-evidence'));
-    return { db, save, readCatalog: async () => db.courses,
+    return { db, save, ...fileAdminApi(db), readCatalog: async () => db.courses,
       readCourses: async ids => ids.map(id => db.courses[id]).filter(Boolean),
       readIdentity: async token => publicIdentity(db, token),
       async readAccount(token) {
@@ -663,14 +726,82 @@ export async function createStorage(file, initial, command, options = {}) {
   const readPool = makePool(
     'courtordered-read', 6, timeouts.readStatementMs, timeouts.readIdleInTransactionMs,
   );
+  registerPoolStats('write', pool);
+  registerPoolStats('read', readPool);
+  const bigRowGate = options.bigRowGate || createBigRowGate({ limit: bigRowReadLimit(process.env) });
+
+  function waitBefore() {
+    return bigRowWaitSnapshot().bigRowWaitMs;
+  }
+
+  async function timeStep(step, poolName, timeoutMs, fn, describe) {
+    const started = performance.now();
+    const before = waitBefore();
+    const fallback = step === 'snapshot_session' || step === 'snapshot_user';
+    try {
+      const result = await fn();
+      const found = describe ? describe(result) : undefined;
+      const waitedMs = Math.max(0, waitBefore() - before);
+      rememberIdentityStep({
+        step,
+        pool: poolName,
+        elapsedMs: Math.max(0, Math.round(performance.now() - started)),
+        timeoutMs,
+        fallback,
+        ...(typeof found === 'boolean' ? { found } : {}),
+        ...(waitedMs > 0 ? { bigRowWait: true, bigRowWaitMs: waitedMs } : {}),
+      });
+      if (fallback && typeof found === 'boolean') noteSnapshotFallback(step, found);
+      return result;
+    } catch (error) {
+      const waitedMs = Math.max(0, waitBefore() - before);
+      stampIdentityError(error, {
+        step,
+        pool: poolName,
+        elapsedMs: Math.max(0, Math.round(performance.now() - started)),
+        timeoutMs,
+        fallback,
+        ...(waitedMs > 0 ? { bigRowWait: true, bigRowWaitMs: waitedMs } : {}),
+      });
+      throw error;
+    }
+  }
+
+  function timeIdentityRead(step, run, describe) {
+    return timeStep(step, 'read', identityQueryTimeoutMs, run, describe);
+  }
+
+  async function withHeavyRead({ key, timeoutMs, singleFlight = false, query }) {
+    try {
+      const outcome = await bigRowGate.run({ key, timeoutMs, singleFlight, task: query });
+      noteBigRowWait(outcome);
+      return outcome.value;
+    } catch (error) {
+      if (error?.bigRowWait === true) noteBigRowWait({ waited: true, waitedMs: error.bigRowWaitMs || 0, shared: false });
+      throw error;
+    }
+  }
 
   async function read(client, lock = false) {
     const text = `SELECT snapshot FROM ${table} WHERE id = 1${lock ? ' FOR UPDATE' : ''}`;
-    const result = lock
-      ? await client.query(text)
-      : await client.query({ text, query_timeout: snapshotReadTimeoutMs });
-    if (!result.rowCount) throw new Error('Initialize or import PostgreSQL before starting CourtOrdered');
-    return validate(result.rows[0].snapshot);
+    // FOR UPDATE stays on the write transaction and does not take the in-process
+    // read gate, so a snapshot write cannot deadlock against a queued read.
+    if (lock) {
+      const result = await client.query(text);
+      if (!result.rowCount) throw new Error('Initialize or import PostgreSQL before starting CourtOrdered');
+      return validate(result.rows[0].snapshot);
+    }
+    const snapshot = await timeStep('snapshot_load', 'read', snapshotReadTimeoutMs, () => withHeavyRead({
+      key: 'snapshot',
+      timeoutMs: snapshotReadTimeoutMs,
+      singleFlight: true,
+      query: async (timeoutMs) => {
+        const result = await client.query({ text, query_timeout: timeoutMs });
+        if (!result.rowCount) throw new Error('Initialize or import PostgreSQL before starting CourtOrdered');
+        return validate(result.rows[0].snapshot);
+      },
+    }));
+    return { ...snapshot };
   }
 
   async function assertReady() {
@@ -699,11 +830,17 @@ export async function createStorage(file, initial, command, options = {}) {
     for (const indexSql of sessionIndexSql) await pool.query(indexSql);
     await pool.query(emailOutboxIndexSql);
     await assertReady();
+    const backfillStarted = performance.now();
     try {
       await pool.query({ text: profileBackfillSql, query_timeout: 20000 });
+      logProfileBackfill({ elapsedMs: performance.now() - backfillStarted });
       profilesBackfilled = true;
     } catch (error) {
-      console.error('User profile refresh failed', error?.code || 'unknown');
+      logProfileBackfill({
+        elapsedMs: performance.now() - backfillStarted,
+        failed: true,
+        code: countErrorCode(error),
+      });
     }
     profileBackfillSettled = true;
   }
@@ -720,7 +857,9 @@ export async function createStorage(file, initial, command, options = {}) {
     if (!validToken(token) || typeof userId !== 'string' || !userId || !Number.isFinite(expires)) {
       throw new Error('Invalid session');
     }
-    await readTimed(sessionWriter(), 'INSERT INTO user_sessions (token, user_id, expires_at) VALUES ($1, $2, $3)', [token, userId, expires]);
+    rememberAccountId(userId);
+    await timeStep('create_session', 'write', identityQueryTimeoutMs, () =>
+      readTimed(sessionWriter(), 'INSERT INTO user_sessions (token, user_id, expires_at) VALUES ($1, $2, $3)', [token, userId, expires]));
   }
 
   async function getSession(token) {
@@ -730,12 +869,15 @@ export async function createStorage(file, initial, command, options = {}) {
     if (row) return Number(row.expires_at) > Date.now() ? { user: row.user_id, expires: Number(row.expires_at) } : null;
     const stored = scope.getStore()?.snapshot;
     if (stored) return legacySession(stored, token);
-    const legacy = await readTimed(readPool, `SELECT snapshot #>> ARRAY['sessions', $1::text, 'user'] AS user_id,
+    const legacy = await timeIdentityRead('snapshot_session', () => withHeavyRead({
+      timeoutMs: identityQueryTimeoutMs,
+      query: timeoutMs => readTimed(readPool, `SELECT snapshot #>> ARRAY['sessions', $1::text, 'user'] AS user_id,
       (snapshot #>> ARRAY['sessions', $1::text, 'expires'])::numeric AS expires
       FROM ${table}
       WHERE id = 1
         AND snapshot #>> ARRAY['sessions', $1::text, 'user'] IS NOT NULL
-        AND (snapshot #>> ARRAY['sessions', $1::text, 'expires'])::numeric > $2::numeric`, [token, Date.now()]);
+        AND (snapshot #>> ARRAY['sessions', $1::text, 'expires'])::numeric > $2::numeric`, [token, Date.now()], timeoutMs),
+    }), row => Boolean(row.rows[0]?.user_id));
     const found = legacy.rows[0];
     if (!found?.user_id) return null;
     return { user: found.user_id, expires: Number(found.expires) };
@@ -780,22 +922,29 @@ export async function createStorage(file, initial, command, options = {}) {
 
   async function upsertProfile(user) {
     if (!user?.id) return;
-    await readTimed(sessionWriter(), profileUpsertSql, profileValues(user));
+    rememberAccountId(user.id);
+    await timeStep('upsert_profile', 'write', identityQueryTimeoutMs, () =>
+      readTimed(sessionWriter(), profileUpsertSql, profileValues(user)));
   }
 
   async function lookupUser(where, value) {
     if (value === undefined || value === null || value === '') return null;
-    const result = await readTimed(readPool, lookupUserSql(where), [value]);
+    const result = await withHeavyRead({
+      timeoutMs: identityQueryTimeoutMs,
+      query: timeoutMs => readTimed(readPool, lookupUserSql(where), [value], timeoutMs),
+    });
     return userFromLookup(result.rows[0]);
   }
 
   async function readUserByEmail(email) {
     if (typeof email !== 'string' || !email) return null;
-    const cached = await readTimed(readPool, profileByEmailSql, [email]);
-    const profile = userFromProfile(cached.rows[0]);
-    if (profile) return profile;
-    if (profilesBackfilled) return null;
-    return lookupUser(`user_entry.value->>'email' = $1`, email);
+    return timeStep('user_by_email', 'read', identityQueryTimeoutMs, async () => {
+      const cached = await readTimed(readPool, profileByEmailSql, [email]);
+      const profile = userFromProfile(cached.rows[0]);
+      if (profile) return profile;
+      if (profilesBackfilled) return null;
+      return lookupUser(`user_entry.value->>'email' = $1`, email);
+    });
   }
 
   async function readUserByGoogleSubject(subject) {
@@ -927,40 +1076,13 @@ export async function createStorage(file, initial, command, options = {}) {
     }
   }
 
-  async function timeIdentityRead(step, run, describe) {
-    const started = performance.now();
-    const fallback = step === 'snapshot_session' || step === 'snapshot_user';
-    try {
-      const result = await run();
-      const found = describe ? describe(result) : undefined;
-      rememberIdentityStep({
-        step,
-        pool: 'read',
-        elapsedMs: Math.max(0, Math.round(performance.now() - started)),
-        timeoutMs: identityQueryTimeoutMs,
-        fallback,
-        ...(typeof found === 'boolean' ? { found } : {}),
-      });
-      if (fallback && typeof found === 'boolean') noteSnapshotFallback(step, found);
-      return result;
-    } catch (error) {
-      stampIdentityError(error, {
-        step,
-        pool: 'read',
-        elapsedMs: Math.max(0, Math.round(performance.now() - started)),
-        timeoutMs: identityQueryTimeoutMs,
-        fallback,
-      });
-      throw error;
-    }
-  }
-
   async function readIdentity(token) {
     if (!validToken(token)) return null;
     const sessionResult = await timeIdentityRead('user_sessions', () =>
       readTimed(readPool, 'SELECT user_id, expires_at FROM user_sessions WHERE token = $1', [token]));
     const sessionRow = sessionResult.rows[0];
     if (sessionRow) {
+      rememberAccountId(sessionRow.user_id);
       if (!(Number(sessionRow.expires_at) > Date.now())) return null;
       const profileResult = await timeIdentityRead('user_profiles', () =>
         readTimed(readPool, `SELECT name, email, admin,
@@ -978,38 +1100,54 @@ export async function createStorage(file, initial, command, options = {}) {
         googleLinked: typeof user.googleSubject === 'string' && user.googleSubject.length > 0,
       };
     }
-    const result = await timeIdentityRead('snapshot_session', () =>
-      readTimed(readPool, identityReadSql, [token, Date.now()]), row => Boolean(row.rows[0]));
+    const result = await timeIdentityRead('snapshot_session', () => withHeavyRead({
+      timeoutMs: identityQueryTimeoutMs,
+      query: timeoutMs => readTimed(readPool, identityReadSql, [token, Date.now()], timeoutMs),
+    }), row => Boolean(row.rows[0]));
     return accountFromRow(result.rows[0]);
   }
 
-  async function resolveUser(token) {
-    const session = await getSession(token);
-    if (!session) return null;
-    const users = scope.getStore()?.snapshot?.users;
-    const user = users?.[session.user];
-    return user && typeof user === 'object' ? user : null;
-  }
-
-  async function readAccount(token) {
-    const session = await getSession(token);
-    if (!session?.user) return null;
-    const profileResult = await readTimed(readPool, `SELECT name, email, admin
-      FROM user_profiles WHERE user_id = $1 AND email IS NOT NULL`, [session.user]);
+  async function accountFromUserId(userId) {
+    rememberAccountId(userId);
+    const profileResult = await timeIdentityRead('user_profiles', () =>
+      readTimed(readPool, `SELECT name, email, admin
+      FROM user_profiles WHERE user_id = $1 AND email IS NOT NULL`, [userId]));
     const row = profileResult.rows[0];
-    if (row?.email) return { id: session.user, name: row.name, email: row.email, admin: row.admin === true };
-    const user = await readUserById(session.user);
+    if (row?.email) return { id: userId, name: row.name, email: row.email, admin: row.admin === true };
+    const user = await timeIdentityRead('snapshot_user', () => readUserById(userId), foundUser => Boolean(foundUser?.id));
     if (!user?.email) return null;
     await upsertProfile(user);
     return accountFromSession(user.id, user);
   }
 
+  async function resolveUser(token) {
+    const session = await getSession(token);
+    if (!session) return null;
+    rememberAccountId(session.user);
+    const users = scope.getStore()?.snapshot?.users;
+    if (users) {
+      const user = users[session.user];
+      return user && typeof user === 'object' ? user : null;
+    }
+    return accountFromUserId(session.user);
+  }
+
+  async function readAccount(token) {
+    const session = await getSession(token);
+    if (!session?.user) return null;
+    return accountFromUserId(session.user);
+  }
+
   async function readOrdersForUser(userId) {
     if (typeof userId !== 'string' || !userId) return [];
-    const result = await readTimed(readPool, `SELECT purchase.value
+    rememberAccountId(userId);
+    const result = await timeStep('orders_jsonb', 'read', identityQueryTimeoutMs, () => withHeavyRead({
+      timeoutMs: identityQueryTimeoutMs,
+      query: timeoutMs => readTimed(readPool, `SELECT purchase.value
       FROM ${table}
       CROSS JOIN LATERAL jsonb_each(COALESCE(snapshot -> 'orders', '{}'::jsonb)) AS purchase
-      WHERE id = 1 AND purchase.value ->> 'user' = $1`, [userId]);
+      WHERE id = 1 AND purchase.value ->> 'user' = $1`, [userId], timeoutMs),
+    }));
     return result.rows.map(row => row.value).filter(order => order && typeof order === 'object');
   }
 
@@ -1143,7 +1281,22 @@ export async function createStorage(file, initial, command, options = {}) {
         return;
       }
       if (context.dirty) {
-        await client.query(`UPDATE ${table} SET snapshot = $1 WHERE id = 1`, [context.snapshot]);
+        const started = performance.now();
+        try {
+          await client.query(`UPDATE ${table} SET snapshot = $1 WHERE id = 1`, [context.snapshot]);
+          const elapsedMs = performance.now() - started;
+          if (elapsedMs >= slowRequestMs) {
+            logSnapshotWrite({ elapsedMs, payloadBytes: approxJsonBytes(context.snapshot) });
+          }
+        } catch (error) {
+          logSnapshotWrite({
+            elapsedMs: performance.now() - started,
+            payloadBytes: approxJsonBytes(context.snapshot),
+            failed: true,
+            code: countErrorCode(error),
+          });
+          throw error;
+        }
       }
       await client.query('COMMIT');
       if (context.dirty) {
@@ -1162,7 +1315,7 @@ export async function createStorage(file, initial, command, options = {}) {
   }
 
   function middleware(req, res, next) {
-    if (readsWithoutState(req) || googleRequestSkipsState(req)) return next();
+    if (readsWithoutState(req) || googleRequestSkipsState(req) || adminReadWithoutSnapshot(req)) return next();
     const write = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
     if (!write) {
       void withSnapshot(false, next).catch(next);
@@ -1196,7 +1349,7 @@ export async function createStorage(file, initial, command, options = {}) {
     })).then(() => {
       if (response && !res.destroyed) end.apply(res, response);
     }).catch(error => {
-      console.error('PostgreSQL state operation failed', apiErrorLogFields(error, req));
+      console.error('PostgreSQL state operation failed', { ...apiErrorLogFields(error, req), ...identityFailureFields(error) });
       if (res.headersSent || res.destroyed) return res.destroy();
       for (const name of res.getHeaderNames()) {
         if (['set-cookie', 'location', 'content-length', 'content-type', 'etag'].includes(name)) res.removeHeader(name);
@@ -1205,8 +1358,41 @@ export async function createStorage(file, initial, command, options = {}) {
       res.status(503).json({ error: 'Storage temporarily unavailable' });
     });
   }
+  async function adminRead(step, text, values = []) {
+    const result = await timeStep(step, 'read', snapshotReadTimeoutMs, () => withHeavyRead({
+      timeoutMs: snapshotReadTimeoutMs,
+      query: timeoutMs => readTimed(readPool, text, values, timeoutMs),
+    }));
+    const row = result.rows[0];
+    if (!row) throw new Error('Initialize or import PostgreSQL before starting CourtOrdered');
+    return row;
+  }
+
   return {
     db, save, middleware, pool, readPool,
+    async readAdminHome() {
+      return adminHomeFromState(adminHomeStateFromRow(await adminRead('admin_home', adminHomeSql)));
+    },
+    async readAdminSupport() {
+      return adminSupportFromState(adminSupportStateFromRow(await adminRead('admin_support', adminSupportSql)));
+    },
+    async readAdminReport(range) {
+      return adminReportFromState(adminReportStateFromRow(await adminRead('admin_report', adminReportSql)), range);
+    },
+    async readAdminFeedback(courseId) {
+      if (typeof courseId !== 'string') return null;
+      const row = await adminRead('admin_feedback', adminFeedbackSql, [courseId]);
+      return adminFeedbackFromState(adminFeedbackStateFromRow(row, courseId), courseId);
+    },
+    async readAdminRefund(orderId) {
+      const row = await adminRead('admin_refund', adminRefundSql, [orderId]);
+      return { present: row.present === true, refund: row.refund ?? null };
+    },
+    async readAdminEvidenceOwned(evidenceId) {
+      const row = await adminRead('admin_evidence', adminEvidenceSql, [evidenceId]);
+      return row.owned === true;
+    },
+    refundEvidenceSource,
     async readCatalog() {
       const result = await readPool.query(catalogReadQuery());
       return Object.fromEntries(result.rows.map(({ key, value }) => [key, value]));

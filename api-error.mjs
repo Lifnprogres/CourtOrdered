@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { reportServerError } from './error-alert.mjs';
-import { identityFailureFields, postgresTimeoutName, routeLogTemplate } from './identity-log.mjs';
+import { heavyFailureFields, identityFailureFields, postgresTimeoutName, routeLogTemplate } from './identity-log.mjs';
 
 const emailPattern = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const connectionUrl = /\b[a-z][a-z0-9+.-]*:\/\/[^\s]+/gi;
@@ -70,7 +70,13 @@ export function handleApiError(error, req, res, next) {
   if (status === 400 || status === 413) return res.status(status).json({ error: 'Invalid request body' });
   const refId = crypto.randomUUID();
   if (res.locals) res.locals.refId = refId;
-  const fields = { ...apiErrorLogFields(error, req), ...identityFailureFields(error), refId };
+  const route = routeLogTemplate(requestLogPath(req));
+  const fields = {
+    ...apiErrorLogFields(error, req),
+    ...heavyFailureFields(route, error),
+    ...identityFailureFields(error),
+    refId,
+  };
   console.error('API request failed', fields);
   reportServerError({
     code: fields.code || fields.name,
