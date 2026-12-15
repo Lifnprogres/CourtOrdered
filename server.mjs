@@ -1,4 +1,5 @@
-import { availableTrialWaveNet, runWaveNetBatch, sendWaveNetTrack } from './wavenet-batch.mjs';
+import { availableTrialWaveNet, narrationLengthAllowed, respondOrderAudio, respondTrialWaveNet, runWaveNetBatch, runWaveNetMigrate, runWaveNetStatus, wavenetCap } from './wavenet-batch.mjs';
+import { createAudioStore } from './audio-store.mjs';
 import { configureChirpAudio } from './chirp-audio.mjs';
 import { chirpPreview, chirpVoices, narrationSegments } from './src/chirp-narration.mjs';
 import { localizeLesson } from './src/lesson-language.mjs';
@@ -43,6 +44,14 @@ const seed=JSON.parse(fs.readFileSync('src/course.json'));
 const command=process.argv[2];
 const storage=await createStorage(file,{users:{},sessions:{},courses:{[seed.id]:{...seed,demo:true,published:true}},orders:{},supportThreads:{}},command);
 if (!storage) process.exit(0);
+let audioStore;
+try {
+  audioStore = createAudioStore(process.env, { pool: storage.pool, readPool: storage.readPool || storage.pool });
+} catch (error) {
+  console.error(error.message);
+  await storage.close?.();
+  process.exit(1);
+}
 const {db,save}=storage;
 if(command==='admin'){
   const email=String(process.env.ADMIN_EMAIL||'').trim().toLowerCase();
@@ -105,18 +114,21 @@ if (command === 'db:migrate-courses') {
   }
   process.exit(exitCode || 0);
 }
-if (command === 'wavenet') {
+if (command === 'wavenet' || command === 'wavenet-status' || command === 'wavenet-migrate') {
   try {
-    const cap = Number(process.argv[3] ?? 0);
-    if (!Number.isSafeInteger(cap) || cap < 0 || cap > 4000000) throw new Error('Invalid WaveNet character cap');
-    const [target = 'courses', ...courseIds] = process.argv.slice(4);
-    if (!['demo', 'courses'].includes(target) || (target === 'demo' && courseIds.length) ||
-        (target === 'courses' && cap > 0 && !courseIds.length)) {
-      throw new Error('Select the demo or specify the completed course IDs');
+    if (command === 'wavenet-status') await runWaveNetStatus(storage, audioStore);
+    else if (command === 'wavenet-migrate') await runWaveNetMigrate(storage, audioStore, { dryRun: process.argv.includes('--dry-run') });
+    else {
+      const cap = wavenetCap(process.argv[3] ?? 0);
+      const [target = 'courses', ...courseIds] = process.argv.slice(4);
+      if (!['demo', 'courses'].includes(target) || (target === 'demo' && courseIds.length) ||
+          (target === 'courses' && cap > 0 && !courseIds.length)) {
+        throw new Error('Select the demo or specify the completed course IDs');
+      }
+      await runWaveNetBatch(storage, course => sellable(course) && !course.demo &&
+        narrationLengthAllowed(course.hours) && (!courseIds.length || courseIds.includes(course.id)),
+      cap, target === 'demo' ? seed : undefined, { store: audioStore });
     }
-    await runWaveNetBatch(storage, course => sellable(course) && !course.demo &&
-      course.hours >= 1 && course.hours <= 4 && (!courseIds.length || courseIds.includes(course.id)),
-    cap, target === 'demo' ? seed : undefined);
   } finally {
     await storage.close?.();
   }
@@ -347,7 +359,7 @@ app.get('/api/verify/:id',(req,res)=>{const o=Object.values(db.orders).find(o=>o
   const index = req.query.trial === undefined ? -1 : Number(req.query.trial);
   if (!Number.isInteger(index) || index < 0 || !seed.lessons[index]) return res.json({ chirp: Boolean(chirp) });
   try {
-    const googleFemale = await availableTrialWaveNet(storage.readPool || storage.pool, seed.lessons, index);
+    const googleFemale = await availableTrialWaveNet(audioStore, seed.lessons, index);
     return res.json({ chirp: Boolean(chirp), googleFemale });
   } catch (error) {
     next(error);
@@ -379,17 +391,7 @@ app.get('/api/trial/chirp/:index/:voice/:segment',(req,res)=>{
   const lesson=Number.isInteger(index)&&index>=0?seed.lessons[index]:null;
   return serveChirp(req,res,lesson);
 });
-app.get('/api/trial/audio/:index/googleFemale', async (req, res, next) => {
-  const index = Number(req.params.index);
-  if (!Number.isInteger(index) || index < 0 || req.query.lang === 'es') return err(res, 'Audio unavailable', 404);
-  try {
-    const file = await availableTrialWaveNet(storage.readPool || storage.pool, seed.lessons, index);
-    if (!file) return err(res, 'Audio unavailable', 404);
-    await sendWaveNetTrack(storage.readPool || storage.pool, file, req, res);
-  } catch (error) {
-    next(error);
-  }
-});
+app.get('/api/trial/audio/:index/googleFemale', (req, res, next) => respondTrialWaveNet(req, res, next, { lessons: seed.lessons, store: audioStore }));
 app.get('/api/trial/audio/:index/:voice',(req,res)=>{const i=Number(req.params.index),g=req.params.voice;if(!Number.isInteger(i)||i<0||!['female','male'].includes(g))return err(res,'Audio unavailable',404);const lesson=seed.lessons[i];const f=(req.query.lang==='es'?lesson?.es:lesson)?.narration?.[g];if(typeof f!=='string'||!/^[a-zA-Z0-9_-]+\.(mp3|m4a|wav)$/.test(f))return err(res,'Audio unavailable',404);const root=path.resolve('demo-audio');if(!fs.existsSync(path.join(root,f)))return err(res,'Audio file missing',404);res.sendFile(f,{root});});app.use('/api',(req,res,next)=>req.user?next():err(res,'Sign in first',401));
 function newOrderReference(orders) {
   const used = new Set(Object.values(orders).map(order => order.paymentCode ?? order.reference));
@@ -434,7 +436,7 @@ const state=(o,viewer)=>({id:o.id,reference:o.paymentCode??(!o.paid?o.reference:
   if(!order.paid)return err(res,'Narration unavailable',404);
   return serveChirp(req,res,order.course.lessons[order.index]);
 });
-app.get('/api/order/:id/audio/:voice',async(req,res,next)=>{const o=req.order,g=req.params.voice;if(!o.paid||!['female','male','googleFemale'].includes(g))return err(res,'Audio unavailable',404);const lesson=o.course.lessons[o.index];const f=(req.query.lang==='es'?lesson?.es:lesson)?.narration?.[g];if(typeof f!=='string'||!/^[a-zA-Z0-9_-]+\.(mp3|m4a|wav)$/.test(f))return err(res,'Audio unavailable',404);if(storage.pool&&/^wavenet-[a-f0-9]{64}\.mp3$/.test(f))return sendWaveNetTrack(storage.pool,f,req,res).catch(next);const root=o.course.demo?path.resolve('demo-audio'):path.resolve(path.dirname(file),'audio');if(!fs.existsSync(path.join(root,f)))return err(res,'Audio file missing',404);res.sendFile(f,{root});});app.post('/api/order/:id/answer',(req,res)=>{const o=req.order;if(!o.paid||o.cert||completed(o)||o.elapsed<required(o))return err(res,'Complete minimum lesson time first');const lesson=o.course.lessons[o.index];
+app.get('/api/order/:id/audio/:voice',(req,res,next)=>respondOrderAudio(req,res,next,{order:req.order,store:audioStore,sendFile(name){const root=req.order.course.demo?path.resolve('demo-audio'):path.resolve(path.dirname(file),'audio');if(!fs.existsSync(path.join(root,name)))return err(res,'Audio file missing',404);res.sendFile(name,{root});}}));app.post('/api/order/:id/answer',(req,res)=>{const o=req.order;if(!o.paid||o.cert||completed(o)||o.elapsed<required(o))return err(res,'Complete minimum lesson time first');const lesson=o.course.lessons[o.index];
 const answers=req.body?.choices;
 const correct=lesson.quiz
   ? Array.isArray(answers)&&answers.length===lesson.quiz.length&&lesson.quiz.every((item,i)=>answers[i]===item.correct)

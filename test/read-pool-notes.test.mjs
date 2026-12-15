@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { sanitizeErrorMessage } from '../api-error.mjs';
+import { createAudioStore } from '../audio-store.mjs';
 import { createStorage } from '../storage.mjs';
 import { availableTrialWaveNet, sendWaveNetTrack } from '../wavenet-batch.mjs';
 
@@ -76,7 +77,8 @@ test('evidence downloads and trial narration reads use the read pool', async () 
     await storage.deleteEvidence(evidenceId);
 
     const lessons = [{ text: 'Notice the room, then name what happened.' }];
-    const file = await availableTrialWaveNet(storage.readPool, lessons, 0);
+    const audioStore = createAudioStore({}, { pool: storage.pool, readPool: storage.readPool });
+    const file = await availableTrialWaveNet(audioStore, lessons, 0);
     assert.match(file, /^wavenet-[a-f0-9]{64}\.mp3$/);
     const sent = [];
     const res = {
@@ -86,7 +88,7 @@ test('evidence downloads and trial narration reads use the read pool', async () 
       send(body) { sent.push(body); return this; },
       sendStatus(code) { sent.push(code); return this; },
     };
-    await sendWaveNetTrack(storage.readPool, file, { range() { return undefined; } }, res);
+    await sendWaveNetTrack(audioStore, file, { headers: {} }, res);
     assert.equal(Buffer.compare(sent[0], Buffer.from('mp3')), 0);
 
     const reads = calls.filter(call => call.pool === 'courtordered-read').map(call => call.text);
@@ -103,10 +105,11 @@ test('evidence downloads and trial narration reads use the read pool', async () 
     const server = fs.readFileSync(path.join(root, 'server.mjs'), 'utf8');
     const voices = server.slice(server.indexOf("app.get('/api/narration/voices'"), server.indexOf('async function serveChirp'));
     const trial = server.slice(server.indexOf("app.get('/api/trial/audio/:index/googleFemale'"), server.indexOf("app.get('/api/trial/audio/:index/:voice'"));
-    assert.match(voices, /availableTrialWaveNet\(storage\.readPool \|\| storage\.pool, seed\.lessons, index\)/);
-    assert.match(trial, /availableTrialWaveNet\(storage\.readPool \|\| storage\.pool, seed\.lessons, index\)/);
-    assert.match(trial, /sendWaveNetTrack\(storage\.readPool \|\| storage\.pool, file, req, res\)/);
+    assert.match(voices, /availableTrialWaveNet\(audioStore, seed\.lessons, index\)/);
+    assert.match(trial, /respondTrialWaveNet\(req, res, next, \{ lessons: seed\.lessons, store: audioStore \}\)/);
+    assert.match(server, /readPool: storage\.readPool \|\| storage\.pool/);
     assert.equal(server.split('availableTrialWaveNet(storage.pool,').length - 1, 0);
+    assert.equal(server.includes('sendWaveNetTrack(storage.pool'), false);
   } finally {
     await storage?.close();
     if (previousUrl === undefined) delete process.env.DATABASE_URL;
