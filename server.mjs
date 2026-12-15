@@ -116,6 +116,7 @@ if (command === 'db:migrate-courses') {
   process.exit(exitCode || 0);
 }
 if (command === 'wavenet' || command === 'wavenet-status' || command === 'wavenet-migrate') {
+  let exitCode = 0;
   try {
     if (command === 'wavenet-status') await runWaveNetStatus(storage, audioStore);
     else if (command === 'wavenet-migrate') await runWaveNetMigrate(storage, audioStore, {
@@ -130,14 +131,15 @@ if (command === 'wavenet' || command === 'wavenet-status' || command === 'wavene
           (target === 'courses' && cap > 0 && !courseIds.length)) {
         throw new Error('Select the demo or specify the completed course IDs');
       }
-      await runWaveNetBatch(storage, course => sellable(course) && !course.demo &&
+      const result = await runWaveNetBatch(storage, course => sellable(course) && !course.demo &&
         narrationLengthAllowed(course.hours) && (!courseIds.length || courseIds.includes(course.id)),
       cap, target === 'demo' ? seed : undefined, { store: audioStore });
+      if (result?.ok === false) exitCode = 1;
     }
   } finally {
     await storage.close?.();
   }
-  process.exit(0);
+  process.exit(exitCode);
 }
 app.disable('x-powered-by');app.set('trust proxy', trustProxySetting());
 app.use((req, res, next) => {
