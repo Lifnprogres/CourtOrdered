@@ -231,8 +231,7 @@ export async function runWaveNetBatch(storage, eligible, cap, trial, options = {
     const month = now().toISOString().slice(0, 7);
     const { rows } = await client.query('SELECT characters FROM wavenet_usage WHERE month = $1', [month]);
     let used = rows[0]?.characters ?? 0;
-    const reasons = { new: 0, revision: 0 };
-    let synthesisFailed = false;
+    let halt = false;
     // Each attempt is reserved before Google is called, including a retry, the same way a
     // single request is reserved. A timeout can still consume allowance. If a track fails
     // before its file is stored, those attempts stay on the ledger; a later run synthesizes
@@ -246,7 +245,6 @@ export async function runWaveNetBatch(storage, eligible, cap, trial, options = {
         }
         await chargeUsage(client, month, bytes, reason);
         used += bytes;
-        reasons[reason] += bytes;
         try {
           return { audio: await synthesize(text, 'en', 'F') };
         } catch (error) {
@@ -278,6 +276,7 @@ export async function runWaveNetBatch(storage, eligible, cap, trial, options = {
         const characters = missing.reduce((sum, item) => sum + Buffer.byteLength(item.text), 0);
         if (used + characters > limit && missing.length) {
           log(JSON.stringify({ deferred: course.title, characters, batchUsage: used }));
+          halt = true;
           break;
         }
         let failed = false;
@@ -288,7 +287,7 @@ export async function runWaveNetBatch(storage, eligible, cap, trial, options = {
           for (const text of waveNetSegments(item.text)) {
             const outcome = await synthesizeCharged(text, reason, course.title);
             if (outcome.stop) {
-              synthesisFailed = outcome.stop === 'failed';
+              halt = true;
               break courseLoop;
             }
             chunks.push(outcome.audio);
@@ -312,13 +311,15 @@ export async function runWaveNetBatch(storage, eligible, cap, trial, options = {
           : { changedDuringGeneration: course.title, batchUsage: used }));
       }
     } finally {
-      const ledger = { month, characters: used, reasons, ceiling: WAVENET_MONTHLY_CEILING };
+      // Same rows as wavenet-status. The in-memory counter only saw this process.
+      const stored = await monthLedger(client, month);
+      const ledger = { month, characters: stored.characters, reasons: stored.reasons, ceiling: WAVENET_MONTHLY_CEILING };
       log(JSON.stringify({ ledger }));
       if (typeof store.writeLedger === 'function') {
         await store.writeLedger(ledger).catch(() => log(JSON.stringify({ ledgerWriteFailed: true })));
       }
     }
-    if (synthesisFailed) return { ok: false };
+    if (halt) return { ok: false };
   } finally {
     await client.query('SELECT pg_advisory_unlock(721514)').catch(() => {});
     client.release();
@@ -393,13 +394,16 @@ async function monthLedger(pool, month) {
     const { rows } = await pool.query('SELECT characters FROM wavenet_usage WHERE month = $1', [month]);
     characters = rows[0]?.characters ?? 0;
   }
-  const reasons = {};
+  const reasons = { new: 0, revision: 0 };
   const detail = await pool.query("SELECT to_regclass('wavenet_usage_reason') IS NOT NULL AS ready");
   if (detail.rows[0]?.ready) {
     const { rows } = await pool.query('SELECT reason, characters FROM wavenet_usage_reason WHERE month = $1', [month]);
-    for (const row of rows) reasons[row.reason] = row.characters;
+    for (const row of rows) {
+      const amount = Number(row.characters);
+      reasons[row.reason] = Number.isFinite(amount) ? amount : 0;
+    }
   }
-  return { characters, reasons };
+  return { characters: Number(characters) || 0, reasons };
 }
 
 const PUBLIC_BUCKET_WARNING = 'SPACES_BUCKET allows anonymous access. The narration bucket must be private.';
