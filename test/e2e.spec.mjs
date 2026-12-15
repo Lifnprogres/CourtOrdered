@@ -958,7 +958,7 @@ test('checkout asks for the issuing state, and a blocked state hides payment', a
   await page.goto('/es/cursos/manejo-de-la-ira/');
   await page.getByRole('button', { name: /4 horas/ }).click();
   await page.getByRole('button', { name: 'Tarjeta, Apple Pay o Google Pay' }).click();
-  await expect(page.getByText('Indica el estado donde se emitió su orden judicial antes de continuar.')).toBeVisible();
+  await expect(page.getByText('Indica el estado donde se emitió tu orden judicial antes de continuar.')).toBeVisible();
   await expect(page.getByLabel('Estado donde se emitió su orden judicial')).toBeVisible();
   await expect(page.locator('input[name="state"]')).toHaveCount(0);
   await expect(page.getByLabel('Estado del tribunal')).toHaveCount(0);

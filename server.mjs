@@ -10,6 +10,7 @@ import { googleAuthEnabled, googleRequestSkipsState, mountGoogleAuth } from './g
 import { checkoutCourseTitle, coursePriceCents } from './src/pricing.mjs';
 import { isSellable, orderCanIssue, regulatedTopicSet } from './src/eligibility.mjs';
 import { courseStateDecision, normalizeCounty, normalizeStateCode, parseCourtOrder, publicAvailability, suggestStateFromHeaders, writeCourseStateRule } from './src/course-state-gate.mjs';
+import { logCourseStateRefundNeeded, paymentAccessDenied, paymentIntentReference, recordBlockedPayment, saveBlockedCourseRule, zelleReferenceTaken } from './src/course-state-enforcement.mjs';
 import { buildCertificate, publicCertificate, storedCaseNumber } from './src/certificate-public.mjs';
 import { normalizeCaseNumber } from './src/case-number.mjs';
 import { prepareRefundUpload } from './refund-upload.mjs';
@@ -333,8 +334,44 @@ app.post('/api/order/:id/tick', async (req, res, next) => {
     next(error);
   }
 });
+async function holdBlockedPayment(order, payment) {
+  if (!order || order.paid === true) return false;
+  const rules = await storage.listCourseStateRules();
+  if (!paymentAccessDenied(order, rules)) return false;
+  const recorded = recordBlockedPayment(order, payment);
+  if (recorded.changed) {
+    save();
+    logCourseStateRefundNeeded(order);
+  }
+  return true;
+}
 if(storage.middleware) app.use('/api',storage.middleware);
-app.post('/api/webhook',async(req,res)=>{try{const e=stripe.webhooks.constructEvent(req.body,req.headers['stripe-signature'],process.env.STRIPE_WEBHOOK_SECRET);if(['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(e.type)){const p=e.data.object,o=db.orders[p.metadata?.order];if(o&&o.method==='stripe'&&p.id===o.checkout&&p.payment_status==='paid'&&p.amount_total===o.amount&&p.currency==='usd'){if(!o.paid)await mailer.enqueue('payment',db.users[o.user]?.email);o.paid=true;o.paidAt??=new Date().toISOString();save()}}res.sendStatus(200)}catch{res.sendStatus(400)}});app.use('/api',async(req,res,next)=>{if(originRejected(req,{base,demo,allowedOrigins}))return err(res,'Origin not allowed',403);const token=(req.headers.cookie||'').match(/(?:^|; )co=([a-f0-9]{64})(?:;|$)/)?.[1];req.token=token;if(readsWithoutState(req)||googleRequestSkipsState(req)){req.user=null;return next()}try{req.user=await storage.resolveUser(token);next()}catch(error){next(error)}});
+app.post('/api/webhook', async (req, res) => {
+  try {
+    const event = stripe.webhooks.constructEvent(req.body, req.headers['stripe-signature'], process.env.STRIPE_WEBHOOK_SECRET);
+    if (['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(event.type)) {
+      const session = event.data.object;
+      const order = db.orders[session.metadata?.order];
+      if (order && order.method === 'stripe' && session.id === order.checkout && session.payment_status === 'paid' && session.amount_total === order.amount && session.currency === 'usd') {
+        const held = await holdBlockedPayment(order, {
+          method: 'stripe',
+          reference: paymentIntentReference(session),
+          sessionId: session.id,
+          amount: session.amount_total,
+        });
+        if (!held) {
+          if (!order.paid) await mailer.enqueue('payment', db.users[order.user]?.email);
+          order.paid = true;
+          order.paidAt ??= new Date().toISOString();
+          save();
+        }
+      }
+    }
+    res.sendStatus(200);
+  } catch {
+    res.sendStatus(400);
+  }
+});app.use('/api',async(req,res,next)=>{if(originRejected(req,{base,demo,allowedOrigins}))return err(res,'Origin not allowed',403);const token=(req.headers.cookie||'').match(/(?:^|; )co=([a-f0-9]{64})(?:;|$)/)?.[1];req.token=token;if(readsWithoutState(req)||googleRequestSkipsState(req)){req.user=null;return next()}try{req.user=await storage.resolveUser(token);next()}catch(error){next(error)}});
 mountGoogleAuth(app, { base, storage, throttle });
 app.post('/api/register',throttle,async(req,res,next)=>{try{const {name,email,password}=req.body;const e=String(email||'').trim().toLowerCase();if(!String(name||'').trim()||!/^\S+@\S+\.\S+$/.test(e)||typeof password!=='string'||password.length<8||password.length>200)return err(res,'Name, valid email and password of 8–200 characters required');if(Object.values(db.users).some(u=>u.email===e))return err(res,'Account already exists');const salt=crypto.randomBytes(16).toString('hex'),u={id:uid(),name:String(name).trim().slice(0,120),email:e,salt,password:hash(password,salt),admin:false};db.users[u.id]=u;await mailer.enqueue('welcome',u.email);save();await issueLogin(req,res,u)}catch(error){if(!res.headersSent)next(error)}});const resetMessage = emailOn => emailOn
   ? 'If an account exists for that email, we sent password reset instructions. The link expires in one hour and can be used once.'
@@ -460,7 +497,7 @@ const queueZelleReceipt=async order=>{
 if(!c.demo&&method==='zelle'){
   paymentEmail=String(req.body.acceptance?.paymentEmail??'').trim();
   if(paymentEmail.length>254||!/^\S+@\S+\.\S+$/.test(paymentEmail))return err(res,'Enter a valid email for the Zelle payment request');
-  const pending=Object.values(db.orders).find(o=>o.user===req.user.id&&o.course.id===c.id&&o.method==='zelle'&&!o.paid);
+  const pending=Object.values(db.orders).find(o=>o.user===req.user.id&&o.course.id===c.id&&o.method==='zelle'&&!o.paid&&o.cancelReason!=='course_state_blocked');
   if(pending){
     courtOrder=await enforceCourtOrder(req,res,c.id);if(!courtOrder)return;
     pending.courtOrderState=courtOrder.state;pending.courtOrderCounty=courtOrder.county||null;
@@ -525,11 +562,14 @@ app.post('/api/order/:id/paypal-confirm',async(req,res)=>{
   try {
     const capture=await paypal.capture(o);
     if(capture){
-      o.paid=true;
-      o.paidAt=new Date().toISOString();
-      o.paypalCapture=capture;
-      save();
-      await mailer.enqueue('payment',req.user.email);
+      const held=await holdBlockedPayment(o,{method:'paypal',reference:String(capture),amount:o.amount});
+      if(!held){
+        o.paid=true;
+        o.paidAt=new Date().toISOString();
+        o.paypalCapture=capture;
+        save();
+        await mailer.enqueue('payment',req.user.email);
+      }
     }
     res.json(state(o));
   }catch{err(res,'PayPal confirmation unavailable. Check payment status again.',503)}
@@ -566,13 +606,18 @@ app.get('/api/admin/course-state-rules', async (req, res, next) => {
 });
 app.post('/api/admin/course-state-rules', async (req, res, next) => {
   try {
-    const result = await writeCourseStateRule(req.body, {
-      courses: db.courses,
-      readCourse: courseId => storage.readAdminCourse(courseId),
-      saveRule: rule => storage.saveCourseStateRule({
-        ...rule,
-        updatedBy: typeof req.user?.id === 'string' ? req.user.id.slice(0, 80) : null,
+    const result = await saveBlockedCourseRule(req.body, {
+      writeRule: body => writeCourseStateRule(body, {
+        courses: db.courses,
+        readCourse: courseId => storage.readAdminCourse(courseId),
+        saveRule: rule => storage.saveCourseStateRule({
+          ...rule,
+          updatedBy: typeof req.user?.id === 'string' ? req.user.id.slice(0, 80) : null,
+        }),
       }),
+      orders: db.orders,
+      expireSession: stripe ? sessionId => stripe.checkout.sessions.expire(sessionId) : null,
+      save,
     });
     if (result.error) return err(res, result.error);
     res.json(result);
@@ -847,7 +892,7 @@ app.post('/api/admin/course/approve', async (req, res, next) => {
 app.post('/api/admin/zelle-request-sent',async(req,res,next)=>{
   try {
     const order=db.orders[req.body.id];
-    if(!zelleEnabled||!order||order.method!=='zelle'||order.paid) return err(res,'Pending Zelle order required');
+    if(!zelleEnabled||!order||order.method!=='zelle'||order.paid||order.cancelReason==='course_state_blocked') return err(res,'Pending Zelle order required');
     order.paymentEmail??=db.users[order.user]?.email;
     if(!order.paymentEmail) return err(res,'Customer email unavailable');
     if(!order.zelleRequestSentAt){
@@ -860,7 +905,7 @@ app.post('/api/admin/zelle-request-sent',async(req,res,next)=>{
     if (!res.headersSent) next(error);
   }
 });
-app.post('/api/admin/confirm',async(req,res,next)=>{try{const o=db.orders[req.body.id];if(!zelleEnabled||!o||o.method!=='zelle'||o.paid||!String(req.body.reference||'').trim())return err(res,'Valid pending Zelle order and bank reference required');const ref=String(req.body.reference).trim().slice(0,200);if(Object.values(db.orders).some(x=>x.id!==o.id&&x.method==='zelle'&&x.paid&&x.reference===ref))return err(res,'Bank reference already used',409);o.paymentCode??=o.reference;o.paid=true;o.paidAt??=new Date().toISOString();o.reference=ref;o.confirmedBy=req.user.id;await mailer.enqueue('payment',db.users[o.user]?.email);save();res.json({ok:true})}catch(error){if(!res.headersSent)next(error)}});
+app.post('/api/admin/confirm',async(req,res,next)=>{try{const o=db.orders[req.body.id];if(!zelleEnabled||!o||o.method!=='zelle'||o.paid||!String(req.body.reference||'').trim())return err(res,'Valid pending Zelle order and bank reference required');const ref=String(req.body.reference).trim().slice(0,200);if(zelleReferenceTaken(db.orders,o.id,ref))return err(res,'Bank reference already used',409);const held=await holdBlockedPayment(o,{method:'zelle',reference:ref,amount:o.amount});if(held)return res.json({ok:true,refundNeeded:true});o.paymentCode??=o.reference;o.paid=true;o.paidAt??=new Date().toISOString();o.reference=ref;o.confirmedBy=req.user.id;await mailer.enqueue('payment',db.users[o.user]?.email);save();res.json({ok:true})}catch(error){if(!res.headersSent)next(error)}});
 app.post('/api/admin/refund',(req,res)=>{const o=db.orders[req.body.id],reference=String(req.body.reference||'').trim();if(!o||o.refund?.status!=='requested'||!reference)return err(res,'Pending request and actual refund transaction reference required');o.refund={...o.refund,status:'refunded',reference:reference.slice(0,200),amount:o.amount,refundedAt:new Date().toISOString(),by:req.user.id};save();res.json({ok:true})});
 app.use('/api',(req,res)=>err(res,'API endpoint not found',404));
 app.use('/api', handleApiError);
