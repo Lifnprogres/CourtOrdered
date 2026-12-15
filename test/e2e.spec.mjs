@@ -444,6 +444,46 @@ test('regulated stubs stay not offered and other planned topics say coming soon'
   await expect(page.locator('.catalog-topic').getByText('Aún no se ofrece.', { exact: true })).toHaveCount(1);
 });
 
+test('withdrawn DUI awareness says coming soon and anger management stays buyable', async ({ page }) => {
+  const catalog = await page.request.get('/api/catalog');
+  const courses = await catalog.json();
+  expect(courses.find(course => course.id === 'course-dui-awareness-4h')).toMatchObject({ sellable: false, priceCents: 400, hours: 4 });
+  expect(courses.find(course => course.id === 'anger-4').sellable).toBe(true);
+  expect(courses.some(course => course.id === 'course-victim-impact-4h')).toBe(false);
+  expect(courses.some(course => course.id === 'course-ebike-escooter-safety-2h')).toBe(false);
+  expect(courses.some(course => course.id === 'course-child-abuse-prevention-2h')).toBe(false);
+
+  await page.goto('/');
+  await page.locator('input[type="search"]').first().fill('DUI/DWI Awareness (Education Only)');
+  const tile = page.getByRole('button', { name: /DUI\/DWI Awareness \(Education Only\)/ });
+  await expect(tile).toContainText('Coming soon');
+  await tile.click();
+  const topic = page.locator('.catalog-topic');
+  await expect(page.locator('#topic-title')).toHaveText('DUI/DWI Awareness (Education Only)');
+  await expect(topic.getByText('Coming soon', { exact: true })).toBeVisible();
+  await expect(topic.getByText('Not offered yet.')).toHaveCount(0);
+  await expect(topic.getByRole('button', { name: /Card, Apple Pay or Google Pay|Enroll with Zelle|Pay with PayPal/ })).toHaveCount(0);
+  await expect(topic.locator('.enroll-total-price, .duration-card')).toHaveCount(0);
+  await expect(topic.getByText('$4.00')).toHaveCount(0);
+
+  await page.goto('/es/');
+  await page.locator('input[type="search"]').first().fill('DUI/DWI');
+  const tileEs = page.getByRole('button', { name: /Concientización sobre DUI\/DWI \(solo educación\)/ });
+  await expect(tileEs).toContainText('Próximamente');
+  await tileEs.click();
+  const topicEs = page.locator('.catalog-topic');
+  await expect(page.locator('#topic-title')).toHaveText('Concientización sobre DUI/DWI (solo educación)');
+  await expect(topicEs.getByText('Próximamente', { exact: true })).toBeVisible();
+  await expect(topicEs.getByText('Aún no se ofrece.')).toHaveCount(0);
+  await expect(topicEs.getByRole('button', { name: /Tarjeta|Zelle|PayPal/ })).toHaveCount(0);
+
+  await page.goto('/courses/anger-management/');
+  await expect(page.locator('#topic-title')).toHaveText('Anger Management');
+  await expect(page.getByRole('button', { name: 'Card, Apple Pay or Google Pay' })).toBeVisible();
+  await expect(page.getByText('$4.00').first()).toBeVisible();
+  await expect(page.getByText('Coming soon', { exact: true })).toHaveCount(0);
+});
+
 test('spanish anger topic page has no leftover English course chrome', async ({ page }) => {
   await page.goto('/es/cursos/manejo-de-la-ira/');
   await expect(page.locator('#topic-title')).toHaveText('Manejo de la ira');

@@ -34,7 +34,7 @@ export function e2eServerEnv(source, extra = {}) {
     STRIPE_SECRET_KEY: 'sk_test_51234567890',
     STRIPE_WEBHOOK_SECRET: 'whsec_test',
     ENABLE_OFFICIAL_CERTIFICATES: 'true',
-    APPROVED_CERTIFICATE_COURSES: 'anger-4,anger-8',
+    APPROVED_CERTIFICATE_COURSES: 'anger-4,anger-8,course-dui-awareness-4h',
     NODE_ENV: 'test',
     ...extra,
   };

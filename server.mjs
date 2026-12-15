@@ -10,7 +10,8 @@ import { googleAuthEnabled, googleRequestSkipsState, mountGoogleAuth } from './g
 import { checkoutCourseTitle, coursePriceCents } from './src/pricing.mjs';
 import { isSellable, orderCanIssue, regulatedTopicSet } from './src/eligibility.mjs';
 import { courseStateDecision, normalizeCounty, normalizeStateCode, parseCourtOrder, publicAvailability, suggestStateFromHeaders, writeCourseStateRule } from './src/course-state-gate.mjs';
-import { applyCourseStateBlock, customerCourseStateBlock, logCourseStateRefundNeeded, paymentAccessDenied, paymentIntentReference, recordBlockedPayment, zelleReferenceTaken } from './src/course-state-enforcement.mjs';
+import { applyCourseStateBlock, customerComingSoon, customerCourseStateBlock, logCourseStateRefundNeeded, logWithdrawnRefundNeeded, paymentAccessDenied, paymentIntentReference, recordBlockedPayment, unpaidSaleWithdrawn, withdrawUnsellableOpenOrders, WITHDRAWN_SALE_REASON, zelleReferenceTaken } from './src/course-state-enforcement.mjs';
+import { isWithdrawnCourse } from './src/unsellable-courses.mjs';
 import { buildCertificate, publicCertificate, storedCaseNumber } from './src/certificate-public.mjs';
 import { normalizeCaseNumber } from './src/case-number.mjs';
 import { prepareRefundUpload } from './refund-upload.mjs';
@@ -336,12 +337,14 @@ app.post('/api/order/:id/tick', async (req, res, next) => {
 });
 async function holdBlockedPayment(order, payment) {
   if (!order || order.paid === true) return false;
-  const rules = await storage.listCourseStateRules();
-  if (!paymentAccessDenied(order, rules)) return false;
-  const recorded = recordBlockedPayment(order, payment);
+  const withdrawn = unpaidSaleWithdrawn(order);
+  const rules = withdrawn ? [] : await storage.listCourseStateRules();
+  if (!withdrawn && !paymentAccessDenied(order, rules)) return false;
+  const recorded = recordBlockedPayment(order, withdrawn ? { ...payment, cancelReason: WITHDRAWN_SALE_REASON } : payment);
   if (recorded.changed) {
     save();
-    logCourseStateRefundNeeded(order);
+    if (order.cancelReason === WITHDRAWN_SALE_REASON) logWithdrawnRefundNeeded(order);
+    else logCourseStateRefundNeeded(order);
   }
   return true;
 }
@@ -521,6 +524,13 @@ function state(o, viewer) {
   if (block) {
     return {
       id: o.id, paid: false, method: o.method, courseStateBlocked: true, courtOrderState: block.courtOrderState,
+      index: o.index, elapsed: o.elapsed, required: required(o), cert: publicCertificate(o.cert),
+      caseNumber: storedCaseNumber(o.caseNumber), completed: completed(o), course,
+    };
+  }
+  if (customerComingSoon(o)) {
+    return {
+      id: o.id, paid: false, method: o.method, comingSoon: true,
       index: o.index, elapsed: o.elapsed, required: required(o), cert: publicCertificate(o.cert),
       caseNumber: storedCaseNumber(o.caseNumber), completed: completed(o), course,
     };
@@ -915,7 +925,7 @@ app.post('/api/admin/course/approve', async (req, res, next) => {
 app.post('/api/admin/zelle-request-sent',async(req,res,next)=>{
   try {
     const order=db.orders[req.body.id];
-    if(!zelleEnabled||!order||order.method!=='zelle'||order.paid||order.cancelReason==='course_state_blocked') return err(res,'Pending Zelle order required');
+    if(!zelleEnabled||!order||order.method!=='zelle'||order.paid||order.cancelReason==='course_state_blocked'||order.cancelReason===WITHDRAWN_SALE_REASON||isWithdrawnCourse(order.course?.id)) return err(res,'Pending Zelle order required');
     order.paymentEmail??=db.users[order.user]?.email;
     if(!order.paymentEmail) return err(res,'Customer email unavailable');
     if(!order.zelleRequestSentAt){
@@ -1036,6 +1046,13 @@ app.get('*', (_req, res) => {
 });
 app.use(handleServerError);
 await loadPublicCatalog().catch(()=>console.warn('Catalog warmup unavailable'));
+try {
+  await withdrawUnsellableOpenOrders(fn => storage.change(fn), {
+    expireSession: stripe ? sessionId => stripe.checkout.sessions.expire(sessionId) : undefined,
+  });
+} catch (error) {
+  console.error('Unsellable order cancellation failed', apiErrorLogFields(error));
+}
 app.listen(process.env.PORT||3001,()=>{
   mailer.start();
   void storage.purgeFailedEmails?.().catch(error => {
