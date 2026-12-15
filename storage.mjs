@@ -903,7 +903,7 @@ export async function createStorage(file, initial, command, options = {}) {
   let profilesBackfilled = false;
   let profileBackfillSettled = false;
   let courseLibrary = 'snapshot';
-  if (command === 'wavenet') {
+  if (command === 'wavenet' || command === 'wavenet-status' || command === 'wavenet-migrate') {
     await ensureCourseSchema(text => pool.query(text));
     const found = await readPool.query(`SELECT course_library FROM ${table} WHERE id = 1`);
     if (!found.rowCount) throw new Error('Initialize or import PostgreSQL before starting CourtOrdered');

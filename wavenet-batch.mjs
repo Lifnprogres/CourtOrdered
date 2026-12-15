@@ -1,12 +1,51 @@
 import { createHash } from 'node:crypto';
+import { pipeline } from 'node:stream/promises';
 import { setTimeout as delay } from 'node:timers/promises';
+import { createAudioStore } from './audio-store.mjs';
 import { configureChirpAudio } from './chirp-audio.mjs';
 import { narrationSegments } from './src/chirp-narration.mjs';
 
-function track(lesson) {
-  const text = lesson.narrationScript?.trim() || lesson.text?.trim() || '';
+export const WAVENET_MONTHLY_CEILING = 3_600_000;
+const TRIAL_CACHE_MS = 30_000;
+const trialReady = new Map();
+const regulatedCourse = /domestic violence|\bdv\b|dui|dwi|substance abuse|alcohol awareness/i;
+
+export function clearTrialWaveNetCache() {
+  trialReady.clear();
+}
+
+export function wavenetCap(cap) {
+  return boundedWaveNetCap(cap);
+}
+
+export function boundedWaveNetCap(cap) {
+  const value = Number(cap ?? 0);
+  if (!Number.isSafeInteger(value) || value < 0 || value > WAVENET_MONTHLY_CEILING) {
+    throw new Error('Invalid WaveNet character cap');
+  }
+  return value;
+}
+
+export function wavenetMonthBlackout(now = new Date()) {
+  const start = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
+  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
+  const time = now.getTime();
+  const day = 24 * 60 * 60 * 1000;
+  return time < start + day || time >= next - day;
+}
+
+export function narrationLengthAllowed(hours) {
+  return typeof hours === 'number' && Number.isFinite(hours) && hours >= 1 && hours <= 8;
+}
+
+export function isRegulatedNarrationCourse(course) {
+  return regulatedCourse.test(`${course?.category || ''} ${course?.id || ''}`);
+}
+
+export function waveNetTrack(lesson) {
+  const text = lesson?.narrationScript?.trim() || lesson?.text?.trim() || '';
   const digest = createHash('sha256').update('en-US-Wavenet-F\n' + text).digest('hex');
-  return { text, file: 'wavenet-' + digest + '.mp3' };
+  return { text, file: 'wavenet-' + digest + '.mp3', lesson };
 }
 
 function waveNetSegments(transcript) {
@@ -23,68 +62,174 @@ function waveNetSegments(transcript) {
   return segments;
 }
 
-export async function availableTrialWaveNet(pool, lessons, index) {
-  if (!pool || !lessons[index]) return null;
-  const tracks = lessons.map(track);
-  if (tracks.some(item => !item.text)) return null;
-  const { rows: [result] } = await pool.query("SELECT to_regclass('course_mp3') IS NOT NULL AS ready");
-  if (!result.ready) return null;
-  const files = [...new Set(tracks.map(item => item.file))];
-  const { rowCount } = await pool.query('SELECT 1 FROM course_mp3 WHERE file = ANY($1::text[])', [files]);
-  return rowCount === files.length ? tracks[index].file : null;
+export function narrationCharacters(course) {
+  const unique = [...new Map((course.lessons || []).map(waveNetTrack).map(item => [item.file, item])).values()];
+  return unique.reduce((sum, item) => sum + Buffer.byteLength(item.text), 0);
 }
 
-export async function runWaveNetBatch(storage, eligible, cap, trial) {
+export function prepareNarrationCourses(courses) {
+  return courses.filter(course => narrationLengthAllowed(course.hours)).sort((left, right) =>
+    left.hours - right.hours
+    || Number(isRegulatedNarrationCourse(left)) - Number(isRegulatedNarrationCourse(right))
+    || narrationCharacters(left) - narrationCharacters(right)
+    || String(left.id || '').localeCompare(String(right.id || '')));
+}
+
+export function planNarrationMonths(courses, ceiling = WAVENET_MONTHLY_CEILING) {
+  let month = 1;
+  let used = 0;
+  const placed = [];
+  for (const course of courses) {
+    const characters = narrationCharacters(course);
+    if (characters > ceiling) {
+      placed.push({ course, characters, month: null, deferred: true, ceiling });
+      continue;
+    }
+    if (used > 0 && used + characters > ceiling) {
+      month += 1;
+      used = 0;
+    }
+    used += characters;
+    placed.push({
+      course, characters, month, monthCharacters: used, ceiling,
+      regulated: isRegulatedNarrationCourse(course),
+    });
+  }
+  return placed;
+}
+
+function narrationReason(lesson, file) {
+  const current = lesson?.narration?.googleFemale;
+  return typeof current === 'string' && current !== file ? 'revision' : 'new';
+}
+
+export async function availableTrialWaveNet(store, lessons, index) {
+  if (!store || !lessons?.[index]) return null;
+  const tracks = lessons.map(waveNetTrack);
+  if (tracks.some(item => !item.text)) return null;
+  const files = [...new Set(tracks.map(item => item.file))];
+  const key = files.join('\n');
+  const hit = trialReady.get(key);
+  if (hit && hit.until > Date.now()) return tracks[index].file;
+  if (!(await store.hasAll(files))) return null;
+  trialReady.set(key, { until: Date.now() + TRIAL_CACHE_MS });
+  return tracks[index].file;
+}
+
+async function missingTracks(store, tracks) {
+  const unique = [...new Map(tracks.map(item => [item.file, item])).values()];
+  if (await store.hasAll(unique.map(item => item.file))) return [];
+  const missing = [];
+  for (const item of unique) {
+    if (!(await store.has(item.file))) missing.push(item);
+  }
+  return missing;
+}
+
+async function chargeUsage(client, month, bytes, reason) {
+  await client.query(`INSERT INTO wavenet_usage VALUES ($1, $2)
+    ON CONFLICT (month) DO UPDATE SET characters = wavenet_usage.characters + EXCLUDED.characters`, [month, bytes]);
+  await client.query(`INSERT INTO wavenet_usage_reason (month, reason, characters) VALUES ($1, $2, $3)
+    ON CONFLICT (month, reason) DO UPDATE SET characters = wavenet_usage_reason.characters + EXCLUDED.characters`, [month, reason, bytes]);
+}
+
+async function putVerified(store, file, body) {
+  let last;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      await store.put(file, body);
+      const head = await store.head(file);
+      if (head && head.size === body.length) return;
+      last = new Error('Narration object size mismatch');
+    } catch (error) {
+      last = error;
+    }
+    if (attempt < 3) await delay(attempt * 200);
+  }
+  throw last;
+}
+
+export async function runWaveNetBatch(storage, eligible, cap, trial, options = {}) {
+  const limit = boundedWaveNetCap(cap);
+  const log = options.log || (line => console.log(line));
+  const now = options.now || (() => new Date());
   const courses = trial ? [trial] : await eligibleCourses(storage, eligible);
-  if (cap === 0) {
-    for (const course of courses) {
-      const unique = [...new Map(course.lessons.map(track).map(item => [item.file, item])).values()];
-      const characters = unique.reduce((sum, item) => sum + Buffer.byteLength(item.text), 0);
-      console.log(JSON.stringify({ course: course.title, hours: course.hours, characters }));
+  if (limit === 0) {
+    for (const item of planNarrationMonths(courses)) {
+      log(JSON.stringify({
+        course: item.course.title, id: item.course.id, hours: item.course.hours,
+        characters: item.characters, regulated: item.regulated === true,
+        month: item.month, monthCharacters: item.monthCharacters || 0,
+        ceiling: WAVENET_MONTHLY_CEILING, deferred: item.deferred || undefined,
+      }));
     }
     return;
   }
+  if (wavenetMonthBlackout(now())) throw new Error('WaveNet batch is paused during the first and last 24 hours of the UTC month');
   if (!storage.pool) throw new Error('Saved narration requires PostgreSQL');
-  const synthesize = configureChirpAudio({ ...process.env, GOOGLE_TTS_DAILY_CHARACTER_LIMIT: String(Math.max(3000, cap)) }, { waveNet: true });
+  const store = options.store || createAudioStore(process.env, { pool: storage.pool, readPool: storage.readPool || storage.pool });
+  const synthesize = options.synthesize || configureChirpAudio(
+    { ...process.env, GOOGLE_TTS_DAILY_CHARACTER_LIMIT: String(Math.max(3000, limit)) },
+    { waveNet: true },
+  );
   const client = await storage.pool.connect();
   try {
     const { rows: [lock] } = await client.query('SELECT pg_try_advisory_lock(721514) AS acquired');
     if (!lock.acquired) throw new Error('Another narration batch is running');
     await client.query(`CREATE TABLE IF NOT EXISTS course_mp3 (file text PRIMARY KEY, audio bytea NOT NULL);
-      CREATE TABLE IF NOT EXISTS wavenet_usage (month text PRIMARY KEY, characters integer NOT NULL)`);
-    const month = new Date().toISOString().slice(0, 7);
+      CREATE TABLE IF NOT EXISTS wavenet_usage (month text PRIMARY KEY, characters integer NOT NULL);
+      CREATE TABLE IF NOT EXISTS wavenet_usage_reason (
+        month text NOT NULL, reason text NOT NULL, characters integer NOT NULL, PRIMARY KEY (month, reason))`);
+    const month = now().toISOString().slice(0, 7);
     const { rows } = await client.query('SELECT characters FROM wavenet_usage WHERE month = $1', [month]);
     let used = rows[0]?.characters ?? 0;
-    const known = new Set((await client.query('SELECT file FROM course_mp3')).rows.map(row => row.file));
-    for (const course of courses) {
-      const tracks = course.lessons.map(track);
-      if (!tracks.length || tracks.some(item => !item.text)) continue;
-      const missing = [...new Map(tracks.filter(item => !known.has(item.file)).map(item => [item.file, item])).values()];
-      const characters = missing.reduce((sum, item) => sum + Buffer.byteLength(item.text), 0);
-      if (used + characters > cap && missing.length) {
-        console.log(JSON.stringify({ deferred: course.title, characters, batchUsage: used }));
-        break;
-      }
-      // Reserve even failed requests, since a timeout can still consume allowance.
-      for (const item of missing) {
-        if (new Date().toISOString().slice(0, 7) !== month) throw new Error('Billing month changed. Recheck the allowance.');
-        const chunks = [];
-        for (const text of waveNetSegments(item.text)) {
-          await client.query(`INSERT INTO wavenet_usage VALUES ($1, $2)
-            ON CONFLICT (month) DO UPDATE SET characters = wavenet_usage.characters + EXCLUDED.characters`, [month, Buffer.byteLength(text)]);
-          used += Buffer.byteLength(text);
-          chunks.push(await synthesize(text, 'en', 'F'));
+    const reasons = { new: 0, revision: 0 };
+    try {
+      for (const course of courses) {
+        const tracks = course.lessons.map(waveNetTrack);
+        if (!tracks.length || tracks.some(item => !item.text)) continue;
+        const missing = await missingTracks(store, tracks);
+        const characters = missing.reduce((sum, item) => sum + Buffer.byteLength(item.text), 0);
+        if (used + characters > limit && missing.length) {
+          log(JSON.stringify({ deferred: course.title, characters, batchUsage: used }));
+          break;
         }
-        await client.query('INSERT INTO course_mp3 VALUES ($1, $2)', [item.file, Buffer.concat(chunks)]);
-        known.add(item.file);
+        let failed = false;
+        for (const item of missing) {
+          if (now().toISOString().slice(0, 7) !== month) throw new Error('Billing month changed. Recheck the allowance.');
+          const reason = narrationReason(item.lesson, item.file);
+          const chunks = [];
+          for (const text of waveNetSegments(item.text)) {
+            const bytes = Buffer.byteLength(text);
+            await chargeUsage(client, month, bytes, reason);
+            used += bytes;
+            reasons[reason] += bytes;
+            chunks.push(await synthesize(text, 'en', 'F'));
+          }
+          try {
+            await putVerified(store, item.file, Buffer.concat(chunks));
+          } catch {
+            log(JSON.stringify({ putFailed: course.title, file: item.file }));
+            failed = true;
+            break;
+          }
+        }
+        if (failed) continue;
+        if (trial) {
+          log(JSON.stringify({ published: trial.title, characters, batchUsage: used }));
+          break;
+        }
+        const published = await retryCourseWrite(() => storage.attachGoogleNarration(course, tracks.map(item => item.file)));
+        log(JSON.stringify(published
+          ? { published: course.title, characters, batchUsage: used }
+          : { changedDuringGeneration: course.title, batchUsage: used }));
       }
-      if (trial) {
-        console.log(JSON.stringify({ published: trial.title, characters, batchUsage: used }));
-        break;
+    } finally {
+      const ledger = { month, characters: used, reasons, ceiling: WAVENET_MONTHLY_CEILING };
+      log(JSON.stringify({ ledger }));
+      if (typeof store.writeLedger === 'function') {
+        await store.writeLedger(ledger).catch(() => log(JSON.stringify({ ledgerWriteFailed: true })));
       }
-      const published = await retryCourseWrite(() => storage.attachGoogleNarration(course, tracks.map(item => item.file)));
-      if (published) console.log(JSON.stringify({ published: course.title, characters, batchUsage: used }));
-      else console.log(JSON.stringify({ changedDuringGeneration: course.title, batchUsage: used }));
     }
   } finally {
     await client.query('SELECT pg_advisory_unlock(721514)').catch(() => {});
@@ -96,7 +241,7 @@ async function eligibleCourses(storage, eligible) {
   const catalog = await storage.readCatalog();
   const ids = Object.entries(catalog).filter(([, course]) => eligible(course)).map(([id]) => id);
   const courses = await storage.readCourses(ids);
-  return courses.filter(eligible).sort((a, b) => a.hours - b.hours || a.title.localeCompare(b.title));
+  return prepareNarrationCourses(courses.filter(eligible));
 }
 
 async function retryCourseWrite(update) {
@@ -110,17 +255,103 @@ async function retryCourseWrite(update) {
   }
 }
 
-export async function sendWaveNetTrack(pool, file, req, res) {
-  const { rows } = await pool.query('SELECT audio FROM course_mp3 WHERE file = $1', [file]);
-  const audio = rows[0]?.audio;
-  if (!audio) return res.sendStatus(404);
+export async function sendWaveNetTrack(store, file, req, res) {
+  const result = await store.stream(file, req.headers?.range);
+  if (!result) return res.sendStatus(404);
   res.type('audio/mpeg').set('Accept-Ranges', 'bytes');
-  const ranges = req.range(audio.length);
-  if (ranges === -1) return res.set('Content-Range', 'bytes */' + audio.length).sendStatus(416);
-  if (Array.isArray(ranges) && ranges.length === 1 && ranges.type === 'bytes') {
-    const { start, end } = ranges[0];
-    res.set('Content-Range', `bytes ${start}-${end}/${audio.length}`);
-    return res.status(206).send(audio.subarray(start, end + 1));
+  if (result.status === 416) return res.set('Content-Range', 'bytes */' + result.size).sendStatus(416);
+  if (result.status === 206) {
+    res.status(206).set('Content-Range', `bytes ${result.start}-${result.end}/${result.size}`);
+    res.set('Content-Length', String(result.end - result.start + 1));
+  } else if (!Buffer.isBuffer(result.body)) {
+    res.set('Content-Length', String(result.size));
   }
-  return res.send(audio);
+  if (Buffer.isBuffer(result.body)) return res.send(result.body);
+  await pipeline(result.body, res);
+}
+
+export async function respondOrderAudio(req, res, next, { order, store, sendFile }) {
+  const voice = req.params.voice;
+  if (!order?.paid || !['female', 'male', 'googleFemale'].includes(voice)) {
+    return res.status(404).json({ error: 'Audio unavailable' });
+  }
+  const lesson = order.course.lessons[order.index];
+  const file = (req.query.lang === 'es' ? lesson?.es : lesson)?.narration?.[voice];
+  if (typeof file !== 'string' || !/^[a-zA-Z0-9_-]+\.(mp3|m4a|wav)$/.test(file)) {
+    return res.status(404).json({ error: 'Audio unavailable' });
+  }
+  if (/^wavenet-[a-f0-9]{64}\.mp3$/.test(file)) return sendWaveNetTrack(store, file, req, res).catch(next);
+  return sendFile(file);
+}
+
+export async function respondTrialWaveNet(req, res, next, { lessons, store }) {
+  const index = Number(req.params.index);
+  if (!Number.isInteger(index) || index < 0 || req.query.lang === 'es' || !lessons?.[index]) {
+    return res.status(404).json({ error: 'Audio unavailable' });
+  }
+  try {
+    const file = await availableTrialWaveNet(store, lessons, index);
+    if (!file) return res.status(404).json({ error: 'Audio unavailable' });
+    await sendWaveNetTrack(store, file, req, res);
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function monthLedger(pool, month) {
+  const usage = await pool.query("SELECT to_regclass('wavenet_usage') IS NOT NULL AS ready");
+  let characters = 0;
+  if (usage.rows[0]?.ready) {
+    const { rows } = await pool.query('SELECT characters FROM wavenet_usage WHERE month = $1', [month]);
+    characters = rows[0]?.characters ?? 0;
+  }
+  const reasons = {};
+  const detail = await pool.query("SELECT to_regclass('wavenet_usage_reason') IS NOT NULL AS ready");
+  if (detail.rows[0]?.ready) {
+    const { rows } = await pool.query('SELECT reason, characters FROM wavenet_usage_reason WHERE month = $1', [month]);
+    for (const row of rows) reasons[row.reason] = row.characters;
+  }
+  return { characters, reasons };
+}
+
+export async function runWaveNetStatus(storage, store, options = {}) {
+  const log = options.log || (line => console.log(line));
+  const pool = storage.readPool || storage.pool;
+  if (!pool) throw new Error('WaveNet status requires PostgreSQL');
+  const month = (options.now || (() => new Date()))().toISOString().slice(0, 7);
+  const ledger = await monthLedger(pool, month);
+  const stored = await store.stats();
+  log(JSON.stringify({ month, characters: ledger.characters, reasons: ledger.reasons, files: stored.files, bytes: stored.bytes }));
+}
+
+export async function runWaveNetMigrate(storage, store, options = {}) {
+  const log = options.log || (line => console.log(line));
+  const pool = storage.readPool || storage.pool;
+  if (!pool) throw new Error('WaveNet migrate requires PostgreSQL');
+  if (!store || store.kind === 'db') throw new Error('Set AUDIO_STORE=spaces before migrating narration');
+  const ready = await pool.query("SELECT to_regclass('course_mp3') IS NOT NULL AS ready");
+  if (!ready.rows[0]?.ready) {
+    log(JSON.stringify({ files: 0, bytes: 0 }));
+    return;
+  }
+  const { rows } = await pool.query('SELECT file, octet_length(audio)::bigint AS bytes FROM course_mp3 ORDER BY file');
+  const bytes = rows.reduce((sum, row) => sum + Number(row.bytes), 0);
+  if (options.dryRun) {
+    log(JSON.stringify({ files: rows.length, bytes }));
+    return;
+  }
+  for (const row of rows) {
+    const size = Number(row.bytes);
+    const head = await store.head(row.file);
+    if (head && head.size === size) {
+      log(JSON.stringify({ file: row.file, bytes: size, skipped: true }));
+      continue;
+    }
+    const { rows: [audioRow] } = await pool.query('SELECT audio FROM course_mp3 WHERE file = $1', [row.file]);
+    const audio = Buffer.isBuffer(audioRow?.audio) ? audioRow.audio : Buffer.from(audioRow.audio);
+    await store.put(row.file, audio);
+    const verified = await store.head(row.file);
+    if (!verified || verified.size !== audio.length) throw new Error('Narration migrate size mismatch');
+    log(JSON.stringify({ file: row.file, bytes: audio.length }));
+  }
 }
