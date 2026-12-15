@@ -409,6 +409,7 @@ function App() {
   const [register, setRegister] = useState(false);
   const [pending, setPending] = useState(null);
   const [blockedCourseIds, setBlockedCourseIds] = useState([]);
+  const [gateState, setGateState] = useState('');
   const [courtDraft, setCourtDraft] = useState({ state: '', county: '' });
   const [draftBlocked, setDraftBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -539,6 +540,7 @@ function App() {
   useEffect(() => {
     if (!me) {
       setBlockedCourseIds([]);
+      setGateState('');
       setCourtDraft({ state: '', county: '' });
       setDraftBlocked(false);
       return undefined;
@@ -546,6 +548,7 @@ function App() {
     let cancelled = false;
     api('course-availability').then(data => {
       if (cancelled || !data) return;
+      setGateState(data.state || '');
       setBlockedCourseIds(Array.isArray(data.blockedCourseIds) ? data.blockedCourseIds : []);
       setCourtDraft(current => {
         if (data.state) return { state: data.state, county: data.county || '' };
@@ -992,7 +995,7 @@ function App() {
       onSignOut={() => run(async () => { await api('logout', {}); clearStoredCheckout(); setMe(null); setOrders([]); setOrder(null); setThreads([]); setStaffThreads([]); setStaff(null); setPending(null); browse(); })} />}
     {loadingPortal && <p className="container" role="status">{t('Loading your account…')}</p>}
     {message && <div className="design-error no-print" role="alert">{t(message)} {retry && <button className="btn-secondary" onClick={() => run(retry, true)}>{t('Try again')}</button>}</div>}
-    {(page === 'catalog' || page === 'courses') && !showNotFound && <main>{route.pending ? <section className="container section-block"><h1>{locale === 'es' ? 'Cursos' : 'Courses'}</h1><p role="status">{locale === 'es' ? 'Cargando los cursos…' : 'Loading courses…'}</p></section> : catalogStatus === 'ready' || catalog.length > 0 ? <Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} resumeOrder={resumeOrder && clientOrder(resumeOrder)} onResume={() => run(() => openOrder(resumeOrder.id), true)} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} onOpenPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })} onApplyForHelp={applyForHelp} onRequestCustomHours={requestCustomHours} onOpenPolicy={openPublic} activeTopic={pathTopicName} onOpenTopic={openTopicByName} onBrowseTopics={openCourses} coursesPath={locale === 'es' ? '/es/cursos/' : '/courses/'} view={page === 'courses' ? 'index' : 'home'} href={href} blockedCourseIds={blockedCourseIds} courtOrderState={me?.courtOrderState || ''} /> : <section className="container section-block">
+    {(page === 'catalog' || page === 'courses') && !showNotFound && <main>{route.pending ? <section className="container section-block"><h1>{locale === 'es' ? 'Cursos' : 'Courses'}</h1><p role="status">{locale === 'es' ? 'Cargando los cursos…' : 'Loading courses…'}</p></section> : catalogStatus === 'ready' || catalog.length > 0 ? <Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} resumeOrder={resumeOrder && clientOrder(resumeOrder)} onResume={() => run(() => openOrder(resumeOrder.id), true)} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} onOpenPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })} onApplyForHelp={applyForHelp} onRequestCustomHours={requestCustomHours} onOpenPolicy={openPublic} activeTopic={pathTopicName} onOpenTopic={openTopicByName} onBrowseTopics={openCourses} coursesPath={locale === 'es' ? '/es/cursos/' : '/courses/'} view={page === 'courses' ? 'index' : 'home'} href={href} blockedCourseIds={blockedCourseIds} courtOrderState={gateState || me?.courtOrderState || ''} /> : <section className="container section-block">
       <h1>{locale === 'es' ? 'Cursos' : 'Courses'}</h1>
       {catalogStatus === 'loading' ? <p role="status">{locale === 'es' ? 'Cargando los cursos…' : 'Loading courses…'}</p> : <>
         <p role="alert">{locale === 'es' ? 'No pudimos cargar los cursos en este momento.' : 'We couldn’t load the courses right now.'}</p>

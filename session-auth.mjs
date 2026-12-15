@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { normalizeCounty, normalizeStateCode } from './src/course-state-gate.mjs';
 
 export const sessionLifetimeMs = 7 * 24 * 60 * 60 * 1000;
 
@@ -44,12 +45,19 @@ export function mountLockFreeAuth(app, {
     await storage.createSession(token, user.id, Date.now() + sessionLifetimeMs);
     await storage.upsertProfile(user);
     res.cookie('co', token, cookieOptions);
-    res.json({
+    const account = {
       name: user.name,
       email: user.email,
       admin: user.admin === true,
       googleLinked: typeof user.googleSubject === 'string' && user.googleSubject.length > 0,
-    });
+    };
+    const courtOrderState = normalizeStateCode(user.courtOrderState);
+    if (courtOrderState) {
+      account.courtOrderState = courtOrderState;
+      const county = normalizeCounty(user.courtOrderCounty);
+      if (county) account.courtOrderCounty = county;
+    }
+    res.json(account);
   }
 
   app.post('/api/login', (req, res, next) => {

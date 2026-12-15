@@ -11,6 +11,17 @@
 #course-topics { scroll-margin-top: 120px; }
 .design-form { max-width: 780px; padding-block: 32px 50px; }
 .court-order-prompt { margin: 0; }
+.court-order-control {
+  box-sizing: border-box;
+  min-height: 44px;
+  height: 44px;
+}
+.course-state-remove {
+  box-sizing: border-box;
+  min-height: 44px;
+  min-width: 44px;
+  height: 44px;
+}
 .course-state-block { margin: 8px 0 0; font-weight: 650; }
 .duration-card.state-blocked { opacity: 0.72; }
 .design-form > * + *, .design-form label { display: block; margin-top: 14px; }

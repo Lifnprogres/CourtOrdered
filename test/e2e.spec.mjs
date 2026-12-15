@@ -931,6 +931,7 @@ test('checkout asks for the issuing state, and a blocked state hides payment', a
   await expect(page.getByRole('heading', { name: 'Client information & court acceptance' })).toBeVisible();
   await expect(page.getByText('Add the state where your court order was issued before you continue.')).toBeVisible();
   const statePicker = page.getByLabel('State where your court order was issued');
+  const county = page.getByLabel('County (optional)');
   await expect(statePicker).toBeVisible();
   await expect(page.locator('input[name="state"]')).toHaveCount(0);
   await expect(page.getByLabel('Court state')).toHaveCount(0);
@@ -938,8 +939,11 @@ test('checkout asks for the issuing state, and a blocked state hides payment', a
   await expect(page.getByLabel('County (optional)')).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   const box = await statePicker.boundingBox();
+  const countyBox = await county.boundingBox();
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(391);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(countyBox.height).toBeGreaterThanOrEqual(44);
   await page.setViewportSize({ width: 1280, height: 900 });
 
   const missing = await page.request.post('/api/buy', {
@@ -968,13 +972,25 @@ test('checkout asks for the issuing state, and a blocked state hides payment', a
     data: { courseId: 'anger-4', state: 'TX', status: 'blocked', reason: 'Sample internal note' },
   });
   expect(saved.ok()).toBeTruthy();
+  await page.getByRole('button', { name: 'Admin' }).click();
+  await page.getByRole('button', { name: 'Course availability' }).click();
+  const remove = page.getByRole('button', { name: 'Remove' });
+  await expect(remove).toBeVisible();
+  const removeBox = await remove.boundingBox();
+  expect(removeBox.height).toBeGreaterThanOrEqual(44);
+  expect(removeBox.width).toBeGreaterThanOrEqual(44);
+  await page.getByRole('button', { name: /Exit Admin/ }).click();
   await page.getByText('Hi, Ari!').click();
   await page.getByRole('button', { name: 'Sign out' }).click();
 
-  await signIn(page, 'state-texas@example.com');
-  await openAnger(page);
-  await page.getByRole('button', { name: /4 hours/ }).click();
+  await page.goto('/courses/anger-management/');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.locator('input[name="email"]').fill('state-texas@example.com');
+  await page.locator('input[name="password"]').fill(password);
+  await page.locator('form.card').getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: /Anger Management/ }).first().click();
   await expect(page.getByText("This course isn't available for orders from Texas.")).toBeVisible();
+  await expect(page.getByRole('button', { name: /4 hours/ })).toHaveAccessibleName(/This course isn't available for orders from Texas/);
   await expect(page.getByRole('button', { name: 'Card, Apple Pay or Google Pay' })).toHaveCount(0);
   await page.getByRole('button', { name: /8 hours/ }).click();
   await page.getByRole('button', { name: 'Card, Apple Pay or Google Pay' }).click();

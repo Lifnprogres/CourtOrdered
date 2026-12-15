@@ -127,10 +127,14 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
       {choices.length > common.length && <button className="link-action" aria-expanded={showDurations} aria-controls="duration-options" onClick={() => setShowDurations(value => !value)}>{t(showDurations ? 'Show fewer durations' : 'Show all durations')}</button>}
     </div>
     <div className="duration-track duration-grid" id="duration-options" role="group" aria-labelledby="duration-label">
-      {visible.map(course => <button key={course.id} className={'duration-card' + (selected.id === course.id ? ' selected' : '') + (course.sellable ? '' : ' unavailable') + (stateBlocked(course) ? ' state-blocked' : '')} aria-pressed={selected.id === course.id} onClick={() => setSelectedId(course.id)}>
-        <strong className="dur-hours">{course.demo ? t("Demo") : course.hours ? `${course.hours} ${locale === 'es' ? (course.hours === 1 ? 'hora' : 'horas') : (course.hours === 1 ? 'hour' : 'hours')}` : t("Hours pending")}</strong>
-        <small className="dur-meta">{stateBlocked(course) ? '' : course.sellable ? t("Available") : t("Coming soon")}</small>
-      </button>)}
+      {visible.map(course => {
+        const hoursName = course.demo ? t("Demo") : course.hours ? `${course.hours} ${locale === 'es' ? (course.hours === 1 ? 'hora' : 'horas') : (course.hours === 1 ? 'hour' : 'hours')}` : t("Hours pending");
+        const blockedName = stateBlocked(course) && courtOrderState ? blockedCourseLine(courtOrderState, locale) : '';
+        return <button key={course.id} className={'duration-card' + (selected.id === course.id ? ' selected' : '') + (course.sellable ? '' : ' unavailable') + (stateBlocked(course) ? ' state-blocked' : '')} aria-pressed={selected.id === course.id} aria-label={blockedName ? `${hoursName}. ${blockedName}` : undefined} onClick={() => setSelectedId(course.id)}>
+          <strong className="dur-hours">{hoursName}</strong>
+          <small className="dur-meta">{stateBlocked(course) ? '' : course.sellable ? t("Available") : t("Coming soon")}</small>
+        </button>;
+      })}
     </div>
     <div className="enroll-panel"><div className="enroll-info" aria-live="polite">
       {locale === 'es' && !selected.titleEs && !selectedPlanned && <p>Algunas lecciones solo están disponibles en inglés.</p>}

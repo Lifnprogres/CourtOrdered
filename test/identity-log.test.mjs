@@ -204,7 +204,7 @@ test('identity counts run on the read pool after profile backfill settles', asyn
       if (/jsonb_typeof\(snapshot/.test(text)) {
         return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
       }
-      if (text === 'BEGIN READ ONLY' || text === 'COMMIT' || text === 'ROLLBACK' || text.startsWith('SET LOCAL')) {
+      if (text === 'BEGIN' || text === 'BEGIN READ ONLY' || text === 'COMMIT' || text === 'ROLLBACK' || text.startsWith('SET LOCAL')) {
         return { rowCount: 0, rows: [] };
       }
       if (text === identityCountSql) {
@@ -278,6 +278,7 @@ function identityPool(state) {
     if (/jsonb_typeof\(snapshot/.test(text)) {
       return { rowCount: 1, rows: [{ users: 'object', sessions: 'object', courses: 'object', orders: 'object' }] };
     }
+    if (/^(BEGIN|COMMIT|ROLLBACK)( READ ONLY)?$/.test(text) || text.startsWith('SET LOCAL')) return { rowCount: 0, rows: [] };
     if (/FROM user_sessions WHERE token/.test(text)) {
       if (state.failStep === 'user_sessions') return state.reject();
       return state.session ? { rowCount: 1, rows: [state.session] } : { rowCount: 0, rows: [] };

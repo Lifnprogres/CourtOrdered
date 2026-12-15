@@ -9,7 +9,7 @@ import { applyRevisionToMap, courseReviseImmediate, dropsLiveLessons, prepareCou
 import { googleAuthEnabled, googleRequestSkipsState, mountGoogleAuth } from './google-auth.mjs';
 import { checkoutCourseTitle, coursePriceCents } from './src/pricing.mjs';
 import { isSellable, orderCanIssue, regulatedTopicSet } from './src/eligibility.mjs';
-import { courseStateDecision, normalizeCounty, normalizeStateCode, parseCourtOrder, publicAvailability, suggestStateFromHeaders } from './src/course-state-gate.mjs';
+import { courseStateDecision, courseStateRuleWriteError, normalizeCounty, normalizeStateCode, parseCourtOrder, publicAvailability, suggestStateFromHeaders } from './src/course-state-gate.mjs';
 import { buildCertificate, publicCertificate, storedCaseNumber } from './src/certificate-public.mjs';
 import { normalizeCaseNumber } from './src/case-number.mjs';
 import { prepareRefundUpload } from './refund-upload.mjs';
@@ -417,6 +417,8 @@ async function enforceCourtOrder(req, res, courseId) {
     return null;
   }
   const user = db.users?.[req.user.id];
+  // Keep the declaration when the course is blocked. The customer did state it,
+  // and the catalog uses it to hide that course on the next view.
   if (user) {
     user.courtOrderState = parsed.state;
     if (parsed.county) user.courtOrderCounty = parsed.county;
@@ -564,8 +566,13 @@ app.get('/api/admin/course-state-rules', async (req, res, next) => {
 });
 app.post('/api/admin/course-state-rules', async (req, res, next) => {
   try {
+    const problem = courseStateRuleWriteError(req.body);
+    if (problem) return err(res, problem);
+    const courseId = String(req.body.courseId).trim();
+    const known = db.courses?.[courseId] || await storage.readAdminCourse(courseId);
+    if (!known) return err(res, 'Unknown course');
     const saved = await storage.saveCourseStateRule({
-      courseId: req.body?.courseId,
+      courseId,
       state: req.body?.state,
       status: req.body?.status,
       reason: req.body?.reason,
@@ -573,7 +580,7 @@ app.post('/api/admin/course-state-rules', async (req, res, next) => {
     });
     res.json({ courseId: saved.courseId, state: saved.state, status: saved.status, reason: saved.reason });
   } catch (error) {
-    if (error?.message === 'Invalid course state rule') return err(res, error.message);
+    if (error?.message === 'Invalid course state rule' || error?.message === 'Internal note must be 500 characters or fewer') return err(res, error.message);
     next(error);
   }
 });

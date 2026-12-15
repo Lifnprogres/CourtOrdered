@@ -16,10 +16,13 @@ import {
   suggestStateFromHeaders,
 } from '../src/course-state-gate.mjs';
 import {
+  applyCourtOrderSchema,
   courtOrderProfileColumnsSql,
+  courtOrderSchemaLockSql,
   courseStateRulesTableSql,
   ensureCourtOrderSchema,
 } from '../storage.mjs';
+import { courseStateRuleWriteError } from '../src/course-state-gate.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const today = '2026-12-01';
@@ -40,6 +43,26 @@ test('an empty rule list allows every course and only an explicit block stops on
   assert.equal(parseCourtOrder({ state: 'ZZ' }).ok, false);
   assert.equal(parseCourtOrder({}).ok, false);
   assert.equal(normalizeStateCode('US-CA'), 'CA');
+  assert.equal(courseStateRuleWriteError({ courseId: 'anger-4', state: 'TX', status: 'blocked', reason: 'x'.repeat(501) }), 'Internal note must be 500 characters or fewer');
+  assert.equal(courseStateRuleWriteError({ courseId: 'anger-4', state: 'TX', status: 'blocked', reason: 'x'.repeat(500) }), '');
+});
+
+test('the court-order schema migration takes a short lock timeout', async () => {
+  const queries = [];
+  const client = {
+    async query(text) {
+      queries.push(String(text));
+      return { rows: [] };
+    },
+    release() {},
+  };
+  await applyCourtOrderSchema({ async connect() { return client; } });
+  assert.equal(queries[0], 'BEGIN');
+  assert.equal(queries[1], courtOrderSchemaLockSql);
+  assert.match(queries.join('\n'), /ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS court_order_state/);
+  assert.match(queries.join('\n'), /ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS court_order_county/);
+  assert.equal(queries.at(-1), 'COMMIT');
+  assert.doesNotMatch(queries.join('\n'), /INSERT INTO course_state_rules/);
 });
 
 test('a region header can suggest a state and an IP header cannot', () => {
@@ -212,6 +235,14 @@ test('checkout stores the declared state and rejects a blocked pair on the serve
     assert.equal(order.acceptance.state, 'TX');
     assert.equal(order.acceptance.city, 'Austin');
     assert.equal(order.user, 'buyer');
+    const loggedIn = await jsonRequest(base + '/api/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'buyer@example.com', password: 'correct-horse' }),
+    });
+    assert.equal(loggedIn.response.status, 200, loggedIn.data.error);
+    assert.equal(loggedIn.data.courtOrderState, 'TX');
+    assert.equal(loggedIn.data.courtOrderCounty, 'Travis County');
+    assert.equal(loggedIn.data.password, undefined);
     const resumed = await jsonRequest(base + '/api/buy', {
       method: 'POST', headers: { 'Content-Type': 'application/json', ...buyer },
       body: JSON.stringify({
@@ -251,6 +282,18 @@ test('checkout stores the declared state and rejects a blocked pair on the serve
     });
     assert.equal(saved.response.status, 200, saved.data.error);
     assert.equal(saved.data.reason, 'Sample internal note');
+    const unknown = await jsonRequest(base + '/api/admin/course-state-rules', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...admin },
+      body: JSON.stringify({ courseId: 'not-a-course', state: 'TX', status: 'blocked', reason: 'Sample internal note' }),
+    });
+    assert.equal(unknown.response.status, 400);
+    assert.equal(unknown.data.error, 'Unknown course');
+    const tooLong = await jsonRequest(base + '/api/admin/course-state-rules', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...admin },
+      body: JSON.stringify({ courseId: 'anger-8', state: 'TX', status: 'blocked', reason: 'x'.repeat(501) }),
+    });
+    assert.equal(tooLong.response.status, 400);
+    assert.equal(tooLong.data.error, 'Internal note must be 500 characters or fewer');
     const rules = JSON.parse(fs.readFileSync(path.join(dir, 'course-state-rules.json'), 'utf8'));
     assert.equal(rules.length, 1);
     assert.equal(rules[0].status, 'blocked');

@@ -27,7 +27,7 @@ import {
 import { apiErrorLogFields } from './api-error.mjs';
 import { readRulesFile, removeRule, rulesFileFor, upsertRuleList, writeRulesFile } from './course-state-rules.mjs';
 import { bigRowReadLimit, createBigRowGate } from './big-row-read.mjs';
-import { normalizeCounty, normalizeStateCode, normalizeStoredRule } from './src/course-state-gate.mjs';
+import { courseStateRuleWriteError, normalizeCounty, normalizeStateCode, normalizeStoredRule } from './src/course-state-gate.mjs';
 import { googleRequestSkipsState } from './google-auth.mjs';
 import {
   bigRowWaitSnapshot,
@@ -369,9 +369,28 @@ export const courtOrderProfileUpdateSql = `UPDATE user_profiles
       updated_at = now()
   WHERE user_id = $1`;
 
+export const courtOrderSchemaLockSql = "SET LOCAL lock_timeout = '5s'";
+
 export async function ensureCourtOrderSchema(query) {
   await query(courseStateRulesTableSql);
   for (const sql of courtOrderProfileColumnsSql) await query(sql);
+}
+
+// One connection, so SET LOCAL applies to the ALTER. Orders are JSON fields on
+// the snapshot, not a table this migration alters.
+export async function applyCourtOrderSchema(pool) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(courtOrderSchemaLockSql);
+    await ensureCourtOrderSchema(sql => client.query(sql));
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 function ruleFromRow(row) {
@@ -414,7 +433,8 @@ const profileUpsertSql = `INSERT INTO user_profiles
     admin = EXCLUDED.admin,
     google_subject = EXCLUDED.google_subject,
     updated_at = now()`;
-const profileByEmailSql = `SELECT user_id, name, email, password, salt, admin, google_subject
+const profileByEmailSql = `SELECT user_id, name, email, password, salt, admin, google_subject,
+  court_order_state, court_order_county
   FROM user_profiles WHERE email = $1
   ORDER BY updated_at DESC
   LIMIT 1`;
@@ -478,6 +498,12 @@ function userFromProfile(row) {
   if (row.password) user.password = row.password;
   if (row.salt) user.salt = row.salt;
   if (row.google_subject) user.googleSubject = row.google_subject;
+  const state = normalizeStateCode(row.court_order_state);
+  if (state) {
+    user.courtOrderState = state;
+    const county = normalizeCounty(row.court_order_county);
+    if (county) user.courtOrderCounty = county;
+  }
   return user;
 }
 
@@ -777,6 +803,8 @@ export async function createStorage(file, initial, command, options = {}) {
         return readRulesFile(rulesFile);
       },
       async saveCourseStateRule(rule) {
+        const problem = courseStateRuleWriteError(rule);
+        if (problem) throw new Error(problem);
         const stored = normalizeStoredRule({ ...rule, updatedAt: new Date().toISOString() });
         if (!stored) throw new Error('Invalid course state rule');
         const rules = upsertRuleList(readRulesFile(rulesFile), stored);
@@ -843,7 +871,7 @@ export async function createStorage(file, initial, command, options = {}) {
       await pool.query(evidenceTableSql);
       await pool.query(sessionsTableSql);
       await pool.query(profilesTableSql);
-      await ensureCourtOrderSchema(text => pool.query(text));
+      await applyCourtOrderSchema(pool);
       await pool.query(emailOutboxTableSql);
       await pool.query(emailOutboxHtmlSql);
       for (const indexSql of sessionIndexSql) await pool.query(indexSql);
@@ -992,7 +1020,7 @@ export async function createStorage(file, initial, command, options = {}) {
     await pool.query(evidenceTableSql);
     await pool.query(sessionsTableSql);
     await pool.query(profilesTableSql);
-    await ensureCourtOrderSchema(text => pool.query(text));
+    await applyCourtOrderSchema(pool);
     await pool.query(emailOutboxTableSql);
     await pool.query(emailOutboxHtmlSql);
     for (const indexSql of sessionIndexSql) await pool.query(indexSql);
@@ -1981,6 +2009,8 @@ export async function createStorage(file, initial, command, options = {}) {
       return result.rows.map(ruleFromRow).filter(Boolean);
     },
     async saveCourseStateRule(rule) {
+      const problem = courseStateRuleWriteError(rule);
+      if (problem) throw new Error(problem);
       const stored = normalizeStoredRule({ ...rule, updatedAt: new Date().toISOString() });
       if (!stored) throw new Error('Invalid course state rule');
       await pool.query(`INSERT INTO course_state_rules

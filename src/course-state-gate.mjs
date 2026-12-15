@@ -133,12 +133,21 @@ export function suggestStateFromHeaders(headers) {
   return null;
 }
 
+export function courseStateRuleWriteError(input) {
+  const courseId = typeof input?.courseId === 'string' ? input.courseId.trim() : '';
+  const state = normalizeStateCode(input?.state ?? input?.stateCode);
+  const status = input?.status === 'blocked' || input?.status === 'allowed' ? input.status : '';
+  if (!/^[a-z0-9-]{1,80}$/.test(courseId) || !state || !status) return 'Invalid course state rule';
+  if (typeof input?.reason === 'string' && input.reason.trim().length > 500) return 'Internal note must be 500 characters or fewer';
+  return '';
+}
+
 export function normalizeStoredRule(input) {
   const courseId = typeof input?.courseId === 'string' ? input.courseId.trim() : '';
   const state = normalizeStateCode(input?.state ?? input?.stateCode);
   const status = input?.status === 'blocked' || input?.status === 'allowed' ? input.status : '';
   if (!/^[a-z0-9-]{1,80}$/.test(courseId) || !state || !status) return null;
-  const reason = typeof input?.reason === 'string' ? input.reason.trim().slice(0, 500) : '';
+  const reason = typeof input?.reason === 'string' ? input.reason.trim() : '';
   return {
     courseId,
     state,

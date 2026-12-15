@@ -83,7 +83,7 @@ export function CourseStateAdmin({ lang, onLoad, onSave, onDelete }) {
           <td>{rule.state}</td>
           <td>{rule.status === 'blocked' ? t('Blocked') : t('Allowed')}</td>
           <td>{rule.reason || ''}</td>
-          <td><button type="button" className="btn-secondary sm" onClick={() => remove(rule)}>{t('Remove')}</button></td>
+          <td><button type="button" className="btn-secondary course-state-remove" onClick={() => remove(rule)}>{t('Remove')}</button></td>
         </tr>)}
       </tbody>
     </table>}
