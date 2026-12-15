@@ -9,6 +9,7 @@ import React, { useEffect, useState } from 'react';
 import { BookIcon, HeadphonesIcon } from './design/shared/Icons.jsx';
 import icons from './design/category-icons.json';
 import { blockedCourseLine } from './course-state-gate.mjs';
+import { refundBulletEn, refundBulletEs, refundSummaryEn, refundSummaryEs } from './public-copy.mjs';
 import { storeText } from './store-language.js';
 import StorefrontSections from './design/storefront/StorefrontSections.jsx';
 
@@ -159,9 +160,7 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
         {selected.cardEnabled && <button className="payment-method payment-method-wallets" onClick={() => checkout(selected, 'stripe')} aria-label={t('Card, Apple Pay or Google Pay')}><PaymentMark method="wallets" /><span>{locale === 'es' ? 'Tarjeta y billeteras' : 'Card + wallets'}</span></button>}
         {selected.paypalEnabled && <button className="payment-method payment-method-paypal" onClick={() => checkout(selected, 'paypal')} aria-label={t('Pay with PayPal')}><PaymentMark method="paypal" /><span>PayPal</span></button>}
       </div>}
-      {!selected.demo && <p className="payment-assurance">{locale === 'es'
-        ? 'La aceptación del tribunal no está garantizada. Si completas un curso pagado y un tribunal lo rechaza, solicita el reembolso en tu cuenta dentro de 30 días y adjunta la carta de rechazo. El equipo revisa la solicitud. Si se aprueba, se reembolsa el monto total pagado. '
-        : 'Court acceptance is not guaranteed. If you complete a paid course and a court rejects it, request a refund in your account within 30 days of the rejection and include the rejection letter. Staff review the request. Approved requests refund the full amount paid. '}
+      {!selected.demo && <p className="payment-assurance">{locale === 'es' ? refundSummaryEs : refundSummaryEn}{' '}
         <a href="/terms#refunds" onClick={event => { event.preventDefault(); onOpenPolicy('/terms#refunds'); }}>{locale === 'es' ? 'Términos de reembolso' : 'Refund terms'}</a>
       </p>}
     </div>}</div>
@@ -178,7 +177,7 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
       <ul className="course-includes">
         <li>{t('Downloadable certificate with verification code')}</li>
         <li>{t('Ability to reprint the certificate anytime')}</li>
-        <li>{t('Refund request if a completed course is rejected, reviewed by staff')}</li>
+        <li>{locale === 'es' ? refundBulletEs : refundBulletEn}</li>
       </ul>
     </section>
   </div>;
@@ -257,7 +256,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
       <div>
         <span className="hero-eyebrow">{locale === 'es' ? 'Educación en línea' : 'Online education'}</span>
         <h1 className="hero-title">{locale === 'es' ? 'Completa tus cursos ordenados por el tribunal donde quieras y cuando quieras — por $1 por hora.' : 'Complete your court-ordered courses anywhere, anytime — for $1 per hour.'}</h1>
-        <p className="hero-copy">{locale === 'es' ? 'A tu ritmo. Lee o escucha en cualquier dispositivo. La aceptación del tribunal no está garantizada. Si rechazan un curso pagado ya completado, puedes solicitar un reembolso desde tu cuenta.' : 'Self-paced. Read or listen on any device. Court acceptance is not guaranteed. If a completed paid course is rejected, you can request a refund from your account.'}</p>
+        <p className="hero-copy">{locale === 'es' ? `A tu ritmo. Lee o escucha en cualquier dispositivo. ${refundSummaryEs}` : `Self-paced. Read or listen on any device. ${refundSummaryEn}`}</p>
         <div className="hero-ctas"><a className="btn-primary" href={coursesPath} onClick={event => { if (!onBrowseTopics) return; event.preventDefault(); onBrowseTopics(); }}>{t("Browse courses")}</a>{previewLesson && <button className="btn-secondary" onClick={previewLesson}>{locale === 'es' ? 'Curso de prueba gratuito · sin cuenta' : 'Free Trial Course · No Account Needed'}</button>}</div>
       </div>
       <div className="hero-art-card">

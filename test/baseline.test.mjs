@@ -49,7 +49,7 @@ test('FAQ describes the real timer and the Zelle discount', () => {
   assert.doesNotMatch(sections, /set number of hours per day|participas activamente|límite diario establecido/);
   assert.match(sections, /10% discount, which is \$0\.90 per hour/);
   assert.match(sections, /descuento del 10%/);
-  assert.match(sections, /after the course is complete/);
+  assert.match(sections, /after you complete the course/);
   const server = fs.readFileSync(path.join(root, 'server.mjs'), 'utf8');
   assert.match(server, /trustProxySetting\(\)/);
   assert.doesNotMatch(server, /trust proxy', 'loopback'/);

@@ -18,9 +18,10 @@ export function SearchIcon() {
   );
 }
 
-export function OfficialSealSvg({ size = 72 }) {
+export function OfficialSealSvg({ size = 72, locale = 'en' }) {
+  const label = locale === 'es' ? 'Marca de certificado de CourtOrdered.me' : 'CourtOrdered.me certificate mark';
   return (
-    <svg width={size} height={size} viewBox="0 0 80 80" fill="none" aria-label="Official CourtOrdered.me Seal">
+    <svg width={size} height={size} viewBox="0 0 80 80" fill="none" role="img" aria-label={label}>
       <circle cx="40" cy="40" r="36" fill="#EBF5F5" stroke="#0D7377" strokeWidth="2.5" />
       <circle cx="40" cy="40" r="29" stroke="#12263A" strokeWidth="1.2" strokeDasharray="3 3" />
       <path d="M40 20L27 26v10c0 9.1 5.5 17.5 13 20 7.5-2.5 13-10.9 13-20V26L40 20z" fill="#12263A" />

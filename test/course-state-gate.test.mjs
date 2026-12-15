@@ -57,10 +57,10 @@ test('an empty rule list allows every course and only an explicit block stops on
   assert.equal(courseStateRuleCourseError({ id: 'demo-course', demo: true, sellable: true }), 'Unknown course');
   assert.equal(courseStateRuleCourseError({ id: 'anger-4', demo: false }), '');
   assert.equal(courseStateRuleCourseError(null), 'Unknown course');
-  assert.equal(storeText('es', 'State where your court order was issued'), 'Estado donde se emitió su orden judicial');
+  assert.equal(storeText('es', 'State where your court order was issued'), 'Estado donde se emitió tu orden judicial');
   assert.equal(storeText('es', 'County (optional)'), 'Condado (opcional)');
-  assert.equal(storeText('es', 'Add the state where your court order was issued before you continue.'), 'Indica el estado donde se emitió su orden judicial antes de continuar.');
-  assert.equal(storeText('es', 'Choose the state where your court order was issued.'), 'Elige el estado donde se emitió su orden judicial.');
+  assert.equal(storeText('es', 'Add the state where your court order was issued before you continue.'), 'Indica el estado donde se emitió tu orden judicial antes de continuar.');
+  assert.equal(storeText('es', 'Choose the state where your court order was issued.'), 'Elige el estado donde se emitió tu orden judicial.');
   assert.equal(storeText('en', 'legacy'), 'legacy');
   assert.equal(storeText('es', 'legacy'), 'anterior');
   assert.equal(storeText('es', 'Court-order state'), 'Estado de la orden judicial');

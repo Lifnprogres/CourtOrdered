@@ -6,6 +6,8 @@ import { angerCourseTitleEs, isRawUuid, isUnsellableCourseUuid } from '../src/ca
 import { hourListPhrase, listedRange, liveHoursAnswer, sellableHourValues } from '../src/hour-copy.mjs';
 import { policyCopy } from '../src/policy-copy.mjs';
 import { coursePriceCents } from '../src/pricing.mjs';
+import { refundBulletEn, refundBulletEs, refundExactEn, refundParagraphEn, refundParagraphEs, refundSummaryEn, refundSummaryEs } from '../src/public-copy.mjs';
+import { storeText } from '../src/store-language.js';
 import { foldSearchText, searchAliasesForTopic, textMatchesQuery } from '../src/search-text.mjs';
 import { e2eServerEnv } from './e2e-env.mjs';
 
@@ -98,7 +100,8 @@ test('checkout flag, refund anchor, and post-commit refresh are wired', () => {
   assert.match(sections, /sellableHourValues\(catalog\.filter\(course => course\.category === 'Anger Management'\)\)/);
   assert.match(sections, /listedRange\(angerExampleHours/);
   assert.match(storefront, /searchAliasesForTopic\(topic\.name\)/);
-  assert.match(storefront, /within 30 days of the rejection/);
+  assert.match(storefront, /refundSummaryEn/);
+  assert.match(fs.readFileSync(path.join(root, 'src/public-copy.mjs'), 'utf8'), /within 30 days of receiving the rejection/);
   assert.match(policies, /id="refunds" tabIndex=\{-1\}/);
   assert.match(policies, /target\.focus\(\{ preventScroll: true \}\)/);
   assert.match(portal, /full refund of the amount paid/);
@@ -149,4 +152,33 @@ test('e2e server env cannot inherit production database or mail settings', () =>
   assert.equal(Object.keys(env).some(key => /^(RESEND|PAYPAL|GOOGLE)_/.test(key)), false);
   assert.equal(Object.values(env).includes('sk_live_secret'), false);
   assert.equal(Object.values(env).includes('re_live_key'), false);
+});
+
+test('refund wording follows the terms conditions', () => {
+  assert.equal(refundParagraphEn, policyCopy.terms.en.paragraphs.find(item => item.includes('Apply for Refund')));
+  assert.equal(refundParagraphEs, policyCopy.terms.es.paragraphs.find(item => item.includes('Solicitar un reembolso')));
+  assert.equal(refundParagraphEn.includes(refundExactEn), true);
+  const requiredEn = [/full amount paid/, /authority that ordered the course/, /after you complete|completed course|after completion/, /rejection letter/, /client portal|your account/, /30 days/, /Staff review|staff review/, /not guaranteed/];
+  const requiredEs = [/monto total pagado/, /autoridad que ordenó el curso/, /después de completar/, /carta de rechazo/, /portal de cliente|tu cuenta/, /30 días/, /equipo revisa/, /no está garantizada/];
+  for (const pattern of requiredEn) {
+    assert.match(refundSummaryEn, pattern);
+    assert.match(refundBulletEn, pattern);
+    assert.match(policyCopy.accessibility.en.paragraphs[0], pattern);
+  }
+  for (const pattern of requiredEs) {
+    assert.match(refundSummaryEs, pattern);
+    assert.match(refundBulletEs, pattern);
+    assert.match(policyCopy.accessibility.es.paragraphs[0], pattern);
+  }
+  const checkbox = 'I verified that my court or supervising authority accepts this specific course and certificate. Acceptance is not guaranteed. If the authority that ordered the course rejects my certificate after I complete the course, I can request a refund of the full amount paid by uploading the rejection letter in my client portal within 30 days of receiving the rejection. Staff review the request. This does not waive my refund or legal rights.';
+  assert.match(storeText('es', checkbox), /monto total pagado/);
+  assert.doesNotMatch(storeText('es', checkbox), /precio del curso|su orden|usted/);
+  assert.doesNotMatch(policyCopy.accessibility.en.paragraphs.join('\n'), /course price|money-back guarantee|court-approved|court-ready/i);
+  assert.doesNotMatch(policyCopy.accessibility.es.paragraphs.join('\n'), /precio del curso/);
+  assert.equal(storeText('es', 'State where your court order was issued'), 'Estado donde se emitió tu orden judicial');
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'src/design/shared/Icons.jsx'), 'utf8'), /Official CourtOrdered/);
+  assert.match(fs.readFileSync(path.join(root, 'src/design/shared/Icons.jsx'), 'utf8'), /CourtOrdered\.me certificate mark/);
+  assert.match(fs.readFileSync(path.join(root, 'src/design/shared/Icons.jsx'), 'utf8'), /Marca de certificado de CourtOrdered\.me/);
+  assert.match(policyCopy.terms.en.paragraphs.join('\n'), /\$1 per hour/);
+  assert.match(policyCopy.terms.en.paragraphs.join('\n'), /10% discount/);
 });
