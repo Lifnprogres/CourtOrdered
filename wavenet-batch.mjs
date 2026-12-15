@@ -5,6 +5,14 @@ import { createAudioStore } from './audio-store.mjs';
 import { narrationSegments } from './src/chirp-narration.mjs';
 
 export const WAVENET_MONTHLY_CEILING = 3_600_000;
+export const WAVENET_SYNTHESIS_ATTEMPTS = 4;
+const WAVENET_RETRY_BASE_MS = 2_000;
+const WAVENET_RETRY_CAP_MS = 20_000;
+const NETWORK_CODES = new Set([
+  'ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'ECONNABORTED',
+  'EPIPE', 'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_BODY_TIMEOUT', 'UND_ERR_SOCKET',
+]);
 const TRIAL_CACHE_MS = 30_000;
 const trialReady = new Map();
 const regulatedCourse = /domestic violence|\bdv\b|dui|dwi|substance abuse|substance[ -]?use|alcohol awareness/i;
@@ -132,6 +140,45 @@ async function chargeUsage(client, month, bytes, reason) {
     ON CONFLICT (month, reason) DO UPDATE SET characters = wavenet_usage_reason.characters + EXCLUDED.characters`, [month, reason, bytes]);
 }
 
+function abortedRequest(error, depth = 0) {
+  if (!error || depth > 2) return false;
+  if (error.name === 'TimeoutError' || error.name === 'AbortError') return true;
+  if (typeof error.message === 'string' && /aborted due to timeout/i.test(error.message)) return true;
+  return abortedRequest(error.cause, depth + 1);
+}
+
+function networkFailure(error) {
+  if (NETWORK_CODES.has(error?.code) || NETWORK_CODES.has(error?.cause?.code)) return true;
+  return error?.name === 'TypeError' && /fetch failed|network/i.test(String(error?.message || ''));
+}
+
+// Timeouts, disconnects, 429, and 5xx can be retried. Other 4xx, auth, and quota cannot.
+export function waveNetSynthesisTransient(error) {
+  if (!error || typeof error !== 'object' || error.quota || error.auth) return false;
+  if (/budget exceeded|quota exceeded/i.test(String(error.message || ''))) return false;
+  const status = Number(error.status);
+  if (Number.isInteger(status) && status >= 400) {
+    return status === 429 || status >= 500;
+  }
+  return abortedRequest(error) || networkFailure(error);
+}
+
+export function waveNetRetryDelayMs(retryIndex, random = Math.random) {
+  const exponential = Math.min(WAVENET_RETRY_CAP_MS, WAVENET_RETRY_BASE_MS * 2 ** retryIndex);
+  const sample = Number(random());
+  const unit = Number.isFinite(sample) ? Math.min(1, Math.max(0, sample)) : 0;
+  return Math.min(WAVENET_RETRY_CAP_MS, Math.round(exponential * (0.75 + unit * 0.5)));
+}
+
+function synthesisFailureReason(error) {
+  if (error?.quota || /budget exceeded|quota exceeded/i.test(String(error?.message || ''))) return 'quota';
+  if (error?.auth || error?.status === 401 || error?.status === 403) return 'auth';
+  if (abortedRequest(error)) return 'timeout';
+  if (Number.isInteger(Number(error?.status)) && Number(error.status) >= 400) return 'http-' + error.status;
+  if (networkFailure(error)) return 'network';
+  return 'synthesis';
+}
+
 async function putVerified(store, file, body) {
   let last;
   for (let attempt = 1; attempt <= 3; attempt++) {
@@ -152,6 +199,8 @@ export async function runWaveNetBatch(storage, eligible, cap, trial, options = {
   const limit = boundedWaveNetCap(cap);
   const log = options.log || (line => console.log(line));
   const now = options.now || (() => new Date());
+  const sleep = options.sleep || delay;
+  const random = options.random || Math.random;
   const courses = trial ? [trial] : await eligibleCourses(storage, eligible);
   if (limit === 0) {
     for (const item of planNarrationMonths(courses)) {
@@ -183,8 +232,46 @@ export async function runWaveNetBatch(storage, eligible, cap, trial, options = {
     const { rows } = await client.query('SELECT characters FROM wavenet_usage WHERE month = $1', [month]);
     let used = rows[0]?.characters ?? 0;
     const reasons = { new: 0, revision: 0 };
+    let synthesisFailed = false;
+    // Each attempt is reserved before Google is called, including a retry, the same way a
+    // single request is reserved. A timeout can still consume allowance. If a track fails
+    // before its file is stored, those attempts stay on the ledger; a later run synthesizes
+    // that track again and charges it again. That overcounts rather than undercounting.
+    async function synthesizeCharged(text, reason, courseTitle) {
+      const bytes = Buffer.byteLength(text);
+      for (let attempt = 1; attempt <= WAVENET_SYNTHESIS_ATTEMPTS; attempt++) {
+        if (used + bytes > limit || used + bytes > WAVENET_MONTHLY_CEILING) {
+          log(JSON.stringify({ deferred: courseTitle, ceiling: true, characters: bytes, batchUsage: used, attempt }));
+          return { stop: 'ceiling' };
+        }
+        await chargeUsage(client, month, bytes, reason);
+        used += bytes;
+        reasons[reason] += bytes;
+        try {
+          return { audio: await synthesize(text, 'en', 'F') };
+        } catch (error) {
+          const retry = attempt < WAVENET_SYNTHESIS_ATTEMPTS && waveNetSynthesisTransient(error);
+          if (retry && (used + bytes > limit || used + bytes > WAVENET_MONTHLY_CEILING)) {
+            log(JSON.stringify({ deferred: courseTitle, ceiling: true, characters: bytes, batchUsage: used, attempt: attempt + 1 }));
+            return { stop: 'ceiling' };
+          }
+          if (retry) {
+            await sleep(waveNetRetryDelayMs(attempt - 1, random));
+            continue;
+          }
+          log(JSON.stringify({
+            error: 'wavenet synthesis failed',
+            course: courseTitle,
+            attempts: attempt,
+            reason: synthesisFailureReason(error),
+          }));
+          return { stop: 'failed' };
+        }
+      }
+      return { stop: 'failed' };
+    }
     try {
-      for (const course of courses) {
+      courseLoop: for (const course of courses) {
         const tracks = course.lessons.map(waveNetTrack);
         if (!tracks.length || tracks.some(item => !item.text)) continue;
         const missing = await missingTracks(store, tracks);
@@ -199,11 +286,12 @@ export async function runWaveNetBatch(storage, eligible, cap, trial, options = {
           const reason = narrationReason(item.lesson, item.file);
           const chunks = [];
           for (const text of waveNetSegments(item.text)) {
-            const bytes = Buffer.byteLength(text);
-            await chargeUsage(client, month, bytes, reason);
-            used += bytes;
-            reasons[reason] += bytes;
-            chunks.push(await synthesize(text, 'en', 'F'));
+            const outcome = await synthesizeCharged(text, reason, course.title);
+            if (outcome.stop) {
+              synthesisFailed = outcome.stop === 'failed';
+              break courseLoop;
+            }
+            chunks.push(outcome.audio);
           }
           try {
             await putVerified(store, item.file, Buffer.concat(chunks));
@@ -230,6 +318,7 @@ export async function runWaveNetBatch(storage, eligible, cap, trial, options = {
         await store.writeLedger(ledger).catch(() => log(JSON.stringify({ ledgerWriteFailed: true })));
       }
     }
+    if (synthesisFailed) return { ok: false };
   } finally {
     await client.query('SELECT pg_advisory_unlock(721514)').catch(() => {});
     client.release();

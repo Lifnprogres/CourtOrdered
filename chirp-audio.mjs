@@ -93,7 +93,7 @@ export function configureChirpAudio(env, { waveNet = false } = {}) {
         body: JSON.stringify({ input: { text }, voice: { name, languageCode }, audioConfig: { audioEncoding: 'MP3' } }),
         signal: AbortSignal.timeout(14000)
       });
-      if (!response.ok) throw new Error('Google narration synthesis failed');
+      if (!response.ok) throw waveNet ? await waveNetRequestError(response) : new Error('Google narration synthesis failed');
       const { audioContent } = await response.json();
       if (!audioContent) throw new Error('Google narration returned no audio');
       const audio = Buffer.from(audioContent, 'base64');
@@ -109,4 +109,19 @@ export function configureChirpAudio(env, { waveNet = false } = {}) {
     pending.set(key, job);
     return job;
   };
+}
+
+// WaveNet batch retries only when status is set and the failure is transient.
+// The body is not attached: quota and auth are flags, and the message stays generic.
+async function waveNetRequestError(response) {
+  let detail = '';
+  try { detail = await response.text(); } catch { detail = ''; }
+  const error = new Error('Google narration synthesis failed');
+  error.status = response.status;
+  const text = detail.toLowerCase();
+  // A per-minute 429 still says "quota exceeded" and stays retryable. Hard quota
+  // names a daily or monthly character cap, or a billing block.
+  error.quota = /billing account|characters per day|characters per month|daily limit|monthly limit/.test(text);
+  error.auth = response.status === 401 || response.status === 403;
+  return error;
 }
