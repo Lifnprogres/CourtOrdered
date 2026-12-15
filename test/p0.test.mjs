@@ -368,7 +368,7 @@ test('a course cannot be purchased unless it can issue a certificate', async () 
     assert.equal(blocked.data.error, 'Course not available for purchase');
     const bought = await jsonRequest(base + '/api/buy', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie },
-      body: JSON.stringify({ id: 'approved-course', method: 'zelle', acceptance }),
+      body: JSON.stringify({ id: 'approved-course', method: 'zelle', acceptance, courtOrder: { state: 'TX', county: 'Travis' } }),
     });
     assert.equal(bought.response.status, 200, bought.data.error);
     assert.ok(bought.data.id);

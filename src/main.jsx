@@ -17,6 +17,9 @@ import trialCourse from './course.json';
 import Narration from './Narration.jsx';
 import Storefront from './Storefront.jsx';
 import { storeText } from './store-language.js';
+import { CourtOrderFields } from './CourtOrderFields.jsx';
+import { CourseStateAdmin } from './CourseStateAdmin.jsx';
+import { blockedCourseLine, normalizeStateCode } from './course-state-gate.mjs';
 import { ClientPortal } from './design/client/ClientPortal.jsx';
 import { AdminPortal } from './design/admin/AdminPortal.jsx';
 import { BrandLogoIcon, SearchIcon, BookIcon, HeadphonesIcon, OfficialSealSvg } from './design/shared/Icons.jsx';
@@ -405,6 +408,10 @@ function App() {
   const [resetNotice, setResetNotice] = useState('');
   const [register, setRegister] = useState(false);
   const [pending, setPending] = useState(null);
+  const [blockedCourseIds, setBlockedCourseIds] = useState([]);
+  const [gateState, setGateState] = useState('');
+  const [courtDraft, setCourtDraft] = useState({ state: '', county: '' });
+  const [draftBlocked, setDraftBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [verifyId, setVerifyId] = useState('');
   const [verified, setVerified] = useState(null);
@@ -529,6 +536,40 @@ function App() {
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
   }, []);
+
+  useEffect(() => {
+    if (!me) {
+      setBlockedCourseIds([]);
+      setGateState('');
+      setCourtDraft({ state: '', county: '' });
+      setDraftBlocked(false);
+      return undefined;
+    }
+    let cancelled = false;
+    api('course-availability').then(data => {
+      if (cancelled || !data) return;
+      setGateState(data.state || '');
+      setBlockedCourseIds(Array.isArray(data.blockedCourseIds) ? data.blockedCourseIds : []);
+      setCourtDraft(current => {
+        if (data.state) return { state: data.state, county: data.county || '' };
+        if (current.state) return current;
+        return { state: data.suggestedState || '', county: '' };
+      });
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [me?.email, me?.courtOrderState, me?.courtOrderCounty]);
+
+  useEffect(() => {
+    if (page !== 'acceptance' || !courtDraft.state || !pending?.course?.id) {
+      setDraftBlocked(false);
+      return undefined;
+    }
+    let cancelled = false;
+    api('course-availability?state=' + encodeURIComponent(courtDraft.state)).then(data => {
+      if (!cancelled) setDraftBlocked(Array.isArray(data?.blockedCourseIds) && data.blockedCourseIds.includes(pending.course.id));
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [page, courtDraft.state, pending?.course?.id]);
 
   async function openOrder(id) {
     const params = new URLSearchParams(location.search);
@@ -808,11 +849,34 @@ function App() {
     setStaff(data); setStaffThreads(conversations);
   }
 
-  async function buy(course, method, acceptance) {
-    const result = await api('buy', { id: course.id, method, acceptance, locale });
-    clearStoredCheckout();
-    if (result.url) location.assign(result.url);
-    else await openOrder(result.id);
+  function rememberCourtOrder(courtOrder) {
+    const state = normalizeStateCode(courtOrder?.state);
+    if (!state) return;
+    setMe(current => current ? {
+      ...current,
+      courtOrderState: state,
+      courtOrderCounty: String(courtOrder.county || '').trim() || undefined,
+    } : current);
+  }
+
+  async function buy(course, method, acceptance, courtOrder) {
+    try {
+      const result = await api('buy', { id: course.id, method, acceptance, courtOrder, locale });
+      rememberCourtOrder(courtOrder);
+      clearStoredCheckout();
+      if (result.url) location.assign(result.url);
+      else await openOrder(result.id);
+    } catch (error) {
+      if (error.message === 'course_state_blocked') {
+        rememberCourtOrder(courtOrder);
+        setDraftBlocked(true);
+        throw new Error(blockedCourseLine(courtOrder?.state, locale));
+      }
+      if (error.message === 'court_order_state_required') {
+        throw new Error(storeText(locale, 'Choose the state where your court order was issued.'));
+      }
+      throw error;
+    }
   }
 
   async function checkout(course, method, user = me) {
@@ -874,8 +938,11 @@ function App() {
     const form = new FormData(event.currentTarget);
     const acceptance = Object.fromEntries(form);
     acceptance.confirmed = form.has('confirmed');
+    delete acceptance.courtOrderState;
+    delete acceptance.courtOrderCounty;
+    if (draftBlocked) return;
     setBusy(true);
-    await run(() => buy(pending.course, pending.method, acceptance));
+    await run(() => buy(pending.course, pending.method, acceptance, { state: courtDraft.state, county: courtDraft.county }));
     setBusy(false);
   }
 
@@ -928,7 +995,7 @@ function App() {
       onSignOut={() => run(async () => { await api('logout', {}); clearStoredCheckout(); setMe(null); setOrders([]); setOrder(null); setThreads([]); setStaffThreads([]); setStaff(null); setPending(null); browse(); })} />}
     {loadingPortal && <p className="container" role="status">{t('Loading your account…')}</p>}
     {message && <div className="design-error no-print" role="alert">{t(message)} {retry && <button className="btn-secondary" onClick={() => run(retry, true)}>{t('Try again')}</button>}</div>}
-    {(page === 'catalog' || page === 'courses') && !showNotFound && <main>{route.pending ? <section className="container section-block"><h1>{locale === 'es' ? 'Cursos' : 'Courses'}</h1><p role="status">{locale === 'es' ? 'Cargando los cursos…' : 'Loading courses…'}</p></section> : catalogStatus === 'ready' || catalog.length > 0 ? <Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} resumeOrder={resumeOrder && clientOrder(resumeOrder)} onResume={() => run(() => openOrder(resumeOrder.id), true)} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} onOpenPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })} onApplyForHelp={applyForHelp} onRequestCustomHours={requestCustomHours} onOpenPolicy={openPublic} activeTopic={pathTopicName} onOpenTopic={openTopicByName} onBrowseTopics={openCourses} coursesPath={locale === 'es' ? '/es/cursos/' : '/courses/'} view={page === 'courses' ? 'index' : 'home'} href={href} /> : <section className="container section-block">
+    {(page === 'catalog' || page === 'courses') && !showNotFound && <main>{route.pending ? <section className="container section-block"><h1>{locale === 'es' ? 'Cursos' : 'Courses'}</h1><p role="status">{locale === 'es' ? 'Cargando los cursos…' : 'Loading courses…'}</p></section> : catalogStatus === 'ready' || catalog.length > 0 ? <Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} resumeOrder={resumeOrder && clientOrder(resumeOrder)} onResume={() => run(() => openOrder(resumeOrder.id), true)} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} onOpenPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })} onApplyForHelp={applyForHelp} onRequestCustomHours={requestCustomHours} onOpenPolicy={openPublic} activeTopic={pathTopicName} onOpenTopic={openTopicByName} onBrowseTopics={openCourses} coursesPath={locale === 'es' ? '/es/cursos/' : '/courses/'} view={page === 'courses' ? 'index' : 'home'} href={href} blockedCourseIds={blockedCourseIds} courtOrderState={gateState || me?.courtOrderState || ''} /> : <section className="container section-block">
       <h1>{locale === 'es' ? 'Cursos' : 'Courses'}</h1>
       {catalogStatus === 'loading' ? <p role="status">{locale === 'es' ? 'Cargando los cursos…' : 'Loading courses…'}</p> : <>
         <p role="alert">{locale === 'es' ? 'No pudimos cargar los cursos en este momento.' : 'We couldn’t load the courses right now.'}</p>
@@ -1022,7 +1089,10 @@ function App() {
         const reference = prompt('After sending the refund through the original payment method, enter its transaction reference.');
         if (reference) run(async () => { await api('admin/refund', { id, reference }); await refreshAdmin(); });
       }}
-      onViewRefundEvidence={id => window.open('/api/admin/refund/' + encodeURIComponent(id) + '/evidence', '_blank', 'noopener')} />}
+      onViewRefundEvidence={id => window.open('/api/admin/refund/' + encodeURIComponent(id) + '/evidence', '_blank', 'noopener')}
+      onLoadCourseStateRules={() => api('admin/course-state-rules')}
+      onSaveCourseStateRule={rule => api('admin/course-state-rules', rule)}
+      onDeleteCourseStateRule={rule => api('admin/course-state-rules/delete', rule)} />}
     {page === 'account' && <main className="container design-form"><h1>{register ? t("Create account") : t("Sign in")}</h1>
       {intent?.course && <CheckoutReminder course={intent.course} method={intent.method} locale={locale} />}
       {googleEnabled && <a className="google-sign-in" href={'/api/auth/google' + (locale === 'es' ? '?lang=es' : '')} target="_self">
@@ -1041,6 +1111,7 @@ function App() {
     {page === 'acceptance' && pending && <main className="container design-form"><h1>{t("Client information & court acceptance")}</h1><p>{checkoutCourseTitle(pending.course, locale)} · {money(coursePriceCents(pending.course, pending.method))}</p>
       <p>{t("Confirm with your court or supervising authority that it will accept this specific online course and certificate before you pay.")}</p>
       <form className="card" onSubmit={submitAcceptance}>
+        <CourtOrderFields locale={locale} state={courtDraft.state} county={courtDraft.county} prompt={!me?.courtOrderState} blockedLine={draftBlocked ? blockedCourseLine(courtDraft.state, locale) : ''} onState={state => setCourtDraft(current => ({ ...current, state }))} onCounty={county => setCourtDraft(current => ({ ...current, county }))} />
         <label>{t("Full legal name")}<input className="form-control" name="legalName" defaultValue={me?.name} maxLength={120} required /></label>
         {pending.method === 'zelle' && <label>{t("Email enrolled with Zelle")}
           <input className="form-control" name="paymentEmail" type="email" autoComplete="email"
@@ -1048,11 +1119,10 @@ function App() {
           <small id="zelle-email-help">{t("We’ll send the payment request to this address. Change it if you use a different email for Zelle.")}</small>
         </label>}
         <label>{t("Court city")}<input className="form-control" name="city" maxLength={120} required /></label>
-        <label>{t("Court state")}<input className="form-control" name="state" maxLength={40} required /></label>
         <label>{t("Court or supervising authority")}<input className="form-control" name="authority" maxLength={200} required /></label>
         <label>{t("Date acceptance confirmed")}<input className="form-control" name="date" type="date" max={new Date().toISOString().slice(0, 10)} required /></label>
         <label className="design-checkbox"><input type="checkbox" name="confirmed" required /><span>{t("I verified that my court or supervising authority accepts this specific course and certificate. Acceptance is not guaranteed. If my certificate is rejected, I can request a full course-price refund. This does not waive my refund or legal rights.")}</span></label>
-        <button className="btn-primary" disabled={busy}>{t("Continue to payment")}</button>
+        <button className="btn-primary" disabled={busy || draftBlocked}>{t("Continue to payment")}</button>
       </form>
     </main>}
     {page === 'lesson' && order && (!order.paid ? <main className="container design-form"><h1>{t(order.method === 'zelle' && order.zelle ? "Finish payment in your banking app" : "Awaiting payment")}</h1><p>{checkoutCourseTitle(order.course, locale)} · {money(order.amount)}</p>

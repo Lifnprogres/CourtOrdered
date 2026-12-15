@@ -8,6 +8,7 @@ import { zelleLocale } from './zelle-copy.mjs';
 import React, { useEffect, useState } from 'react';
 import { BookIcon, HeadphonesIcon } from './design/shared/Icons.jsx';
 import icons from './design/category-icons.json';
+import { blockedCourseLine } from './course-state-gate.mjs';
 import { storeText } from './store-language.js';
 import StorefrontSections from './design/storefront/StorefrontSections.jsx';
 
@@ -94,13 +95,15 @@ function UnavailableTopic({ topic, locale, coursesPath, onBrowseTopics }) {
   </div>;
 }
 
-function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenPolicy }) {
+function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenPolicy, blockedCourseIds = [], courtOrderState = '' }) {
   const t = label => storeText(locale, label);
   const sellableLengths = topic.courses.filter(course => course.sellable && !course.demo);
   const choices = sellableLengths.length ? sellableLengths : topic.courses;
   const [selectedId, setSelectedId] = useState(() => choices.find(course => course.sellable)?.id ?? choices[0].id);
   const [showDurations, setShowDurations] = useState(false);
   const selected = choices.find(course => course.id === selectedId) ?? choices[0];
+  const stateBlocked = course => blockedCourseIds.includes(course.id);
+  const selectedBlocked = stateBlocked(selected) && Boolean(courtOrderState);
   const availableCourses = sellableLengths;
   const durations = (availableCourses.length ? availableCourses : topic.courses).map(course => course.hours).filter(Number.isFinite);
   const lowHours = durations.length ? Math.min(...durations) : null;
@@ -124,10 +127,14 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
       {choices.length > common.length && <button className="link-action" aria-expanded={showDurations} aria-controls="duration-options" onClick={() => setShowDurations(value => !value)}>{t(showDurations ? 'Show fewer durations' : 'Show all durations')}</button>}
     </div>
     <div className="duration-track duration-grid" id="duration-options" role="group" aria-labelledby="duration-label">
-      {visible.map(course => <button key={course.id} className={'duration-card' + (selected.id === course.id ? ' selected' : '') + (course.sellable ? '' : ' unavailable')} aria-pressed={selected.id === course.id} onClick={() => setSelectedId(course.id)}>
-        <strong className="dur-hours">{course.demo ? t("Demo") : course.hours ? `${course.hours} ${locale === 'es' ? (course.hours === 1 ? 'hora' : 'horas') : (course.hours === 1 ? 'hour' : 'hours')}` : t("Hours pending")}</strong>
-        <small className="dur-meta">{course.sellable ? t("Available") : t("Coming soon")}</small>
-      </button>)}
+      {visible.map(course => {
+        const hoursName = course.demo ? t("Demo") : course.hours ? `${course.hours} ${locale === 'es' ? (course.hours === 1 ? 'hora' : 'horas') : (course.hours === 1 ? 'hour' : 'hours')}` : t("Hours pending");
+        const blockedName = stateBlocked(course) && courtOrderState ? blockedCourseLine(courtOrderState, locale) : '';
+        return <button key={course.id} className={'duration-card' + (selected.id === course.id ? ' selected' : '') + (course.sellable ? '' : ' unavailable') + (stateBlocked(course) ? ' state-blocked' : '')} aria-pressed={selected.id === course.id} aria-label={blockedName ? `${hoursName}. ${blockedName}` : undefined} onClick={() => setSelectedId(course.id)}>
+          <strong className="dur-hours">{hoursName}</strong>
+          <small className="dur-meta">{stateBlocked(course) ? '' : course.sellable ? t("Available") : t("Coming soon")}</small>
+        </button>;
+      })}
     </div>
     <div className="enroll-panel"><div className="enroll-info" aria-live="polite">
       {locale === 'es' && !selected.titleEs && !selectedPlanned && <p>Algunas lecciones solo están disponibles en inglés.</p>}
@@ -136,14 +143,15 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
       {!selectedPlanned && locale === 'es' && selected.descriptionEs && <p>{selected.descriptionEs}</p>}
       {selectedPlanned && <p>{plannedBlurb(selected, locale)}</p>}
       {selected.demo && <p>{t("Free demo · no court credit")}</p>}
-      {isPurchasable(selected) && !selected.demo && <p className="enroll-total-price">{selected.hours} {t(selected.hours === 1 ? "hour" : "hours")} · {price.format(coursePriceCents(selected) / 100)}</p>}
-      {isPurchasable(selected) && !selected.demo && selected.zelleEnabled && <p>{zelleLocale(locale).discount}</p>}
-      {isPurchasable(selected) && !selected.demo && selected.zelleEnabled && <p>{t('Save {percent}% with Zelle').replace('{percent}', ZELLE_DISCOUNT_PERCENT)} · {price.format(coursePriceCents(selected, 'zelle') / 100)}</p>}
-      {isPurchasable(selected) && !selected.demo && selected.zelleEnabled && <p>{zelleLocale(locale).payee}</p>}
-      {isPurchasable(selected) && !selected.demo && selected.zelleEnabled && <p>{zelleLocale(locale).timing}</p>}
+      {isPurchasable(selected) && !selected.demo && !selectedBlocked && <p className="enroll-total-price">{selected.hours} {t(selected.hours === 1 ? "hour" : "hours")} · {price.format(coursePriceCents(selected) / 100)}</p>}
+      {isPurchasable(selected) && !selected.demo && !selectedBlocked && selected.zelleEnabled && <p>{zelleLocale(locale).discount}</p>}
+      {isPurchasable(selected) && !selected.demo && !selectedBlocked && selected.zelleEnabled && <p>{t('Save {percent}% with Zelle').replace('{percent}', ZELLE_DISCOUNT_PERCENT)} · {price.format(coursePriceCents(selected, 'zelle') / 100)}</p>}
+      {isPurchasable(selected) && !selected.demo && !selectedBlocked && selected.zelleEnabled && <p>{zelleLocale(locale).payee}</p>}
+      {isPurchasable(selected) && !selected.demo && !selectedBlocked && selected.zelleEnabled && <p>{zelleLocale(locale).timing}</p>}
       {!isPurchasable(selected) && <p>{t("Enrollment is currently unavailable for this option.")}</p>}
     </div>
-    {isPurchasable(selected) && <div className="enroll-actions">
+    {selectedBlocked && <p className="course-state-block" role="status">{blockedCourseLine(courtOrderState, locale)}</p>}
+    {isPurchasable(selected) && !selectedBlocked && <div className="enroll-actions">
       {!selected.demo && <p>{t("Confirm that your court accepts the specific course before you enroll.")}</p>}
       {selected.demo && <button className="btn-primary" onClick={() => checkout(selected, 'demo')}>{t("Try demo")}</button>}
       {!selected.demo && <div className="payment-methods" role="group" aria-label={locale === 'es' ? 'Métodos de pago' : 'Payment methods'}>
@@ -181,7 +189,7 @@ function topicFromHash(href) {
   return new URLSearchParams(hash).get('topic');
 }
 
-export default function Storefront({ catalog, checkout, categoryFor, query, clearSearch, locale, previewLesson, resumeOrder, onResume, onOpenPortal, onApplyForHelp, onRequestCustomHours, onOpenPolicy, activeTopic = null, onOpenTopic, onBrowseTopics, coursesPath = '/courses/', view = 'home', href = '' }) {
+export default function Storefront({ catalog, checkout, categoryFor, query, clearSearch, locale, previewLesson, resumeOrder, onResume, onOpenPortal, onApplyForHelp, onRequestCustomHours, onOpenPolicy, activeTopic = null, onOpenTopic, onBrowseTopics, coursesPath = '/courses/', view = 'home', href = '', blockedCourseIds = [], courtOrderState = '' }) {
   const t = label => storeText(locale, label);
   const [showAll, setShowAll] = useState(false);
   const hashTopic = topicFromHash(href);
@@ -235,7 +243,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
   if (current) return <div className="container catalog-topic">
     <div className="breadcrumb"><a href={coursesPath} onClick={event => { if (!onBrowseTopics) return; event.preventDefault(); onBrowseTopics(); }}>{t("← All course topics")}</a></div>
     {topicIsOffered(current)
-      ? <DurationPicker key={current.name} topic={current} checkout={checkout} locale={locale} onRequestCustomHours={onRequestCustomHours} onOpenPolicy={onOpenPolicy} />
+      ? <DurationPicker key={current.name} topic={current} checkout={checkout} locale={locale} onRequestCustomHours={onRequestCustomHours} onOpenPolicy={onOpenPolicy} blockedCourseIds={blockedCourseIds} courtOrderState={courtOrderState} />
       : <UnavailableTopic key={current.name} topic={current} locale={locale} coursesPath={coursesPath} onBrowseTopics={onBrowseTopics} />}
   </div>;
 

@@ -6,6 +6,7 @@ import { BrandLogoIcon } from '../shared/Icons';
 import { EmptyState, ErrorState, LoadingState } from '../shared/StateViews';
 import { money, revisionSavedWhileRefreshing } from '../adapters.js';
 import { TRANSLATIONS } from '../translations.js';
+import { CourseStateAdmin } from '../../CourseStateAdmin.jsx';
 
 export function AdminPortal({
   lang,
@@ -30,6 +31,9 @@ export function AdminPortal({
   onAdminReply,
   onResolveThread,
   onExitAdmin,
+  onLoadCourseStateRules,
+  onSaveCourseStateRule,
+  onDeleteCourseStateRule,
 }) {
   const t = TRANSLATIONS[lang];
   const label = text => storeText(lang, text);
@@ -321,6 +325,9 @@ export function AdminPortal({
           <button className={`admin-nav-btn ${section === 'inbox' ? 'active' : ''}`} onClick={() => setSection('inbox')}>
             <span>{t.supportInbox}</span>
             {unreadCount > 0 && <span className="badge badge-amber">{unreadCount}</span>}
+          </button>
+          <button className={`admin-nav-btn ${section === 'availability' ? 'active' : ''}`} onClick={() => setSection('availability')}>
+            <span>{label('Course availability')}</span>
           </button>
         </div>
 
@@ -716,6 +723,8 @@ export function AdminPortal({
               )}
             </section>
           )}
+
+          {section === 'availability' && <CourseStateAdmin lang={lang} onLoad={onLoadCourseStateRules} onSave={onSaveCourseStateRule} onDelete={onDeleteCourseStateRule} />}
 
           {/* 4. SUPPORT INBOX */}
           {section === 'inbox' && (

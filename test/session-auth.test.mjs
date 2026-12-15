@@ -298,6 +298,7 @@ test('login, me, logout, google, and password reset avoid the state row lock', a
     assert.equal(scryptWhileBusy, 0);
 
     const beforeLogin = queries.length;
+    const connectsBeforeLogin = state.connects;
     const loggedIn = await fetch(url + '/api/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: base },
@@ -322,7 +323,7 @@ test('login, me, logout, google, and password reset avoid the state row lock', a
     assert.equal(loginQueries.some(query => query.pool === 'courtordered' && /INSERT INTO user_sessions/.test(query.text)), true);
     assert.deepEqual(events.filter(event => event === 'scrypt' || event === 'read'), ['scrypt', 'scrypt']);
     assert.equal(scryptWhileBusy, 0);
-    assert.equal(state.connects, 0);
+    assert.equal(state.connects, connectsBeforeLogin);
 
     const beforeMe = queries.length;
     const me = await fetch(url + '/api/me', { headers: { Cookie: 'co=' + token } });

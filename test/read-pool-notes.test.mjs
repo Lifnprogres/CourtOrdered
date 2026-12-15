@@ -39,6 +39,7 @@ test('evidence downloads and trial narration reads use the read pool', async () 
     if (/to_regclass\('course_mp3'\)/.test(text)) return { rowCount: 1, rows: [{ ready: true }] };
     if (/SELECT 1 FROM course_mp3/.test(text)) return { rowCount: 1, rows: [{}] };
     if (/SELECT audio FROM course_mp3/.test(text)) return { rowCount: 1, rows: [{ audio: Buffer.from('mp3') }] };
+    if (/^(BEGIN|COMMIT|ROLLBACK)( READ ONLY)?$/.test(text) || text.startsWith('SET LOCAL')) return { rowCount: 0, rows: [] };
     throw new Error('unexpected query on ' + poolName + ': ' + text);
   }
 

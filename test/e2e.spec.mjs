@@ -299,10 +299,11 @@ test('checkout storage clears on browse, sign-out, and a successful purchase', a
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('courtordered-checkout'))).toContain('anger-4');
   await page.locator('input[name="legalName"]').fill('Ada Learner');
   await page.locator('input[name="city"]').fill('Austin');
-  await page.locator('input[name="state"]').fill('TX');
   await page.locator('input[name="authority"]').fill('County probation');
+  await expect(page.locator('input[name="state"]')).toHaveCount(0);
   await page.locator('input[name="date"]').fill('2026-12-01');
   await page.locator('input[name="confirmed"]').check();
+  await page.locator('select[name="courtOrderState"]').selectOption('TX');
   await page.getByRole('button', { name: 'Continue to payment' }).click();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('courtordered-checkout'))).toBeNull();
   await expect(page).toHaveURL(/order=order-live/);
@@ -920,4 +921,98 @@ test('publish, unpublish, and edit from course summaries keep the lessons', asyn
   expect(still.lessons).toHaveLength(8);
   expect(still.lessons[0].text).toBe(lessonText);
   expect(still.published).toBe(true);
+});
+
+test('checkout asks for the issuing state, and a blocked state hides payment', async ({ page }) => {
+  await signIn(page, 'state-buyer@example.com');
+  await openAnger(page);
+  await page.getByRole('button', { name: /4 hours/ }).click();
+  await page.getByRole('button', { name: 'Card, Apple Pay or Google Pay' }).click();
+  await expect(page.getByRole('heading', { name: 'Client information & court acceptance' })).toBeVisible();
+  await expect(page.getByText('Add the state where your court order was issued before you continue.')).toBeVisible();
+  const statePicker = page.getByLabel('State where your court order was issued');
+  const county = page.getByLabel('County (optional)');
+  await expect(statePicker).toBeVisible();
+  await expect(page.locator('input[name="state"]')).toHaveCount(0);
+  await expect(page.getByLabel('Court state')).toHaveCount(0);
+  await expect(page.getByLabel('Court city')).toBeVisible();
+  await expect(page.getByLabel('County (optional)')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const box = await statePicker.boundingBox();
+  const countyBox = await county.boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(391);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(countyBox.height).toBeGreaterThanOrEqual(44);
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  const missing = await page.request.post('/api/buy', {
+    data: {
+      id: 'anger-8', method: 'stripe',
+      acceptance: { confirmed: true, legalName: 'Sam Buyer', city: 'Austin', state: 'TX', authority: 'County probation', date: '2026-12-01' },
+    },
+  });
+  expect(missing.status()).toBe(400);
+  expect((await missing.json()).error).toBe('court_order_state_required');
+
+  await page.goto('/es/cursos/manejo-de-la-ira/');
+  await page.getByRole('button', { name: /4 horas/ }).click();
+  await page.getByRole('button', { name: 'Tarjeta, Apple Pay o Google Pay' }).click();
+  await expect(page.getByText('Indica el estado donde se emitió su orden judicial antes de continuar.')).toBeVisible();
+  await expect(page.getByLabel('Estado donde se emitió su orden judicial')).toBeVisible();
+  await expect(page.locator('input[name="state"]')).toHaveCount(0);
+  await expect(page.getByLabel('Estado del tribunal')).toHaveCount(0);
+  await expect(page.getByLabel('Ciudad del tribunal')).toBeVisible();
+  await expect(page.getByLabel('Condado (opcional)')).toBeVisible();
+
+  await page.getByText('Hola, Sam!').click();
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  await signIn(page, 'admin@example.com');
+  const saved = await page.request.post('/api/admin/course-state-rules', {
+    data: { courseId: 'anger-4', state: 'TX', status: 'blocked', reason: 'Sample internal note' },
+  });
+  expect(saved.ok()).toBeTruthy();
+  await page.getByRole('button', { name: 'Admin' }).click();
+  await page.getByRole('button', { name: 'Course availability' }).click();
+  const remove = page.getByRole('button', { name: 'Remove' });
+  await expect(remove).toBeVisible();
+  const removeBox = await remove.boundingBox();
+  expect(removeBox.height).toBeGreaterThanOrEqual(44);
+  expect(removeBox.width).toBeGreaterThanOrEqual(44);
+  await page.getByRole('button', { name: /Exit Admin/ }).click();
+  await page.getByText('Hi, Ari!').click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+
+  await page.goto('/courses/anger-management/');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.locator('input[name="email"]').fill('state-texas@example.com');
+  await page.locator('input[name="password"]').fill(password);
+  await page.locator('form.card').getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: /Anger Management/ }).first().click();
+  await expect(page.getByText("This course isn't available for orders from Texas.")).toBeVisible();
+  await expect(page.getByRole('button', { name: /4 hours/ })).toHaveAccessibleName(/This course isn't available for orders from Texas/);
+  await expect(page.getByRole('button', { name: 'Card, Apple Pay or Google Pay' })).toHaveCount(0);
+  await page.getByRole('button', { name: /8 hours/ }).click();
+  await page.getByRole('button', { name: 'Card, Apple Pay or Google Pay' }).click();
+  await expect(page.getByLabel('State where your court order was issued')).toHaveValue('TX');
+  await expect(page.getByLabel('County (optional)')).toHaveValue('Travis');
+  await expect(page.getByText('Add the state where your court order was issued before you continue.')).toHaveCount(0);
+
+  const availability = await (await page.request.get('/api/course-availability')).json();
+  expect(availability.blockedCourseIds).toContain('anger-4');
+  expect(JSON.stringify(availability)).not.toContain('Sample internal note');
+  const blocked = await page.request.post('/api/buy', {
+    data: {
+      id: 'anger-4', method: 'stripe',
+      acceptance: { confirmed: true, legalName: 'Tess Texas', city: 'Austin', state: 'TX', authority: 'County probation', date: '2026-12-01' },
+      courtOrder: { state: 'TX', county: 'Travis' },
+    },
+  });
+  expect(blocked.status()).toBe(403);
+  expect((await blocked.json()).error).toBe('course_state_blocked');
+
+  await page.goto('/es/cursos/manejo-de-la-ira/');
+  await page.getByRole('button', { name: /4 horas/ }).click();
+  await expect(page.getByText('Este curso no está disponible para órdenes de Texas.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tarjeta, Apple Pay o Google Pay' })).toHaveCount(0);
 });
