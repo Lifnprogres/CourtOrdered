@@ -1,3 +1,4 @@
+import { regulatedDisplayLabel } from './eligibility.mjs';
 import { storeText } from './store-language.js';
 
 export const SITE_ORIGIN = 'https://courtordered.me';
@@ -97,8 +98,9 @@ export function sellableTopics(catalog = []) {
   for (const course of catalog) {
     if (!course || course.sellable !== true || course.demo || course.planned) continue;
     if (!course.category || !Number.isFinite(course.hours) || course.hours <= 0) continue;
-    if (!groups.has(course.category)) groups.set(course.category, []);
-    groups.get(course.category).push(course);
+    const label = regulatedDisplayLabel(course.category);
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(course);
   }
   const topics = [];
   for (const [name, courses] of groups) {

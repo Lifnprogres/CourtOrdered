@@ -8,6 +8,7 @@ import { money, revisionSavedWhileRefreshing } from '../adapters.js';
 import { TRANSLATIONS } from '../translations.js';
 import { CourseStateAdmin } from '../../CourseStateAdmin.jsx';
 import { AdminOrderState } from '../../admin-order-state.mjs';
+import { regulatedDisplayLabel } from '../../eligibility.mjs';
 
 export function AdminPortal({
   lang,
@@ -402,7 +403,7 @@ export function AdminPortal({
                 <ul>
                   {orders.filter(order => !order.demo && order.refundNeeded).map(order => <li key={order.id}>
                     <span className="badge badge-red">{label('Refund needed')}</span>
-                    {' '}{order.title} · {money(order.amount)}
+                    {' '}{regulatedDisplayLabel(order.title)} · {money(order.amount)}
                     {order.receivedReference ? <> · <code>{order.receivedReference}</code></> : null}
                   </li>)}
                 </ul>
@@ -422,7 +423,7 @@ export function AdminPortal({
                   <tbody>
                     {orders.filter(order => !order.demo).slice().sort((a, b) => (b.created || '').localeCompare(a.created || '')).map(order => <tr key={order.id}>
                       <td><strong>{order.name}</strong></td>
-                      <td>{order.title}</td><td>{order.hours}h</td>
+                      <td>{regulatedDisplayLabel(order.title)}</td><td>{order.hours}h</td>
                       <td>{order.refundNeeded
                           ? <span className="badge badge-red">{label('Refund needed')} · {money(order.amount)}</span>
                           : order.status === 'cancelled'
@@ -508,10 +509,10 @@ export function AdminPortal({
                     {courses.map((crs) => (
                       <tr key={crs.id}>
                         <td>
-                          <strong>{crs.title}</strong>
+                          <strong>{regulatedDisplayLabel(crs.title)}</strong>
                           <div className="course-lesson-count">{label('{count} lessons').replace('{count}', crs.lessonCount ?? 0)}</div>
                         </td>
-                        <td>{crs.category}</td>
+                        <td>{regulatedDisplayLabel(crs.category)}</td>
                         <td>{crs.hours}h</td>
                         <td>{money(crs.price * 100)}</td>
                         <td>
@@ -853,7 +854,7 @@ export function AdminPortal({
                 <input
                   className="form-control"
                   required
-                  value={editingCourse.title}
+                  value={regulatedDisplayLabel(editingCourse.title)}
                   onChange={(e) => setEditingCourse({ ...editingCourse, title: e.target.value })}
                 />
               </div>
@@ -865,7 +866,7 @@ export function AdminPortal({
                     value={editingCourse.category}
                     onChange={(e) => setEditingCourse({ ...editingCourse, category: e.target.value })}
                   >
-                    {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+                    {[...new Set([editingCourse.category, ...categories].filter(Boolean))].map((c) => <option key={c} value={c}>{regulatedDisplayLabel(c)}</option>)}
                   </select>
                 </div>
                 <div className="form-field">
@@ -929,9 +930,9 @@ export function AdminPortal({
         <div className="modal-backdrop">
           <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="course-preview-title" style={{ maxHeight: '85vh', overflowY: 'auto' }}>
             <span className="badge badge-teal" style={{ marginBottom: 10 }}>{label("Course preview")}</span>
-            <h2 id="course-preview-title" style={{ fontSize: 22, fontWeight: 800, marginBottom: 6 }}>{localizeCourseTitle(previewCourse.title, previewLocale, previewCourse.titleEs)}</h2>
+            <h2 id="course-preview-title" style={{ fontSize: 22, fontWeight: 800, marginBottom: 6 }}>{localizeCourseTitle(regulatedDisplayLabel(previewCourse.title), previewLocale, previewCourse.titleEs)}</h2>
             <p style={{ fontSize: 14, color: 'var(--slate-500)', marginBottom: 18 }}>
-              {previewCourse.category} &bull; {previewCourse.hours} Instructional Hours &bull; {previewCourse.language}
+              {regulatedDisplayLabel(previewCourse.category)} &bull; {previewCourse.hours} Instructional Hours &bull; {previewCourse.language}
             </p>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 18, background: 'var(--bg-subtle)', borderRadius: 12, marginBottom: 18 }}>
               <span className={`badge ${previewCourse.availability === 'Available' ? 'badge-green' : 'badge-slate'}`}>

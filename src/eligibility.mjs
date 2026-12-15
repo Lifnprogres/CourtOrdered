@@ -1,17 +1,34 @@
 import { isWithdrawnCourse } from './unsellable-courses.mjs';
 
 export const legacyRegulatedTopics = [
-  'Official DUI / DWI School',
+  'DUI / DWI School',
   "Certified Batterers' Intervention",
   'Licensed Substance Abuse Treatment',
   'Approved Traffic & Driver Improvement School',
   'Court-Ordered Psychological Assessments',
-  'Official Victim Impact Panels',
-  'State-Approved Divorce Parenting Education',
+  'Victim Impact Panels',
+  'Divorce Parenting Education',
 ];
 
+// Exact stored category and name strings. Used only for matching; screens use the neutral label.
+const legacyRegulatedAliases = {
+  'Official DUI / DWI School': 'DUI / DWI School',
+  'Official Victim Impact Panels': 'Victim Impact Panels',
+  'State-Approved Divorce Parenting Education': 'Divorce Parenting Education',
+};
+
+export function regulatedDisplayLabel(label) {
+  return typeof label === 'string' && Object.hasOwn(legacyRegulatedAliases, label)
+    ? legacyRegulatedAliases[label]
+    : label;
+}
+
+function isLegacyRegulatedLabel(label) {
+  return typeof label === 'string' && (legacyRegulatedTopics.includes(label) || Object.hasOwn(legacyRegulatedAliases, label));
+}
+
 export function regulatedTopicSet(catalog) {
-  const names = new Set(legacyRegulatedTopics);
+  const names = new Set([...legacyRegulatedTopics, ...Object.keys(legacyRegulatedAliases)]);
   for (const item of catalog || []) {
     if (!item || typeof item !== 'object') continue;
     if (item.regulated === true) {
@@ -19,7 +36,7 @@ export function regulatedTopicSet(catalog) {
       if (item.name) names.add(item.name);
     }
     for (const label of [item.category, item.name]) {
-      if (typeof label === 'string' && legacyRegulatedTopics.includes(label)) names.add(label);
+      if (isLegacyRegulatedLabel(label)) names.add(label);
     }
   }
   return names;

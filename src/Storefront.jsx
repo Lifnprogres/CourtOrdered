@@ -10,6 +10,7 @@ import { BookIcon, HeadphonesIcon } from './design/shared/Icons.jsx';
 import icons from './design/category-icons.json';
 import { blockedCourseLine } from './course-state-gate.mjs';
 import { refundBulletEn, refundBulletEs, refundSummaryEn, refundSummaryEs } from './public-copy.mjs';
+import { regulatedDisplayLabel } from './eligibility.mjs';
 import { storeText } from './store-language.js';
 import StorefrontSections from './design/storefront/StorefrontSections.jsx';
 
@@ -205,7 +206,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
   const groups = new Map();
   for (const course of catalog) {
     if (isRawUuid(course.id) || isUnsellableCourseUuid(course.id, course.sellable)) continue;
-    const name = course.demo ? course.title : categoryFor(course);
+    const name = regulatedDisplayLabel(course.demo ? course.title : categoryFor(course));
     if (!groups.has(name)) {
       groups.set(name, { name, label: t(name), courses: [] });
     }

@@ -9,6 +9,7 @@ import { TRANSLATIONS } from '../translations.js';
 import { normalizeCaseNumber } from '../../case-number.mjs';
 import { certificateDisplayLocale } from '../../certificate-public.mjs';
 import { PortalCertificate, certificateChipLabel } from './CertificateSheet.jsx';
+import { regulatedDisplayLabel } from '../../eligibility.mjs';
 
 export function ClientPortal({
   lang,
@@ -238,7 +239,7 @@ export function ClientPortal({
           {enrollments.some(item => !item.demo) ? <div className="table-wrap"><table className="data-table">
             <thead><tr><th>{label('Course')}</th><th>{label('Payment method')}</th><th>{label('Amount')}</th><th>{label('Payment Status')}</th><th>{label('Actions')}</th></tr></thead>
             <tbody>{enrollments.filter(item => !item.demo).map(item => <tr key={item.id}>
-              <td>{item.courseTitle}</td>
+              <td>{regulatedDisplayLabel(item.courseTitle)}</td>
               <td>{item.method === 'zelle' ? 'Zelle' : item.method === 'stripe' ? 'Stripe' : item.method === 'paypal' ? 'PayPal' : label('Unavailable')}</td>
               <td>{item.status === 'course_state_blocked' || item.status === 'coming_soon' ? '' : item.amountDue}</td>
               <td>{item.status === 'course_state_blocked' ? <span className="course-state-block">{cancelledOrderNotice(item.courtOrderState, lang)}</span> : label(item.status === 'coming_soon' ? 'Coming soon' : item.refundStatus === 'refunded' ? 'Refunded' : item.refundStatus === 'requested' ? 'Refund requested' : item.status === 'pending_payment' ? 'Pending payment' : 'Paid')}</td>
@@ -284,7 +285,7 @@ export function ClientPortal({
                     <div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                         <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--teal)', textTransform: 'uppercase' }}>
-                          {item.category}
+                          {regulatedDisplayLabel(item.category)}
                         </span>
                         {item.status === 'in_progress' && <span className="badge badge-teal">{t.inProgress}</span>}
                         {item.status === 'pending_payment' && <span className="badge badge-slate">{label('Awaiting payment')}</span>}
@@ -292,7 +293,7 @@ export function ClientPortal({
                         {item.status === 'completed' && <span className="badge badge-green">{t.completed}</span>}
                       </div>
 
-                      <h2 style={{ fontSize: 20, fontWeight: 800, marginBottom: 6 }}>{item.courseTitle}</h2>
+                      <h2 style={{ fontSize: 20, fontWeight: 800, marginBottom: 6 }}>{regulatedDisplayLabel(item.courseTitle)}</h2>
                       <div style={{ fontSize: 14, color: 'var(--slate-500)', marginBottom: 14 }}>
                         {t.purchasedHours}: <strong style={{ color: 'var(--navy)' }}>{item.purchasedHours} Hours</strong>
                       </div>
@@ -539,7 +540,7 @@ export function ClientPortal({
         <div className="modal-backdrop" role="presentation">
           <div className="modal-card" ref={refundDialog} role="dialog" aria-modal="true" aria-labelledby="refund-title">
             <h2 id="refund-title" style={{ fontSize: 20, fontWeight: 800, marginBottom: 8 }}>{label('Apply for Refund')}</h2>
-            <p className="page-subtitle">{label('Course')}: {refundEnrollment.courseTitle}. {label('A refund request is available only after you complete the course.')} {label('Submit within 30 days of receiving the rejection. Requests are reviewed; approved requests receive a full refund of the amount paid.')}</p>
+            <p className="page-subtitle">{label('Course')}: {regulatedDisplayLabel(refundEnrollment.courseTitle)}. {label('A refund request is available only after you complete the course.')} {label('Submit within 30 days of receiving the rejection. Requests are reviewed; approved requests receive a full refund of the amount paid.')}</p>
             <form onSubmit={handleSubmitRefund}>
               <div className="form-field">
                 <label className="form-label" htmlFor="refund-date">{label('Date you received the rejection')}</label>

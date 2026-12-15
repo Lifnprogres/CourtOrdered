@@ -197,7 +197,7 @@ const spanish = {
   "Save & Continue": "Guardar y continuar",
   "← Browse courses": "← Explorar cursos",
   "Free trial · No account needed": "Prueba gratuita · No necesitas una cuenta",
-  "Demonstration only, no court credit or official certificate.": "Solo demostración, sin crédito judicial ni certificado oficial.",
+  "Demonstration only, no court credit or certificate.": "Solo demostración, sin crédito judicial ni certificado.",
   "Trial course completed!": "¡Completaste el curso de prueba!",
   "Try again": "Volver a intentar",
   "Review the lesson and try again.": "Repasa la lección y vuelve a intentarlo.",
