@@ -1,6 +1,6 @@
 import { creditRecordedListening } from './recorded-timing.mjs';
 import { publicCertificate, storedCaseNumber } from './src/certificate-public.mjs';
-import { customerCourseStateBlock } from './src/course-state-enforcement.mjs';
+import { customerComingSoon, customerCourseStateBlock } from './src/course-state-enforcement.mjs';
 
 export function publicRefund(refund) {
   if (!refund) return undefined;
@@ -20,6 +20,7 @@ export function publicOrderSummary(order) {
   const lessons = order.course.lessons;
   const required = lessonRequiredSeconds(order);
   const block = customerCourseStateBlock(order);
+  const comingSoon = !block && customerComingSoon(order);
   return {
     id: order.id,
     title: order.course.title,
@@ -30,7 +31,8 @@ export function publicOrderSummary(order) {
     paid: order.paid,
     method: order.method,
     ...(block ? { courseStateBlocked: true, courtOrderState: block.courtOrderState } : {}),
-    amount: block ? undefined : order.amount,
+    ...(comingSoon ? { comingSoon: true } : {}),
+    amount: block || comingSoon ? undefined : order.amount,
     totalLessons: lessons.length,
     completedLessons: order.index,
     currentLessonTitle: order.paid ? lessons[order.index]?.title : undefined,

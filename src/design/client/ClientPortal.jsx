@@ -240,8 +240,8 @@ export function ClientPortal({
             <tbody>{enrollments.filter(item => !item.demo).map(item => <tr key={item.id}>
               <td>{item.courseTitle}</td>
               <td>{item.method === 'zelle' ? 'Zelle' : item.method === 'stripe' ? 'Stripe' : item.method === 'paypal' ? 'PayPal' : label('Unavailable')}</td>
-              <td>{item.status === 'course_state_blocked' ? '' : item.amountDue}</td>
-              <td>{item.status === 'course_state_blocked' ? <span className="course-state-block">{cancelledOrderNotice(item.courtOrderState, lang)}</span> : label(item.refundStatus === 'refunded' ? 'Refunded' : item.refundStatus === 'requested' ? 'Refund requested' : item.status === 'pending_payment' ? 'Pending payment' : 'Paid')}</td>
+              <td>{item.status === 'course_state_blocked' || item.status === 'coming_soon' ? '' : item.amountDue}</td>
+              <td>{item.status === 'course_state_blocked' ? <span className="course-state-block">{cancelledOrderNotice(item.courtOrderState, lang)}</span> : label(item.status === 'coming_soon' ? 'Coming soon' : item.refundStatus === 'refunded' ? 'Refunded' : item.refundStatus === 'requested' ? 'Refund requested' : item.status === 'pending_payment' ? 'Pending payment' : 'Paid')}</td>
               <td>{item.status === 'pending_payment' && <button className="btn-secondary sm" onClick={() => onPayPending(item.id)}>{label('Open checkout')}</button>}</td>
             </tr>)}</tbody>
           </table></div> : <p>{label('No course payments yet.')}</p>}
@@ -288,6 +288,7 @@ export function ClientPortal({
                         </span>
                         {item.status === 'in_progress' && <span className="badge badge-teal">{t.inProgress}</span>}
                         {item.status === 'pending_payment' && <span className="badge badge-slate">{label('Awaiting payment')}</span>}
+                        {item.status === 'coming_soon' && <span className="badge badge-slate">{label('Coming soon')}</span>}
                         {item.status === 'completed' && <span className="badge badge-green">{t.completed}</span>}
                       </div>
 

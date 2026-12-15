@@ -40,6 +40,12 @@ fs.writeFileSync(dataFile, JSON.stringify({
       published: true, reviewed: true, demo: false, priceCents: 800,
       lessons: Array.from({ length: 8 }, () => lesson),
     },
+    'course-dui-awareness-4h': {
+      id: 'course-dui-awareness-4h', title: 'DUI/DWI Awareness: Preventing Impaired Driving',
+      hours: 4, category: 'DUI/DWI Awareness (Education Only)', description: 'Educational course.',
+      published: true, reviewed: true, demo: false, priceCents: 400,
+      lessons: [lesson],
+    },
     [uuid]: {
       id: uuid, title: 'UUID test course', hours: 1, category: 'Anger Management',
       published: true, reviewed: true, demo: false, priceCents: 100, lessons: [lesson],

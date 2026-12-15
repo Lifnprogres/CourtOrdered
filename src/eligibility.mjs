@@ -1,3 +1,5 @@
+import { isWithdrawnCourse } from './unsellable-courses.mjs';
+
 export const legacyRegulatedTopics = [
   'Official DUI / DWI School',
   "Certified Batterers' Intervention",
@@ -31,6 +33,7 @@ export function courseCanIssue(course, options) {
 
 export function isSellable(course, options) {
   if (!course?.published) return false;
+  if (isWithdrawnCourse(course.id)) return false;
   if (course.demo) return options.demo === true;
   return options.demo !== true &&
     course.salesPaused !== true &&

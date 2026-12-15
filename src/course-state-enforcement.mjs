@@ -1,6 +1,8 @@
 import { courseStateDecision, normalizeStateCode } from './course-state-gate.mjs';
+import { isWithdrawnCourse, withdrawnCourseIds } from './unsellable-courses.mjs';
 
 export const COURSE_STATE_BLOCK_REASON = 'course_state_blocked';
+export const WITHDRAWN_SALE_REASON = 'sale_withdrawn';
 
 function clip(value, max = 200) {
   if (typeof value !== 'string') return null;
@@ -61,8 +63,33 @@ export function recordBlockedPayment(order, payment, now = new Date().toISOStrin
   order.status = 'refund_needed';
   order.refundNeeded = true;
   if (!order.refundNeededAt) order.refundNeededAt = now;
-  if (!order.cancelReason) order.cancelReason = COURSE_STATE_BLOCK_REASON;
+  if (!order.cancelReason) {
+    order.cancelReason = payment?.cancelReason === WITHDRAWN_SALE_REASON
+      ? WITHDRAWN_SALE_REASON
+      : COURSE_STATE_BLOCK_REASON;
+  }
   return { changed: true };
+}
+
+export function unpaidSaleWithdrawn(order) {
+  if (!order || order.paid === true) return false;
+  if (order.cancelReason === WITHDRAWN_SALE_REASON) return true;
+  return isWithdrawnCourse(order.course?.id);
+}
+
+export function customerComingSoon(order) {
+  if (!unpaidSaleWithdrawn(order) || order.cancelReason !== WITHDRAWN_SALE_REASON) return false;
+  return order.status === 'cancelled' || order.status === 'refund_needed' || order.refundNeeded === true;
+}
+
+export function logWithdrawnRefundNeeded(order, log = console.error) {
+  log(JSON.stringify({
+    event: 'unsellable_course_refund_needed',
+    orderId: typeof order?.id === 'string' ? order.id : null,
+    courseId: typeof order?.course?.id === 'string' ? order.course.id : null,
+    method: typeof order?.method === 'string' ? order.method : null,
+    amount: Number.isInteger(order?.amount) ? order.amount : null,
+  }));
 }
 
 export function logCourseStateRefundNeeded(order, log = console.error) {
@@ -205,6 +232,50 @@ export async function saveBlockedCourseRule(body, { writeRule, orders, expireSes
     respondAfterCommit: () => false,
   });
   return applied.body;
+}
+
+export function cancelUnpaidWithdrawnOrders(orders, ids = withdrawnCourseIds, now = new Date().toISOString()) {
+  const idSet = ids instanceof Set ? ids : new Set(ids || []);
+  const counts = { cancelled: 0, alreadyCancelled: 0, zelleCancelled: 0 };
+  const sessionIds = [];
+  for (const order of Object.values(orders || {})) {
+    const courseId = order?.course?.id;
+    if (!isWithdrawnCourse(courseId) || !idSet.has(courseId) || order.paid === true) continue;
+    if (order.refundNeeded === true || order.status === 'refund_needed') continue;
+    const checkout = order.method === 'stripe' && typeof order.checkout === 'string' && order.checkout ? order.checkout : null;
+    if (order.status === 'cancelled' && order.cancelReason === WITHDRAWN_SALE_REASON) {
+      counts.alreadyCancelled += 1;
+      if (checkout) sessionIds.push({ orderId: order.id, checkout });
+      continue;
+    }
+    if (order.status === 'cancelled') continue;
+    order.status = 'cancelled';
+    order.cancelReason = WITHDRAWN_SALE_REASON;
+    if (!order.cancelledAt) order.cancelledAt = now;
+    counts.cancelled += 1;
+    if (order.method === 'zelle') counts.zelleCancelled += 1;
+    if (checkout) sessionIds.push({ orderId: order.id, checkout });
+  }
+  return { changed: counts.cancelled > 0, counts, sessionIds };
+}
+
+// Persist cancellations first. Stripe expiration runs only after `change` commits.
+export async function withdrawUnsellableOpenOrders(change, {
+  ids = withdrawnCourseIds,
+  now = new Date().toISOString(),
+  expireSession,
+  log = console.error,
+} = {}) {
+  let sessionIds = [];
+  let counts = { cancelled: 0, alreadyCancelled: 0, zelleCancelled: 0 };
+  await change(async snapshot => {
+    const cancelled = cancelUnpaidWithdrawnOrders(snapshot?.orders, ids, now);
+    sessionIds = cancelled.sessionIds;
+    counts = cancelled.counts;
+    if (!cancelled.changed) return false;
+  });
+  const stripe = await expireCheckoutSessions(sessionIds, { expireSession, log });
+  return { ...counts, ...stripe };
 }
 
 export function zelleReferenceTaken(orders, orderId, reference) {
