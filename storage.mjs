@@ -27,7 +27,7 @@ import {
 import { apiErrorLogFields } from './api-error.mjs';
 import { readRulesFile, removeRule, rulesFileFor, upsertRuleList, writeRulesFile } from './course-state-rules.mjs';
 import { bigRowReadLimit, createBigRowGate } from './big-row-read.mjs';
-import { courseStateRuleWriteError, normalizeCounty, normalizeStateCode, normalizeStoredRule } from './src/course-state-gate.mjs';
+import { courseStateRuleCourseError, courseStateRuleWriteError, normalizeCounty, normalizeStateCode, normalizeStoredRule } from './src/course-state-gate.mjs';
 import { googleRequestSkipsState } from './google-auth.mjs';
 import {
   bigRowWaitSnapshot,
@@ -805,6 +805,9 @@ export async function createStorage(file, initial, command, options = {}) {
       async saveCourseStateRule(rule) {
         const problem = courseStateRuleWriteError(rule);
         if (problem) throw new Error(problem);
+        const courseId = typeof rule?.courseId === 'string' ? rule.courseId.trim() : '';
+        const courseProblem = courseStateRuleCourseError(db.courses?.[courseId]);
+        if (courseProblem) throw new Error(courseProblem);
         const stored = normalizeStoredRule({ ...rule, updatedAt: new Date().toISOString() });
         if (!stored) throw new Error('Invalid course state rule');
         const rules = upsertRuleList(readRulesFile(rulesFile), stored);
@@ -2011,6 +2014,10 @@ export async function createStorage(file, initial, command, options = {}) {
     async saveCourseStateRule(rule) {
       const problem = courseStateRuleWriteError(rule);
       if (problem) throw new Error(problem);
+      const courseId = typeof rule?.courseId === 'string' ? rule.courseId.trim() : '';
+      const visible = scope.getStore()?.snapshot?.courses?.[courseId] || await readAdminCourse(courseId);
+      const courseProblem = courseStateRuleCourseError(visible);
+      if (courseProblem) throw new Error(courseProblem);
       const stored = normalizeStoredRule({ ...rule, updatedAt: new Date().toISOString() });
       if (!stored) throw new Error('Invalid course state rule');
       await pool.query(`INSERT INTO course_state_rules

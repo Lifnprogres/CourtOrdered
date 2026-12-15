@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, LoadingState } from '../shared/StateViews';
 import { money, revisionSavedWhileRefreshing } from '../adapters.js';
 import { TRANSLATIONS } from '../translations.js';
 import { CourseStateAdmin } from '../../CourseStateAdmin.jsx';
+import { AdminOrderState } from '../../admin-order-state.mjs';
 
 export function AdminPortal({
   lang,
@@ -425,7 +426,7 @@ export function AdminPortal({
                         </>}
                         {order.refund?.status === 'refunded' && <p>{label("Refunded")}</p>}
                         {order.refund?.reason && <p>{order.refund.reason}</p>}
-                        {order.acceptance && <details><summary>{label("Court acceptance")}</summary><p>{order.acceptance.authority} · {order.acceptance.date}</p><p>{order.acceptance.city}, {order.acceptance.state}</p></details>}
+                        {(order.acceptance || order.courtOrderState) && <details><summary>{label("Court acceptance")}</summary>{order.acceptance && <p>{order.acceptance.authority} · {order.acceptance.date}</p>}{order.acceptance?.city && <p>{order.acceptance.city}</p>}<AdminOrderState order={order} label={label} /></details>}
                       </td><td>{order.progress}%</td>
                     </tr>)}
                     {!orders.some(order => !order.demo) && <tr><td colSpan={5}>{label("No orders yet.")}</td></tr>}

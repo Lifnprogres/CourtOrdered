@@ -979,6 +979,12 @@ test('checkout asks for the issuing state, and a blocked state hides payment', a
   const removeBox = await remove.boundingBox();
   expect(removeBox.height).toBeGreaterThanOrEqual(44);
   expect(removeBox.width).toBeGreaterThanOrEqual(44);
+  for (const name of ['Course id', 'State', 'Status', 'Internal note (customers never see this)']) {
+    const box = await page.getByLabel(name).boundingBox();
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+  const saveBox = await page.getByRole('button', { name: 'Save rule' }).boundingBox();
+  expect(saveBox.height).toBeGreaterThanOrEqual(44);
   await page.getByRole('button', { name: /Exit Admin/ }).click();
   await page.getByText('Hi, Ari!').click();
   await page.getByRole('button', { name: 'Sign out' }).click();

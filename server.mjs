@@ -9,7 +9,7 @@ import { applyRevisionToMap, courseReviseImmediate, dropsLiveLessons, prepareCou
 import { googleAuthEnabled, googleRequestSkipsState, mountGoogleAuth } from './google-auth.mjs';
 import { checkoutCourseTitle, coursePriceCents } from './src/pricing.mjs';
 import { isSellable, orderCanIssue, regulatedTopicSet } from './src/eligibility.mjs';
-import { courseStateDecision, courseStateRuleWriteError, normalizeCounty, normalizeStateCode, parseCourtOrder, publicAvailability, suggestStateFromHeaders } from './src/course-state-gate.mjs';
+import { courseStateDecision, normalizeCounty, normalizeStateCode, parseCourtOrder, publicAvailability, suggestStateFromHeaders, writeCourseStateRule } from './src/course-state-gate.mjs';
 import { buildCertificate, publicCertificate, storedCaseNumber } from './src/certificate-public.mjs';
 import { normalizeCaseNumber } from './src/case-number.mjs';
 import { prepareRefundUpload } from './refund-upload.mjs';
@@ -566,21 +566,18 @@ app.get('/api/admin/course-state-rules', async (req, res, next) => {
 });
 app.post('/api/admin/course-state-rules', async (req, res, next) => {
   try {
-    const problem = courseStateRuleWriteError(req.body);
-    if (problem) return err(res, problem);
-    const courseId = String(req.body.courseId).trim();
-    const known = db.courses?.[courseId] || await storage.readAdminCourse(courseId);
-    if (!known) return err(res, 'Unknown course');
-    const saved = await storage.saveCourseStateRule({
-      courseId,
-      state: req.body?.state,
-      status: req.body?.status,
-      reason: req.body?.reason,
-      updatedBy: typeof req.user?.id === 'string' ? req.user.id.slice(0, 80) : null,
+    const result = await writeCourseStateRule(req.body, {
+      courses: db.courses,
+      readCourse: courseId => storage.readAdminCourse(courseId),
+      saveRule: rule => storage.saveCourseStateRule({
+        ...rule,
+        updatedBy: typeof req.user?.id === 'string' ? req.user.id.slice(0, 80) : null,
+      }),
     });
-    res.json({ courseId: saved.courseId, state: saved.state, status: saved.status, reason: saved.reason });
+    if (result.error) return err(res, result.error);
+    res.json(result);
   } catch (error) {
-    if (error?.message === 'Invalid course state rule' || error?.message === 'Internal note must be 500 characters or fewer') return err(res, error.message);
+    if (error?.message === 'Invalid course state rule' || error?.message === 'Internal note must be 500 characters or fewer' || error?.message === 'Unknown course') return err(res, error.message);
     next(error);
   }
 });

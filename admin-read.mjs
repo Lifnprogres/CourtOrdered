@@ -278,6 +278,7 @@ export function adminOrderSummary(order, users) {
     method: order.method,
     paid: order.paid,
     acceptance: order.acceptance,
+    ...(typeof order.courtOrderState === 'string' && order.courtOrderState.trim() ? { courtOrderState: order.courtOrderState.trim() } : {}),
     refund: publicRefund(order.refund),
     completed: orderCompleted(order),
     cert: order.cert,

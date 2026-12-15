@@ -142,6 +142,35 @@ export function courseStateRuleWriteError(input) {
   return '';
 }
 
+// Demo courses are not sellable catalog targets. `demo: true` is the stored flag.
+export function courseStateRuleCourseError(course) {
+  if (!course || typeof course !== 'object' || Array.isArray(course)) return 'Unknown course';
+  if (course.demo === true) return 'Unknown course';
+  return '';
+}
+
+export async function writeCourseStateRule(body, { courses, readCourse, saveRule }) {
+  const problem = courseStateRuleWriteError(body);
+  if (problem) return { error: problem };
+  const courseId = typeof body?.courseId === 'string' ? body.courseId.trim() : '';
+  let known = courses && typeof courses === 'object' ? courses[courseId] : undefined;
+  if (!known && typeof readCourse === 'function') known = await readCourse(courseId);
+  const courseProblem = courseStateRuleCourseError(known);
+  if (courseProblem) return { error: courseProblem };
+  const saved = await saveRule({
+    courseId,
+    state: body?.state,
+    status: body?.status,
+    reason: body?.reason,
+  });
+  return {
+    courseId: saved.courseId,
+    state: saved.state,
+    status: saved.status,
+    reason: saved.reason,
+  };
+}
+
 export function normalizeStoredRule(input) {
   const courseId = typeof input?.courseId === 'string' ? input.courseId.trim() : '';
   const state = normalizeStateCode(input?.state ?? input?.stateCode);
