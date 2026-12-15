@@ -1,5 +1,9 @@
+import { storeText } from './store-language.js';
+
 // US state where a court order was issued. The list ships with no course blocks.
 // A missing pair is allowed. Only an explicit blocked pair hides a course.
+
+export const CANCELLED_ORDER_NOTICE = "This order was cancelled because this course isn't available for orders from {state}. Please don't send a payment. If you already sent one, we'll refund it.";
 
 export const US_STATES = [
   ['AL', 'Alabama', 'Alabama'],
@@ -88,6 +92,12 @@ export function blockedCourseLine(state, locale = 'en') {
   if (!name) return '';
   if (locale === 'es') return `Este curso no está disponible para órdenes de ${name}.`;
   return `This course isn't available for orders from ${name}.`;
+}
+
+export function cancelledOrderNotice(state, locale = 'en') {
+  const name = stateLabel(state, locale);
+  if (!name) return '';
+  return storeText(locale, CANCELLED_ORDER_NOTICE).replaceAll('{state}', name);
 }
 
 export function courseStateDecision(rules, courseId, state) {

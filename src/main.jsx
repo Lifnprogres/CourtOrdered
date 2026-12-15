@@ -19,7 +19,7 @@ import Storefront from './Storefront.jsx';
 import { storeText } from './store-language.js';
 import { CourtOrderFields } from './CourtOrderFields.jsx';
 import { CourseStateAdmin } from './CourseStateAdmin.jsx';
-import { blockedCourseLine, normalizeStateCode } from './course-state-gate.mjs';
+import { blockedCourseLine, cancelledOrderNotice, normalizeStateCode } from './course-state-gate.mjs';
 import { ClientPortal } from './design/client/ClientPortal.jsx';
 import { AdminPortal } from './design/admin/AdminPortal.jsx';
 import { BrandLogoIcon, SearchIcon, BookIcon, HeadphonesIcon, OfficialSealSvg } from './design/shared/Icons.jsx';
@@ -735,7 +735,7 @@ function App() {
     };
   }, [page, order?.id, order?.paid, order?.index, order?.cert, order?.completed, busy]);
 
-  const waitingOrderId = page === 'lesson' && !order?.paid && ['zelle', 'stripe'].includes(order?.method) ? order.id : null;
+  const waitingOrderId = page === 'lesson' && !order?.paid && !order?.courseStateBlocked && ['zelle', 'stripe'].includes(order?.method) ? order.id : null;
 
   useEffect(() => {
     if (!waitingOrderId) return undefined;
@@ -766,7 +766,7 @@ function App() {
   }, [waitingOrderId]);
 
   const hasPendingLibraryOrders = page === 'portal' && portalTab === 'classes' &&
-    orders.some(item => !item.paid && ['zelle', 'stripe'].includes(item.method));
+    orders.some(item => !item.paid && !item.courseStateBlocked && ['zelle', 'stripe'].includes(item.method));
 
   useEffect(() => {
     if (!hasPendingLibraryOrders) return undefined;
@@ -1125,7 +1125,7 @@ function App() {
         <button className="btn-primary" disabled={busy || draftBlocked}>{t("Continue to payment")}</button>
       </form>
     </main>}
-    {page === 'lesson' && order && (!order.paid ? <main className="container design-form"><h1>{t(order.method === 'zelle' && order.zelle ? "Finish payment in your banking app" : "Awaiting payment")}</h1><p>{checkoutCourseTitle(order.course, locale)} · {money(order.amount)}</p>
+    {page === 'lesson' && order && (order.courseStateBlocked && !order.paid ? <main className="container design-form"><h1>{checkoutCourseTitle(order.course, locale)}</h1><p className="course-state-block" role="status">{cancelledOrderNotice(order.courtOrderState, locale)}</p></main> : !order.paid ? <main className="container design-form"><h1>{t(order.method === 'zelle' && order.zelle ? "Finish payment in your banking app" : "Awaiting payment")}</h1><p>{checkoutCourseTitle(order.course, locale)} · {money(order.amount)}</p>
       <dl className="payment-summary">
         <div><dt>{t('Order reference')}</dt><dd>{order.reference ?? order.id}</dd></div>
         <div><dt>{t('Payment status')}</dt><dd>{t('Awaiting payment')}</dd></div>

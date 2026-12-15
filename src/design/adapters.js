@@ -2,12 +2,14 @@ const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: '
 export const money = cents => currency.format(Number(cents || 0) / 100);
 
 export function clientOrder(order) {
+  const blocked = order.courseStateBlocked === true;
   return {
     id: order.id, category: order.category, courseTitle: order.title, purchasedHours: order.hours,
-    status: (order.cert || order.completed) ? 'completed' : order.paid ? 'in_progress' : 'pending_payment',
+    status: blocked ? 'course_state_blocked' : (order.cert || order.completed) ? 'completed' : order.paid ? 'in_progress' : 'pending_payment',
     completedLessons: order.completedLessons, totalLessons: order.totalLessons, progressPercent: order.progress,
     courseTitleEs: order.titleEs, currentLessonTitle: order.currentLessonTitle, currentLessonTitleEs: order.currentLessonTitleEs,
-    completedMinutes: order.completedMinutes ?? 0, amountDue: money(order.amount),
+    completedMinutes: order.completedMinutes ?? 0, amountDue: blocked ? undefined : money(order.amount),
+    ...(blocked ? { courtOrderState: order.courtOrderState } : {}),
     demo: order.demo, method: order.method, refundStatus: order.refund?.status,
     completedDate: order.cert?.date, certificateId: order.cert?.id,
   };

@@ -10,7 +10,7 @@ import { googleAuthEnabled, googleRequestSkipsState, mountGoogleAuth } from './g
 import { checkoutCourseTitle, coursePriceCents } from './src/pricing.mjs';
 import { isSellable, orderCanIssue, regulatedTopicSet } from './src/eligibility.mjs';
 import { courseStateDecision, normalizeCounty, normalizeStateCode, parseCourtOrder, publicAvailability, suggestStateFromHeaders, writeCourseStateRule } from './src/course-state-gate.mjs';
-import { logCourseStateRefundNeeded, paymentAccessDenied, paymentIntentReference, recordBlockedPayment, saveBlockedCourseRule, zelleReferenceTaken } from './src/course-state-enforcement.mjs';
+import { applyCourseStateBlock, customerCourseStateBlock, logCourseStateRefundNeeded, paymentAccessDenied, paymentIntentReference, recordBlockedPayment, zelleReferenceTaken } from './src/course-state-enforcement.mjs';
 import { buildCertificate, publicCertificate, storedCaseNumber } from './src/certificate-public.mjs';
 import { normalizeCaseNumber } from './src/case-number.mjs';
 import { prepareRefundUpload } from './refund-upload.mjs';
@@ -515,7 +515,25 @@ if(!c.demo&&method==='zelle'){
   return res.json({url:session.url});
 }if(o.method==='stripe'){const s=await stripe.checkout.sessions.create({mode:'payment',line_items:[{price_data:{currency:'usd',product_data:{name:checkoutCourseTitle(c,req.body.locale)},unit_amount:o.amount},quantity:1}],metadata:{order:o.id},success_url:stripeReturnUrls(base,req.body.locale,{orderId:o.id,courseId:c.id}).success_url,cancel_url:stripeReturnUrls(base,req.body.locale,{orderId:o.id,courseId:c.id}).cancel_url});o.checkout=s.id;save();return res.json({url:s.url})}res.json({id:o.id,zelle:o.method==='zelle'?process.env.ZELLE_RECIPIENT:null})}catch{err(res,'Payment setup failed',503)}});
 const canIssue=o=>orderCanIssue(o,certificateOptions());
-const state=(o,viewer)=>({id:o.id,reference:o.paymentCode??(!o.paid?o.reference:undefined)??o.id,zelleRequestSentAt:o.zelleRequestSentAt,paid:o.paid,method:o.method,amount:o.amount,approvalUrl:o.method==='paypal'&&!o.paid?o.approvalUrl:undefined,refund:publicRefund(o.refund),index:o.index,elapsed:o.elapsed,required:required(o),cert:publicCertificate(o.cert),caseNumber:storedCaseNumber(o.caseNumber),completed:completed(o),course:o.paid?publicCourse(o.course):{title:o.course.title,titleEs:o.course.titleEs,hours:o.course.hours,lessons:[]},paymentEmail:o.method==='zelle'&&!o.paid?o.paymentEmail??(viewer?viewer.email:db.users[o.user]?.email):undefined,zelle:o.method==='zelle'&&!o.paid&&zelleEnabled?process.env.ZELLE_RECIPIENT:null});app.use('/api/order/:id',async(req,res,next)=>{try{const o=db.orders[req.params.id];if(!o||o.user!==req.user.id)return err(res,'Order not found',404);req.order=await storage.bindOrderView(o);next()}catch(error){next(error)}});app.get('/api/order/:id/chirp/:voice/:segment',(req,res)=>{
+function state(o, viewer) {
+  const course = o.paid ? publicCourse(o.course) : { title: o.course.title, titleEs: o.course.titleEs, hours: o.course.hours, lessons: [] };
+  const block = customerCourseStateBlock(o);
+  if (block) {
+    return {
+      id: o.id, paid: false, method: o.method, courseStateBlocked: true, courtOrderState: block.courtOrderState,
+      index: o.index, elapsed: o.elapsed, required: required(o), cert: publicCertificate(o.cert),
+      caseNumber: storedCaseNumber(o.caseNumber), completed: completed(o), course,
+    };
+  }
+  return {
+    id: o.id, reference: o.paymentCode ?? (!o.paid ? o.reference : undefined) ?? o.id, zelleRequestSentAt: o.zelleRequestSentAt,
+    paid: o.paid, method: o.method, amount: o.amount, approvalUrl: o.method === 'paypal' && !o.paid ? o.approvalUrl : undefined,
+    refund: publicRefund(o.refund), index: o.index, elapsed: o.elapsed, required: required(o), cert: publicCertificate(o.cert),
+    caseNumber: storedCaseNumber(o.caseNumber), completed: completed(o), course,
+    paymentEmail: o.method === 'zelle' && !o.paid ? o.paymentEmail ?? (viewer ? viewer.email : db.users[o.user]?.email) : undefined,
+    zelle: o.method === 'zelle' && !o.paid && zelleEnabled ? process.env.ZELLE_RECIPIENT : null,
+  };
+}app.use('/api/order/:id',async(req,res,next)=>{try{const o=db.orders[req.params.id];if(!o||o.user!==req.user.id)return err(res,'Order not found',404);req.order=await storage.bindOrderView(o);next()}catch(error){next(error)}});app.get('/api/order/:id/chirp/:voice/:segment',(req,res)=>{
   const order=req.order;
   if(!order.paid)return err(res,'Narration unavailable',404);
   return serveChirp(req,res,order.course.lessons[order.index]);
@@ -606,8 +624,8 @@ app.get('/api/admin/course-state-rules', async (req, res, next) => {
 });
 app.post('/api/admin/course-state-rules', async (req, res, next) => {
   try {
-    const result = await saveBlockedCourseRule(req.body, {
-      writeRule: body => writeCourseStateRule(body, {
+    const applied = await applyCourseStateBlock({
+      writeRule: () => writeCourseStateRule(req.body, {
         courses: db.courses,
         readCourse: courseId => storage.readAdminCourse(courseId),
         saveRule: rule => storage.saveCourseStateRule({
@@ -616,11 +634,16 @@ app.post('/api/admin/course-state-rules', async (req, res, next) => {
         }),
       }),
       orders: db.orders,
-      expireSession: stripe ? sessionId => stripe.checkout.sessions.expire(sessionId) : null,
       save,
+      expireSession: stripe ? sessionId => stripe.checkout.sessions.expire(sessionId) : null,
+      respondAfterCommit: storage.respondAfterCommit,
     });
-    if (result.error) return err(res, result.error);
-    res.json(result);
+    if (applied.body?.error) return err(res, applied.body.error);
+    if (applied.deferred) {
+      res.end();
+      return;
+    }
+    res.json(applied.body);
   } catch (error) {
     if (error?.message === 'Invalid course state rule' || error?.message === 'Internal note must be 500 characters or fewer' || error?.message === 'Unknown course') return err(res, error.message);
     next(error);

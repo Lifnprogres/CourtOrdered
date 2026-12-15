@@ -9,10 +9,13 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import test from 'node:test';
 import { createStorage } from '../storage.mjs';
-import { writeCourseStateRule } from '../src/course-state-gate.mjs';
+import { publicOrderSummary } from '../order-progress.mjs';
+import { clientOrder } from '../src/design/adapters.js';
+import { cancelledOrderNotice, writeCourseStateRule } from '../src/course-state-gate.mjs';
 import { storeText } from '../src/store-language.js';
 import {
   COURSE_STATE_BLOCK_REASON,
+  applyCourseStateBlock,
   enforceBlockedCourseOrders,
   logCourseStateRefundNeeded,
   paymentAccessDenied,
@@ -58,6 +61,29 @@ test('the Spanish court-order prompt uses tu and no other court-order line chang
   assert.equal(storeText('es', 'Choose the state where your court order was issued.'), 'Elige el estado donde se emitió su orden judicial.');
   const source = fs.readFileSync(path.join(root, 'src/store-language.js'), 'utf8');
   assert.equal(source.includes('Indica el estado donde se emitió su orden judicial antes de continuar.'), false);
+  assert.equal(
+    cancelledOrderNotice('TX', 'en'),
+    "This order was cancelled because this course isn't available for orders from Texas. Please don't send a payment. If you already sent one, we'll refund it.",
+  );
+  assert.equal(
+    cancelledOrderNotice('NY', 'es'),
+    'Este pedido fue cancelado porque este curso no está disponible para órdenes de Nueva York. No envíes ningún pago. Si ya lo enviaste, te lo reembolsaremos.',
+  );
+  const cancelled = order('cancelled-zelle', { status: 'cancelled', cancelReason: COURSE_STATE_BLOCK_REASON, paymentCode: 'ABC123' });
+  const summary = publicOrderSummary(cancelled);
+  const card = clientOrder({ ...summary, title: cancelled.course.title, category: cancelled.course.category });
+  assert.equal(card.status, 'course_state_blocked');
+  assert.equal(card.amountDue, undefined);
+  assert.equal(card.courtOrderState, 'TX');
+  assert.equal(summary.amount, undefined);
+  const pending = clientOrder(publicOrderSummary(order('still-open', { paymentCode: 'PAY123' })));
+  assert.equal(pending.status, 'pending_payment');
+  assert.equal(pending.amountDue, '$3.60');
+  const refunded = clientOrder(publicOrderSummary(order('needs-refund', {
+    status: 'refund_needed', refundNeeded: true, cancelReason: COURSE_STATE_BLOCK_REASON, receivedReference: 'bank-ref-1',
+  })));
+  assert.equal(refunded.status, 'course_state_blocked');
+  assert.equal(refunded.amountDue, undefined);
 });
 
 test('blocking a course cancels matching unpaid orders and leaves paid, other states, and other courses alone', async () => {
@@ -355,9 +381,20 @@ test('the file store cancels unpaid matching orders when a block is saved and ke
     assert.deepEqual(customer.data.course.lessons, []);
     assert.equal(customer.data.refundNeeded, undefined);
     assert.equal(customer.data.status, undefined);
+    assert.equal(customer.data.courseStateBlocked, true);
+    assert.equal(customer.data.courtOrderState, 'TX');
+    assert.equal(customer.data.amount, undefined);
+    assert.equal(customer.data.reference, undefined);
+    assert.equal(customer.data.zelle, undefined);
+    assert.equal(customer.data.paymentEmail, undefined);
     assert.equal(JSON.stringify(customer.data).includes('course_state_blocked'), false);
     assert.equal(JSON.stringify(customer.data).includes('bank-ref-1'), false);
     assert.equal(JSON.stringify(customer.data).includes('refund'), false);
+    assert.equal(JSON.stringify(customer.data).includes('ABC123'), false);
+    const pendingView = await jsonRequest(base + '/api/order/zelle-ca', { headers: buyer });
+    assert.equal(pendingView.data.courseStateBlocked, undefined);
+    assert.equal(pendingView.data.amount, 360);
+    assert.equal(pendingView.data.paid, false);
     const home = await jsonRequest(base + '/api/admin', { headers: admin });
     const flagged = home.data.orders.find(item => item.id === 'zelle-tx');
     assert.equal(flagged.refundNeeded, true);
@@ -514,9 +551,20 @@ test('postgres saves the block before checkout expiration and cancels the same u
     supportThreads: {},
   };
   const inserted = [];
+  const events = [];
+  let transactionOpen = false;
   function answer(config) {
     const text = typeof config === 'string' ? config : String(config?.text || '');
     const values = typeof config === 'string' ? [] : (config?.values || []);
+    if (text === 'BEGIN') {
+      transactionOpen = true;
+      events.push('begin');
+    }
+    if (text === 'COMMIT' || text === 'ROLLBACK') {
+      transactionOpen = false;
+      events.push(text === 'COMMIT' ? 'commit' : 'rollback');
+    }
+    if (/UPDATE courtordered_state SET snapshot/.test(text)) events.push('save');
     if (/INSERT INTO course_state_rules/.test(text)) {
       inserted.push(values);
       return { rowCount: 1, rows: [] };
@@ -553,21 +601,29 @@ test('postgres saves the block before checkout expiration and cancels the same u
     app.use('/api', storage.middleware);
     app.post('/api/admin/course-state-rules', async (req, res, next) => {
       try {
-        const result = await saveBlockedCourseRule(req.body, {
-          writeRule: body => writeCourseStateRule(body, {
+        const applied = await applyCourseStateBlock({
+          writeRule: () => writeCourseStateRule(req.body, {
             courses: storage.db.courses,
             readCourse: id => storage.readAdminCourse(id),
             saveRule: rule => storage.saveCourseStateRule(rule),
           }),
           orders: storage.db.orders,
+          save: storage.save,
+          respondAfterCommit: storage.respondAfterCommit,
           async expireSession(id) {
+            assert.equal(transactionOpen, false);
+            assert.equal(events.at(-1), 'commit');
+            events.push('expire');
             expired.push(id);
             throw closedError('expired');
           },
-          save: storage.save,
         });
-        if (result.error) return res.status(400).json({ error: result.error });
-        res.json(result);
+        if (applied.body?.error) return res.status(400).json({ error: applied.body.error });
+        if (applied.deferred) {
+          res.end();
+          return;
+        }
+        res.json(applied.body);
       } catch (error) {
         next(error);
       }
@@ -588,6 +644,9 @@ test('postgres saves the block before checkout expiration and cancels the same u
     assert.equal(saved.data.enforcement.zelleCancelled, 1);
     assert.equal(saved.data.enforcement.stripeExpireTolerated, 1);
     assert.deepEqual(expired, ['cs_done']);
+    assert.deepEqual(events.slice(-4), ['begin', 'save', 'commit', 'expire']);
+    assert.equal(events.includes('save'), true);
+    assert.equal(events.filter(event => event === 'expire').length, 1);
     assert.equal(snapshot.orders['zelle-tx'].status, 'cancelled');
     assert.equal(snapshot.orders['zelle-tx'].cancelReason, 'course_state_blocked');
     assert.equal(snapshot.orders['stripe-tx'].status, 'cancelled');

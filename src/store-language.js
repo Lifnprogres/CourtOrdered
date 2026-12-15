@@ -159,6 +159,7 @@ const spanish = {
   "I verified that my court or supervising authority accepts this specific course and certificate. Acceptance is not guaranteed. If my certificate is rejected, I can request a full course-price refund. This does not waive my refund or legal rights.": "Verifiqué que mi tribunal o autoridad supervisora acepta este curso y certificado específicos. La aceptación no está garantizada. Si se rechaza mi certificado, puedo solicitar el reembolso total del precio del curso. Esto no implica renunciar a mi derecho de reembolso ni a mis derechos legales.",
   "Continue to payment": "Continuar al pago",
   "Awaiting payment": "En espera del pago",
+  "This order was cancelled because this course isn't available for orders from {state}. Please don't send a payment. If you already sent one, we'll refund it.": "Este pedido fue cancelado porque este curso no está disponible para órdenes de {state}. No envíes ningún pago. Si ya lo enviaste, te lo reembolsaremos.",
   "Send payment via your bank to": "Envía el pago desde tu banco a",
   "Include this order reference if your bank supports it.": "Incluye esta referencia de pedido si tu banco lo permite.",
   "Course access unlocks once staff verify receipt.": "Podrás acceder al curso cuando el equipo confirme que recibió el pago.",

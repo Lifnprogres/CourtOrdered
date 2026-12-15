@@ -81,30 +81,29 @@ function expireFailureCode(error) {
   return /^[A-Za-z0-9_.:-]{1,40}$/.test(code) ? code : 'expire_failed';
 }
 
-export async function enforceBlockedCourseOrders(orders, rule, {
-  expireSession,
-  now = new Date().toISOString(),
-  log = console.error,
-  afterCancel,
-} = {}) {
-  const counts = {
-    cancelled: 0,
-    alreadyCancelled: 0,
-    zelleCancelled: 0,
-    stripeExpired: 0,
-    stripeExpireTolerated: 0,
-    stripeExpireFailed: 0,
-  };
+export function customerCourseStateBlock(order) {
+  if (order?.cancelReason !== COURSE_STATE_BLOCK_REASON) return null;
+  if (order.status !== 'cancelled' && order.status !== 'refund_needed' && order.refundNeeded !== true) return null;
+  const state = orderSnapshottedState(order);
+  if (!state) return null;
+  return { courtOrderState: state };
+}
+
+export function cancelUnpaidOrders(orders, rule, now = new Date().toISOString()) {
+  const counts = { cancelled: 0, alreadyCancelled: 0, zelleCancelled: 0 };
+  const sessionIds = [];
   const courseId = rule?.courseId;
   const state = normalizeStateCode(rule?.state);
-  if (rule?.status !== 'blocked' || typeof courseId !== 'string' || !state) return counts;
-  const stripeTargets = [];
+  if (rule?.status !== 'blocked' || typeof courseId !== 'string' || !state) {
+    return { changed: false, counts, sessionIds, courseId: null, state: null };
+  }
   for (const order of Object.values(orders || {})) {
     if (!orderMatchesCourseState(order, courseId, state) || order.paid === true) continue;
     if (order.refundNeeded === true || order.status === 'refund_needed') continue;
+    const checkout = order.method === 'stripe' && typeof order.checkout === 'string' && order.checkout ? order.checkout : null;
     if (order.status === 'cancelled' && order.cancelReason === COURSE_STATE_BLOCK_REASON) {
       counts.alreadyCancelled += 1;
-      if (order.method === 'stripe' && typeof order.checkout === 'string' && order.checkout) stripeTargets.push(order);
+      if (checkout) sessionIds.push({ orderId: order.id, checkout });
       continue;
     }
     order.status = 'cancelled';
@@ -112,15 +111,19 @@ export async function enforceBlockedCourseOrders(orders, rule, {
     if (!order.cancelledAt) order.cancelledAt = now;
     counts.cancelled += 1;
     if (order.method === 'zelle') counts.zelleCancelled += 1;
-    if (order.method === 'stripe' && typeof order.checkout === 'string' && order.checkout) stripeTargets.push(order);
+    if (checkout) sessionIds.push({ orderId: order.id, checkout });
   }
-  if (counts.cancelled > 0 && typeof afterCancel === 'function') afterCancel();
-  for (const order of stripeTargets) {
+  return { changed: counts.cancelled > 0, counts, sessionIds, courseId, state };
+}
+
+export async function expireCheckoutSessions(targets, { expireSession, log = console.error, courseId, state } = {}) {
+  const counts = { stripeExpired: 0, stripeExpireTolerated: 0, stripeExpireFailed: 0 };
+  for (const target of targets || []) {
     if (typeof expireSession !== 'function') {
       counts.stripeExpireFailed += 1;
       log(JSON.stringify({
         event: 'stripe_session_expire_failed',
-        orderId: order.id,
+        orderId: target.orderId,
         courseId,
         state,
         code: 'stripe_unconfigured',
@@ -128,7 +131,7 @@ export async function enforceBlockedCourseOrders(orders, rule, {
       continue;
     }
     try {
-      await expireSession(order.checkout);
+      await expireSession(target.checkout);
       counts.stripeExpired += 1;
     } catch (error) {
       if (stripeExpireAlreadyClosed(error)) {
@@ -138,7 +141,7 @@ export async function enforceBlockedCourseOrders(orders, rule, {
       counts.stripeExpireFailed += 1;
       log(JSON.stringify({
         event: 'stripe_session_expire_failed',
-        orderId: order.id,
+        orderId: target.orderId,
         courseId,
         state,
         code: expireFailureCode(error),
@@ -148,18 +151,60 @@ export async function enforceBlockedCourseOrders(orders, rule, {
   return counts;
 }
 
-// Rule write commits first. Checkout expiration runs after that save and cannot
-// roll the rule back. File and Postgres orders both live on the request snapshot.
+export async function enforceBlockedCourseOrders(orders, rule, {
+  expireSession,
+  now = new Date().toISOString(),
+  log = console.error,
+  afterCancel,
+} = {}) {
+  const cancelled = cancelUnpaidOrders(orders, rule, now);
+  if (cancelled.changed && typeof afterCancel === 'function') afterCancel();
+  const stripe = await expireCheckoutSessions(cancelled.sessionIds, {
+    expireSession, log, courseId: cancelled.courseId, state: cancelled.state,
+  });
+  return { ...cancelled.counts, ...stripe };
+}
+
+// Persist the rule and the cancellations first. Stripe expiration is best-effort
+// and runs only after that save. On Postgres, respondAfterCommit runs it after
+// the snapshot transaction commits and the connection is released.
+export async function applyCourseStateBlock({
+  writeRule,
+  orders,
+  save,
+  expireSession,
+  respondAfterCommit,
+  now,
+  log,
+}) {
+  const result = await writeRule();
+  if (!result || result.error || result.status !== 'blocked') return { deferred: false, body: result };
+  const cancelled = cancelUnpaidOrders(orders, result, now);
+  if (cancelled.changed && typeof save === 'function') save();
+  const finish = async () => {
+    const stripe = await expireCheckoutSessions(cancelled.sessionIds, {
+      expireSession,
+      log,
+      courseId: cancelled.courseId,
+      state: cancelled.state,
+    });
+    return { ...result, enforcement: { ...cancelled.counts, ...stripe } };
+  };
+  if (typeof respondAfterCommit === 'function' && respondAfterCommit(finish)) return { deferred: true };
+  return { deferred: false, body: await finish() };
+}
+
 export async function saveBlockedCourseRule(body, { writeRule, orders, expireSession, save, now, log }) {
-  const result = await writeRule(body);
-  if (!result || result.error || result.status !== 'blocked') return result;
-  const enforcement = await enforceBlockedCourseOrders(orders, result, {
+  const applied = await applyCourseStateBlock({
+    writeRule: () => writeRule(body),
+    orders,
+    save,
     expireSession,
     now,
     log,
-    afterCancel: save,
+    respondAfterCommit: () => false,
   });
-  return { ...result, enforcement };
+  return applied.body;
 }
 
 export function zelleReferenceTaken(orders, orderId, reference) {
