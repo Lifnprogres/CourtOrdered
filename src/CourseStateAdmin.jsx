@@ -50,7 +50,7 @@ export function CourseStateAdmin({ lang, onLoad, onSave, onDelete }) {
     }
   }
 
-  return <section>
+  return <section className="course-state-admin">
     <h1 className="page-title">{t('Course availability')}</h1>
     <p className="page-subtitle">{t('Block or allow a course for one state. Customers never see the internal note. An empty list allows every course.')}</p>
     <form className="card" onSubmit={save} style={{ maxWidth: 640, display: 'grid', gap: 12 }}>
