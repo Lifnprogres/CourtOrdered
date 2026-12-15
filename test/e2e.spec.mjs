@@ -156,7 +156,10 @@ test('refund terms sit under the payment buttons and open /terms#refunds', async
   await openAnger(page);
   const note = page.locator('.payment-assurance');
   await expect(note).toContainText('Court acceptance is not guaranteed');
-  await expect(note).toContainText('within 30 days of the rejection');
+  await expect(note).toContainText('authority that ordered the course');
+  await expect(note).toContainText('after you complete the course');
+  await expect(note).toContainText('client portal within 30 days of receiving the rejection');
+  await expect(note).toContainText('Staff review the request');
   await expect(note).toContainText('full amount paid');
   await note.getByRole('link', { name: 'Refund terms' }).click();
   await expect(page).toHaveURL(/\/terms#refunds$/);
@@ -1000,7 +1003,7 @@ test('checkout asks for the issuing state, and a blocked state hides payment', a
   await page.getByRole('button', { name: /4 horas/ }).click();
   await page.getByRole('button', { name: 'Tarjeta, Apple Pay o Google Pay' }).click();
   await expect(page.getByText('Indica el estado donde se emitió tu orden judicial antes de continuar.')).toBeVisible();
-  await expect(page.getByLabel('Estado donde se emitió su orden judicial')).toBeVisible();
+  await expect(page.getByLabel('Estado donde se emitió tu orden judicial')).toBeVisible();
   await expect(page.locator('input[name="state"]')).toHaveCount(0);
   await expect(page.getByLabel('Estado del tribunal')).toHaveCount(0);
   await expect(page.getByLabel('Ciudad del tribunal')).toBeVisible();

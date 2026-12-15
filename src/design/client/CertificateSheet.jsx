@@ -31,7 +31,7 @@ export function PortalCertificate({ cert, locale, pageLang }) {
   if (locale !== 'es') {
     return <div className="certificate-printable" lang={pageLang === 'es' ? 'en' : undefined}>
       <div className="certificate-inner-frame">
-        <OfficialSealSvg size={76} />
+        <OfficialSealSvg size={76} locale={locale} />
         <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--teal)', marginTop: 12 }}>
           {cert.demo ? 'Sample Certificate' : 'Certificate of Completion'}
         </div>
@@ -66,7 +66,7 @@ export function PortalCertificate({ cert, locale, pageLang }) {
   const courseName = spanishCourseTitle(cert);
   return <div className="certificate-printable certificate-bilingual">
     <div className="certificate-inner-frame">
-      <OfficialSealSvg size={76} />
+      <OfficialSealSvg size={76} locale={locale} />
       <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--teal)', marginTop: 12 }}>
         <span lang="es">{cert.demo ? es('Sample Certificate') : es('Certificate of Completion')}</span>
         <span lang="en" style={{ ...gloss, fontSize: 11, letterSpacing: '0.08em' }}>{cert.demo ? 'Sample Certificate' : 'Certificate of Completion'}</span>

@@ -57,8 +57,8 @@ test('the Spanish court-order prompt uses tu and no other court-order line chang
   const prompt = 'Add the state where your court order was issued before you continue.';
   assert.equal(storeText('es', prompt), 'Indica el estado donde se emitió tu orden judicial antes de continuar.');
   assert.equal(storeText('en', prompt), prompt);
-  assert.equal(storeText('es', 'State where your court order was issued'), 'Estado donde se emitió su orden judicial');
-  assert.equal(storeText('es', 'Choose the state where your court order was issued.'), 'Elige el estado donde se emitió su orden judicial.');
+  assert.equal(storeText('es', 'State where your court order was issued'), 'Estado donde se emitió tu orden judicial');
+  assert.equal(storeText('es', 'Choose the state where your court order was issued.'), 'Elige el estado donde se emitió tu orden judicial.');
   const source = fs.readFileSync(path.join(root, 'src/store-language.js'), 'utf8');
   assert.equal(source.includes('Indica el estado donde se emitió su orden judicial antes de continuar.'), false);
   assert.equal(

@@ -158,7 +158,7 @@ function Certificate({ cert, locale, pageLocale, caseNumber }) {
   const courseName = spanishCourseTitle({ title: cert.title, titleEs: cert.titleEs, category: cert.category });
   const englishInSpanishUi = locale !== 'es' && pageLocale === 'es';
   return <div className={'certificate-printable' + (locale === 'es' ? ' certificate-bilingual' : '')} lang={englishInSpanishUi ? 'en' : undefined}>
-    <div className="certificate-inner-frame"><OfficialSealSvg /><h2>{locale === 'es' ? <span lang="es">{cert.demo ? t("Sample Certificate") : t("Certificate of Completion")}</span> : (cert.demo ? t("Sample Certificate") : t("Certificate of Completion"))}{gloss(cert.demo ? 'Sample Certificate' : 'Certificate of Completion')}</h2>
+    <div className="certificate-inner-frame"><OfficialSealSvg locale={locale} /><h2>{locale === 'es' ? <span lang="es">{cert.demo ? t("Sample Certificate") : t("Certificate of Completion")}</span> : (cert.demo ? t("Sample Certificate") : t("Certificate of Completion"))}{gloss(cert.demo ? 'Sample Certificate' : 'Certificate of Completion')}</h2>
       <p>{locale === 'es' ? <span lang="es">{cert.demo ? t("Demonstration only · no instructional credit") : t("Issued by CourtOrdered.me Online Education")}</span> : (cert.demo ? t("Demonstration only · no instructional credit") : t("Issued by CourtOrdered.me Online Education"))}{gloss(cert.demo ? 'Demonstration only · no instructional credit' : 'Issued by CourtOrdered.me Online Education')}</p>
       <h1>{cert.name}</h1>
       <p>{locale === 'es' ? <><span lang={courseName.lang}>{courseName.text}</span>{courseName.lang === 'es' ? gloss(cert.title) : null}</> : cert.title}</p>
@@ -1121,7 +1121,7 @@ function App() {
         <label>{t("Court city")}<input className="form-control" name="city" maxLength={120} required /></label>
         <label>{t("Court or supervising authority")}<input className="form-control" name="authority" maxLength={200} required /></label>
         <label>{t("Date acceptance confirmed")}<input className="form-control" name="date" type="date" max={new Date().toISOString().slice(0, 10)} required /></label>
-        <label className="design-checkbox"><input type="checkbox" name="confirmed" required /><span>{t("I verified that my court or supervising authority accepts this specific course and certificate. Acceptance is not guaranteed. If my certificate is rejected, I can request a full course-price refund. This does not waive my refund or legal rights.")}</span></label>
+        <label className="design-checkbox"><input type="checkbox" name="confirmed" required /><span>{t("I verified that my court or supervising authority accepts this specific course and certificate. Acceptance is not guaranteed. If the authority that ordered the course rejects my certificate after I complete the course, I can request a refund of the full amount paid by uploading the rejection letter in my client portal within 30 days of receiving the rejection. Staff review the request. This does not waive my refund or legal rights.")}</span></label>
         <button className="btn-primary" disabled={busy || draftBlocked}>{t("Continue to payment")}</button>
       </form>
     </main>}
