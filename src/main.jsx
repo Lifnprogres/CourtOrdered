@@ -352,7 +352,7 @@ function GuestTrial({ onExit, onRegister, locale }) {
   return <main>
     <div className="container design-form">
       <button className="link-action" onClick={leave}>{t("← Browse courses")}</button>
-      <p><strong>{t("Free trial · No account needed")}</strong> · {t('Demonstration only, no court credit or official certificate.')}</p>
+      <p><strong>{t("Free trial · No account needed")}</strong> · {t('Demonstration only, no court credit or certificate.')}</p>
       {feedback && <p className="design-error" role="alert">{t(feedback)}</p>}
     </div>
     {complete ? <div className="container design-form"><div className="card">

@@ -1,3 +1,4 @@
+import { regulatedDisplayLabel } from './eligibility.mjs';
 import { faqFor } from './faq-copy.mjs';
 import { aboutEn, aboutEs, acceptanceEn, acceptanceEs, refundParagraphEn, refundParagraphEs } from './public-copy.mjs';
 import { educationNotice } from './education-notices.mjs';
@@ -168,7 +169,7 @@ export function pageMeta(route) {
 
 function courseJson(course, locale, pageUrl) {
   const spanish = locale === 'es';
-  const name = spanish ? (course.titleEs || course.title) : course.title;
+  const name = regulatedDisplayLabel(spanish ? (course.titleEs || course.title) : course.title);
   const priceCents = Number.isInteger(course.priceCents) ? course.priceCents : course.hours * 100;
   return {
     '@type': 'Course',
@@ -435,6 +436,14 @@ function headTags(route, meta, catalog = []) {
   return tags.join('');
 }
 
+function neutralCatalogCourse(course) {
+  if (!course || typeof course !== 'object') return course;
+  const title = regulatedDisplayLabel(course.title);
+  const category = regulatedDisplayLabel(course.category);
+  if (title === course.title && category === course.category) return course;
+  return { ...course, title, category };
+}
+
 export function embedCatalog(catalog = []) {
   const seenPlanned = new Set();
   const embedded = [];
@@ -443,18 +452,19 @@ export function embedCatalog(catalog = []) {
       course.planned === true || course.status === 'planned' || String(course.id || '').startsWith('plan-')
     );
     if (!placeholder) {
-      embedded.push(course);
+      embedded.push(neutralCatalogCourse(course));
       continue;
     }
-    const key = String(course.category || course.title || course.id);
+    const shown = neutralCatalogCourse(course);
+    const key = String(shown.category || shown.title || shown.id);
     if (seenPlanned.has(key)) continue;
     seenPlanned.add(key);
     const stub = {
-      id: course.id,
-      title: course.title,
-      category: course.category,
-      description: course.description,
-      slug: slugify(course.category || course.title || ''),
+      id: shown.id,
+      title: shown.title,
+      category: shown.category,
+      description: shown.description,
+      slug: slugify(shown.category || shown.title || ''),
       status: 'planned',
       planned: true,
       sellable: false,

@@ -1,6 +1,7 @@
 import { creditRecordedListening } from './recorded-timing.mjs';
 import { publicCertificate, storedCaseNumber } from './src/certificate-public.mjs';
 import { customerComingSoon, customerCourseStateBlock } from './src/course-state-enforcement.mjs';
+import { regulatedDisplayLabel } from './src/eligibility.mjs';
 
 export function publicRefund(refund) {
   if (!refund) return undefined;
@@ -23,9 +24,9 @@ export function publicOrderSummary(order) {
   const comingSoon = !block && customerComingSoon(order);
   return {
     id: order.id,
-    title: order.course.title,
+    title: regulatedDisplayLabel(order.course.title),
     hours: order.course.hours,
-    category: order.course.category,
+    category: regulatedDisplayLabel(order.course.category),
     demo: order.course.demo,
     progress: orderCompleted(order) ? 100 : Math.min(99, Math.floor(100 * (order.index + (order.elapsed / (required || 1))) / lessons.length)),
     paid: order.paid,

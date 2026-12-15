@@ -9,7 +9,9 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { caseNumberErrors, normalizeCaseNumber } from '../src/case-number.mjs';
 import { buildCertificate, publicCertificate, spanishCourseTitle, verifyCertificateLocale, certificateDisplayLocale } from '../src/certificate-public.mjs';
-import { courseCanIssue, legacyRegulatedTopics, regulatedTopicSet } from '../src/eligibility.mjs';
+import { courseCanIssue, isSellable, legacyRegulatedTopics, orderCanIssue, regulatedDisplayLabel, regulatedTopicSet } from '../src/eligibility.mjs';
+import { embedCatalog, injectDocument, classifyDocument, renderSitemap } from '../src/public-seo.mjs';
+import { sellableTopics } from '../src/site-routes.mjs';
 import { storeText } from '../src/store-language.js';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -82,9 +84,73 @@ test('regulated topics include the flag and current or legacy names', () => {
   for (const legacy of legacyRegulatedTopics) assert.equal(names.has(legacy), true);
   const moved = regulatedTopicSet([{ category: 'Substance use education', regulated: true }, { category: 'Anger Management' }]);
   assert.equal(moved.has('Substance use education'), true);
-  const options = { certificatesEnabled: true, approvedIds: new Set(['course']), regulated: names };
+  const options = { certificatesEnabled: true, approvedIds: new Set(['course']), regulated: names, salesEnabled: true, paymentReady: true };
   assert.equal(courseCanIssue({ id: 'course', reviewed: true, category: 'Official DUI / DWI School' }, options), false);
   assert.equal(courseCanIssue({ id: 'course', reviewed: true, category: 'Anger Management' }, options), true);
+  const ready = category => ({ id: 'course', published: true, reviewed: true, demo: false, category });
+  const neutralized = [
+    ['Official DUI / DWI School', 'DUI / DWI School'],
+    ['Official Victim Impact Panels', 'Victim Impact Panels'],
+    ['State-Approved Divorce Parenting Education', 'Divorce Parenting Education'],
+  ];
+  for (const [stored, neutral] of neutralized) {
+    assert.equal(names.has(stored), true, stored);
+    assert.equal(names.has(neutral), true, neutral);
+    assert.equal(legacyRegulatedTopics.includes(neutral), true, neutral);
+    assert.equal(legacyRegulatedTopics.includes(stored), false, stored);
+    assert.equal(regulatedDisplayLabel(stored), neutral);
+    assert.equal(regulatedDisplayLabel(neutral), neutral);
+    assert.equal(courseCanIssue(ready(stored), options), false, stored);
+    assert.equal(courseCanIssue(ready(neutral), options), false, neutral);
+    assert.equal(isSellable(ready(stored), options), false, stored);
+    assert.equal(isSellable(ready(neutral), options), false, neutral);
+    assert.equal(orderCanIssue({ course: ready(stored), acceptance: { confirmed: true } }, options), false, stored);
+    assert.equal(orderCanIssue({ course: ready(neutral), acceptance: { confirmed: true } }, options), false, neutral);
+  }
+  for (const kept of [
+    "Certified Batterers' Intervention",
+    'Licensed Substance Abuse Treatment',
+    'Approved Traffic & Driver Improvement School',
+    'Court-Ordered Psychological Assessments',
+  ]) {
+    assert.equal(names.has(kept), true, kept);
+    assert.equal(legacyRegulatedTopics.includes(kept), true, kept);
+    assert.equal(regulatedDisplayLabel(kept), kept);
+    assert.equal(courseCanIssue(ready(kept), options), false, kept);
+    assert.equal(isSellable(ready(kept), options), false, kept);
+  }
+});
+
+test('stored regulated category strings render with the neutral labels', () => {
+  const catalog = [
+    { id: 'legacy-dui', title: 'Official DUI / DWI School', category: 'Official DUI / DWI School', hours: 4, sellable: true, priceCents: 400, description: 'Sample' },
+    { id: 'legacy-victim', title: 'Official Victim Impact Panels', category: 'Official Victim Impact Panels', hours: 4, sellable: false, planned: true, description: 'Sample' },
+    { id: 'legacy-parent', title: 'State-Approved Divorce Parenting Education', category: 'State-Approved Divorce Parenting Education', hours: 4, sellable: true, priceCents: 400, description: 'Sample' },
+  ];
+  const embedded = JSON.stringify(embedCatalog(catalog));
+  assert.equal(embedded.includes('Official'), false);
+  assert.equal(embedded.includes('State-Approved'), false);
+  assert.equal(embedded.includes('DUI / DWI School'), true);
+  assert.equal(embedded.includes('Victim Impact Panels'), true);
+  assert.equal(embedded.includes('Divorce Parenting Education'), true);
+  const topics = sellableTopics(catalog);
+  const labels = topics.map(topic => [topic.name, topic.labelEn, topic.slug, topic.slugEs].join(' ')).join('\n');
+  assert.equal(labels.includes('Official'), false);
+  assert.equal(labels.includes('State-Approved'), false);
+  assert.equal(topics.some(topic => topic.name === 'DUI / DWI School' && topic.labelEn === 'DUI / DWI School' && topic.slug === 'dui-dwi-school'), true);
+  assert.equal(topics.some(topic => topic.name === 'Divorce Parenting Education' && topic.slug === 'divorce-parenting-education'), true);
+  const shell = '<!doctype html><html><head></head><body><div id="root"></div></body></html>';
+  const html = injectDocument(shell, classifyDocument('/', catalog), catalog);
+  const sitemap = renderSitemap(catalog);
+  assert.equal(html.includes('Official'), false);
+  assert.equal(html.includes('State-Approved'), false);
+  assert.equal(sitemap.includes('official'), false);
+  assert.equal(sitemap.includes('state-approved'), false);
+  assert.equal(html.includes('DUI / DWI School'), true);
+  assert.equal(html.includes('Victim Impact Panels'), true);
+  assert.equal(html.includes('Divorce Parenting Education'), true);
+  assert.equal(sitemap.includes('/courses/dui-dwi-school/'), true);
+  assert.equal(sitemap.includes('/courses/divorce-parenting-education/'), true);
 });
 
 test('certificate copy and focus rules stay neutral and visible', () => {
