@@ -274,10 +274,11 @@ test('existing Zelle admin confirmation still works while new checkout is hidden
   await page.getByRole('button', { name: 'Sign out' }).click();
   await signIn(page, 'admin@example.com');
   await page.getByRole('button', { name: 'Admin' }).click();
-  await expect(page.getByText('$3.60').first()).toBeVisible();
+  const pendingZelle = page.locator('tr').filter({ hasText: 'learner@example.com' });
+  await expect(pendingZelle.getByRole('button', { name: 'Confirm Zelle' })).toBeVisible();
   page.once('dialog', dialog => dialog.accept('bank-ref-sandbox'));
-  await page.getByRole('button', { name: 'Confirm Zelle' }).click();
-  await expect(page.getByRole('button', { name: 'Confirm Zelle' })).toHaveCount(0);
+  await pendingZelle.getByRole('button', { name: 'Confirm Zelle' }).click();
+  await expect(page.locator('tr').filter({ hasText: 'learner@example.com' }).getByRole('button', { name: 'Confirm Zelle' })).toHaveCount(0);
 });
 
 test('checkout storage clears on browse, sign-out, and a successful purchase', async ({ page }) => {
@@ -1024,4 +1025,45 @@ test('checkout asks for the issuing state, and a blocked state hides payment', a
   await page.getByRole('button', { name: /4 horas/ }).click();
   await expect(page.getByText('Este curso no está disponible para órdenes de Texas.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tarjeta, Apple Pay o Google Pay' })).toHaveCount(0);
+});
+
+test('a cancelled court-order block hides pay instructions and a pending order does not', async ({ page }) => {
+  const en = "This order was cancelled because this course isn't available for orders from Texas. Please don't send a payment. If you already sent one, we'll refund it.";
+  const es = 'Este pedido fue cancelado porque este curso no está disponible para órdenes de Texas. No envíes ningún pago. Si ya lo enviaste, te lo reembolsaremos.';
+  await signIn(page, 'state-buyer@example.com');
+  await page.goto('/?order=state-pending');
+  await expect(page.getByRole('heading', { name: 'Finish payment in your banking app' })).toBeVisible();
+  await expect(page.getByText('Awaiting payment').first()).toBeVisible();
+  await expect(page.getByText('payee@example.com').first()).toBeVisible();
+  await expect(page.getByText(en)).toHaveCount(0);
+  await page.goto('/?order=state-cancelled');
+  await expect(page.getByText(en)).toBeVisible();
+  await expect(page.getByText('Awaiting payment')).toHaveCount(0);
+  await expect(page.getByText('Finish payment in your banking app')).toHaveCount(0);
+  await expect(page.getByText('Balance due')).toHaveCount(0);
+  await expect(page.getByText('payee@example.com')).toHaveCount(0);
+  await expect(page.getByText('ORDER9')).toHaveCount(0);
+  await expect(page.getByText('$3.60')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Check payment status' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Open checkout' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Library' }).click();
+  const cancelledCard = page.locator('.card', { hasText: en });
+  await expect(cancelledCard).toBeVisible();
+  await expect(cancelledCard.getByText('Balance due')).toHaveCount(0);
+  await expect(cancelledCard.getByRole('button', { name: 'Check payment status' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Check payment status' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Client portal navigation' }).getByRole('button', { name: 'Billing information' }).click();
+  const cancelledBill = page.locator('tr', { hasText: en });
+  await expect(cancelledBill).toBeVisible();
+  await expect(cancelledBill.getByRole('button', { name: 'Open checkout' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Open checkout' })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByText(en)).toBeVisible();
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/es/?order=state-cancelled');
+  await expect(page.getByText(es)).toBeVisible();
+  await expect(page.getByText('En espera del pago')).toHaveCount(0);
+  await expect(page.getByText('Finaliza el pago en la aplicación de tu banco')).toHaveCount(0);
+  await expect(page.getByText('payee@example.com')).toHaveCount(0);
 });

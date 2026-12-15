@@ -397,6 +397,16 @@ export function AdminPortal({
                 </div>
               </div>}
 
+              {orders.some(order => !order.demo && order.refundNeeded) && <section aria-label={label('Refund needed')}>
+                <h2 className="section-title">{label('Refund needed')}</h2>
+                <ul>
+                  {orders.filter(order => !order.demo && order.refundNeeded).map(order => <li key={order.id}>
+                    <span className="badge badge-red">{label('Refund needed')}</span>
+                    {' '}{order.title} · {money(order.amount)}
+                    {order.receivedReference ? <> · <code>{order.receivedReference}</code></> : null}
+                  </li>)}
+                </ul>
+              </section>}
               <h2 className="section-title">{label("Recent orders")}</h2>
               <div className="table-wrap">
                 <table className="data-table">
@@ -413,13 +423,18 @@ export function AdminPortal({
                     {orders.filter(order => !order.demo).slice().sort((a, b) => (b.created || '').localeCompare(a.created || '')).map(order => <tr key={order.id}>
                       <td><strong>{order.name}</strong></td>
                       <td>{order.title}</td><td>{order.hours}h</td>
-                      <td><span className={order.paid ? 'badge badge-green' : 'badge badge-amber'}>{order.paid ? 'Paid' : 'Pending'} · {money(order.amount)}</span>
+                      <td>{order.refundNeeded
+                          ? <span className="badge badge-red">{label('Refund needed')} · {money(order.amount)}</span>
+                          : order.status === 'cancelled'
+                            ? <span className="badge badge-slate">{label('Cancelled')} · {money(order.amount)}</span>
+                            : <span className={order.paid ? 'badge badge-green' : 'badge badge-amber'}>{order.paid ? 'Paid' : 'Pending'} · {money(order.amount)}</span>}
+                        {order.receivedReference && <p><code>{order.receivedReference}</code></p>}
                         {order.method === 'zelle' && <p>{label('Order reference')} <code>{order.reference ?? order.id}</code></p>}
-                        {order.method === 'zelle' && !order.paid && <>
+                        {order.method === 'zelle' && !order.paid && !order.refundNeeded && order.status !== 'cancelled' && <>
                           <p>{order.paymentEmail}</p>
                           {order.zelleRequestSentAt ? <p>{label('Zelle request sent')}</p> : <button className="btn-secondary sm" onClick={() => onMarkZelleRequestSent(order.id)}>{label('Mark Zelle request sent')}</button>}
                         </>}
-                        {order.method === 'zelle' && !order.paid && <button className="btn-secondary sm" onClick={() => onConfirmPayment(order.id)}>{label("Confirm Zelle")}</button>}
+                        {order.method === 'zelle' && !order.paid && !order.refundNeeded && <button className="btn-secondary sm" onClick={() => onConfirmPayment(order.id)}>{label("Confirm Zelle")}</button>}
                         {order.refund?.status === 'requested' && <>
                           {order.refund.evidenceName && <button className="btn-secondary sm" onClick={() => onViewRefundEvidence(order.id)}>{label('View rejection letter')}</button>}
                           <button className="btn-secondary sm" onClick={() => onRecordRefund(order.id)}>{label("Record refund")}</button>

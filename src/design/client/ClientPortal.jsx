@@ -1,4 +1,5 @@
 import { storeText } from '../../store-language.js';
+import { cancelledOrderNotice } from '../../course-state-gate.mjs';
 import { prepareRefundEvidence } from '../../prepare-refund-file.js';
 import { validateRefundReason, validateRejectionDate } from '../../refund-evidence.mjs';
 import { cycleDialogFocus, dialogFocusable } from '../../dialog-focus.js';
@@ -239,8 +240,8 @@ export function ClientPortal({
             <tbody>{enrollments.filter(item => !item.demo).map(item => <tr key={item.id}>
               <td>{item.courseTitle}</td>
               <td>{item.method === 'zelle' ? 'Zelle' : item.method === 'stripe' ? 'Stripe' : item.method === 'paypal' ? 'PayPal' : label('Unavailable')}</td>
-              <td>{item.amountDue}</td>
-              <td>{label(item.refundStatus === 'refunded' ? 'Refunded' : item.refundStatus === 'requested' ? 'Refund requested' : item.status === 'pending_payment' ? 'Pending payment' : 'Paid')}</td>
+              <td>{item.status === 'course_state_blocked' ? '' : item.amountDue}</td>
+              <td>{item.status === 'course_state_blocked' ? <span className="course-state-block">{cancelledOrderNotice(item.courtOrderState, lang)}</span> : label(item.refundStatus === 'refunded' ? 'Refunded' : item.refundStatus === 'requested' ? 'Refund requested' : item.status === 'pending_payment' ? 'Pending payment' : 'Paid')}</td>
               <td>{item.status === 'pending_payment' && <button className="btn-secondary sm" onClick={() => onPayPending(item.id)}>{label('Open checkout')}</button>}</td>
             </tr>)}</tbody>
           </table></div> : <p>{label('No course payments yet.')}</p>}
@@ -316,6 +317,9 @@ export function ClientPortal({
                         <div style={{ background: 'var(--amber-bg)', color: 'var(--amber)', padding: '10px 14px', borderRadius: 10, fontSize: 13, fontWeight: 600 }}>
                           Balance due ({item.amountDue}) before lesson access unlocks.
                         </div>
+                      )}
+                      {item.status === 'course_state_blocked' && (
+                        <p className="course-state-block" role="status">{cancelledOrderNotice(item.courtOrderState, lang)}</p>
                       )}
 
                       {item.status === 'completed' && (

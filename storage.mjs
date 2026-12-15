@@ -759,6 +759,7 @@ export async function createStorage(file, initial, command, options = {}) {
       async purgeFailedEmails() { return 0; },
       readUnlocked: async fn => fn(db),
       deferUntilCommit: () => false,
+      respondAfterCommit: () => false,
       change: async fn => { if (await fn(db) !== false) save(); },
       readPool: null,
       async createSession(token, userId, expires) {
@@ -1470,11 +1471,19 @@ export async function createStorage(file, initial, command, options = {}) {
     (store.afterCommit ??= []).push(fn);
     return true;
   }
+  function respondAfterCommit(fn) {
+    const store = scope.getStore();
+    if (!store?.client || typeof fn !== 'function') return false;
+    store.lateResponse = fn;
+    return true;
+  }
 
   async function withSnapshot(write, work) {
     if (!write) return scope.run({ snapshot: await read(readPool) }, work);
     const client = await pool.connect();
     let failure;
+    let afterCommit = [];
+    let lateResponse;
     try {
       await client.query('BEGIN');
       await client.query("SET LOCAL lock_timeout = '5s'");
@@ -1504,16 +1513,25 @@ export async function createStorage(file, initial, command, options = {}) {
       }
       await client.query('COMMIT');
       if (context.dirty) noteSnapshotWriteCommitted();
-      for (const fn of context.afterCommit || []) {
-        try { fn(); }
-        catch (error) { console.error('Post-commit task failed', apiErrorLogFields(error)); }
-      }
+      afterCommit = context.afterCommit || [];
+      lateResponse = context.lateResponse;
     } catch (error) {
       failure = error;
       await client.query('ROLLBACK').catch(() => {});
       throw error;
     } finally {
       client.release(failure ?? client.__coConnectionError);
+    }
+    // The row lock and the pooled connection are gone. Network calls belong here.
+    for (const fn of afterCommit) {
+      try { await fn(); }
+      catch (error) { console.error('Post-commit task failed', apiErrorLogFields(error)); }
+    }
+    if (typeof lateResponse !== 'function') return;
+    try {
+      return await lateResponse();
+    } catch (error) {
+      console.error('Post-commit task failed', apiErrorLogFields(error));
     }
   }
 
@@ -1549,7 +1567,11 @@ export async function createStorage(file, initial, command, options = {}) {
         return res;
       };
       next();
-    })).then(() => {
+    })).then(late => {
+      if (late && !res.destroyed && !res.headersSent) {
+        res.status(late.statusCode || 200).json(late.body ?? late);
+        return;
+      }
       if (response && !res.destroyed) end.apply(res, response);
     }).catch(error => {
       console.error('PostgreSQL state operation failed', { ...apiErrorLogFields(error, req), ...identityFailureFields(error) });
@@ -2005,6 +2027,7 @@ export async function createStorage(file, initial, command, options = {}) {
     },
     readUnlocked: fn => withSnapshot(false, () => fn(scope.getStore().snapshot)),
     deferUntilCommit,
+    respondAfterCommit,
     change: fn => withSnapshot(true, async () => { if (await fn(scope.getStore().snapshot) !== false) save(); }),
     async listCourseStateRules() {
       const result = await readPool.query(`SELECT course_id, state_code, status, reason, updated_at, updated_by
