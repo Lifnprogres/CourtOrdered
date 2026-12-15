@@ -82,6 +82,18 @@ fs.writeFileSync(dataFile, JSON.stringify({
       index: 0, elapsed: 0, paymentEmail: 'learner@example.com',
       course: { id: 'anger-legacy', title: 'Anger Management', hours: 4, demo: false, category: 'Anger Management', lessons: [lesson] },
     },
+    'state-pending': {
+      id: 'state-pending', user: 'state-buyer', paid: false, method: 'zelle', amount: 400,
+      index: 0, elapsed: 0, paymentCode: 'OPEN1', paymentEmail: 'state-buyer@example.com',
+      courtOrderState: 'CA',
+      course: { id: 'anger-8', title: 'Anger Management', titleEs: angerTitleEs, hours: 8, demo: false, category: 'Anger Management', lessons: [lesson] },
+    },
+    'state-cancelled': {
+      id: 'state-cancelled', user: 'state-buyer', paid: false, method: 'zelle', amount: 360,
+      index: 0, elapsed: 0, paymentCode: 'ORDER9', paymentEmail: 'state-buyer@example.com',
+      courtOrderState: 'TX', status: 'cancelled', cancelReason: 'course_state_blocked',
+      course: { id: 'anger-4', title: 'Anger Management', titleEs: angerTitleEs, hours: 4, demo: false, category: 'Anger Management', lessons: [lesson] },
+    },
   },
   supportThreads: {},
 }));
