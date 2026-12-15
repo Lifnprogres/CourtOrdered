@@ -1116,7 +1116,6 @@ function App() {
           <small id="zelle-email-help">{t("We’ll send the payment request to this address. Change it if you use a different email for Zelle.")}</small>
         </label>}
         <label>{t("Court city")}<input className="form-control" name="city" maxLength={120} required /></label>
-        <label>{t("Court state")}<input className="form-control" name="state" maxLength={40} required /></label>
         <label>{t("Court or supervising authority")}<input className="form-control" name="authority" maxLength={200} required /></label>
         <label>{t("Date acceptance confirmed")}<input className="form-control" name="date" type="date" max={new Date().toISOString().slice(0, 10)} required /></label>
         <label className="design-checkbox"><input type="checkbox" name="confirmed" required /><span>{t("I verified that my court or supervising authority accepts this specific course and certificate. Acceptance is not guaranteed. If my certificate is rejected, I can request a full course-price refund. This does not waive my refund or legal rights.")}</span></label>

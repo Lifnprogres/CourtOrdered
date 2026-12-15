@@ -146,8 +146,20 @@ test('checkout stores the declared state and rejects a blocked pair on the serve
       [buyerSession]: { user: 'buyer', expires: Date.now() + 86400000 },
       [adminSession]: { user: 'admin', expires: Date.now() + 86400000 },
     },
-    courses: { 'anger-4': course('anger-4', 4), 'anger-8': course('anger-8', 8) },
-    orders: {},
+    courses: { 'anger-4': course('anger-4', 4), 'anger-8': course('anger-8', 8), 'older-4': course('older-4', 4) },
+    orders: {
+      kept: {
+        id: 'kept', user: 'buyer', paid: true, method: 'zelle', amount: 100, index: 0, elapsed: 0,
+        course: { id: 'kept-course', title: 'Older course', hours: 1, demo: false, lessons: [lesson] },
+        acceptance: { legalName: 'Sam Buyer', city: 'Austin', state: 'California', authority: 'County probation', date: today, confirmed: true },
+      },
+      'pending-old': {
+        id: 'pending-old', user: 'buyer', paid: false, method: 'zelle', amount: 400, index: 0, elapsed: 0,
+        paymentEmail: 'buyer@example.com',
+        course: { id: 'older-4', title: 'Anger Management', hours: 4, demo: false, lessons: [lesson] },
+        acceptance: { legalName: 'Sam Buyer', city: 'Dallas', state: 'California', authority: 'County probation', date: today, confirmed: true },
+      },
+    },
     supportThreads: {},
   }));
   const port = 32155;
@@ -160,7 +172,7 @@ test('checkout stores the declared state and rejects a blocked pair on the serve
     ENABLE_ZELLE_CHECKOUT: 'true',
     ZELLE_RECIPIENT: 'payee@example.com',
     ENABLE_OFFICIAL_CERTIFICATES: 'true',
-    APPROVED_CERTIFICATE_COURSES: 'anger-4,anger-8',
+    APPROVED_CERTIFICATE_COURSES: 'anger-4,anger-8,older-4',
   });
   const buyer = { Cookie: 'co=' + buyerSession };
   const admin = { Cookie: 'co=' + adminSession };
@@ -177,20 +189,42 @@ test('checkout stores the declared state and rejects a blocked pair on the serve
     });
     assert.equal(missing.response.status, 400);
     assert.equal(missing.data.error, 'court_order_state_required');
-    assert.deepEqual(JSON.parse(fs.readFileSync(dataFile, 'utf8')).orders, {});
+    const untouched = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
+    assert.equal(untouched.orders.kept.acceptance.state, 'California');
+    assert.equal(untouched.orders['pending-old'].acceptance.state, 'California');
 
     const bought = await jsonRequest(base + '/api/buy', {
       method: 'POST', headers: { 'Content-Type': 'application/json', ...buyer },
-      body: JSON.stringify({ id: 'anger-4', method: 'zelle', acceptance, courtOrder: { state: 'tx', county: '  Travis County ' } }),
+      body: JSON.stringify({
+        id: 'anger-4', method: 'zelle',
+        acceptance: { ...acceptance, state: 'Nope' },
+        courtOrder: { state: 'tx', county: '  Travis County ' },
+      }),
     });
     assert.equal(bought.response.status, 200, bought.data.error);
     const stored = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
     assert.equal(stored.users.buyer.courtOrderState, 'TX');
     assert.equal(stored.users.buyer.courtOrderCounty, 'Travis County');
+    assert.equal(stored.orders.kept.acceptance.state, 'California');
     const order = stored.orders[bought.data.id];
     assert.equal(order.courtOrderState, 'TX');
     assert.equal(order.courtOrderCounty, 'Travis County');
+    assert.equal(order.acceptance.state, 'TX');
+    assert.equal(order.acceptance.city, 'Austin');
     assert.equal(order.user, 'buyer');
+    const resumed = await jsonRequest(base + '/api/buy', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...buyer },
+      body: JSON.stringify({
+        id: 'older-4', method: 'zelle',
+        acceptance: { ...acceptance, state: 'Nope' },
+        courtOrder: { state: 'NY' },
+      }),
+    });
+    assert.equal(resumed.response.status, 200, resumed.data.error);
+    assert.equal(resumed.data.id, 'pending-old');
+    const resumedOrder = JSON.parse(fs.readFileSync(dataFile, 'utf8')).orders['pending-old'];
+    assert.equal(resumedOrder.acceptance.state, 'California');
+    assert.equal(resumedOrder.courtOrderState, 'NY');
 
     const hinted = await jsonRequest(base + '/api/course-availability', {
       headers: {
@@ -200,11 +234,11 @@ test('checkout stores the declared state and rejects a blocked pair on the serve
         'cf-connecting-ip': '203.0.113.10',
       },
     });
-    assert.equal(hinted.data.state, 'TX');
+    assert.equal(hinted.data.state, 'NY');
     assert.equal(hinted.data.suggestedState, 'CA');
     assert.deepEqual(hinted.data.blockedCourseIds, []);
     assert.equal(JSON.stringify(hinted.data).includes('203.0.113.10'), false);
-    assert.equal(JSON.parse(fs.readFileSync(dataFile, 'utf8')).users.buyer.courtOrderState, 'TX');
+    assert.equal(JSON.parse(fs.readFileSync(dataFile, 'utf8')).users.buyer.courtOrderState, 'NY');
 
     const denied = await jsonRequest(base + '/api/admin/course-state-rules', {
       method: 'POST', headers: { 'Content-Type': 'application/json', ...buyer },
@@ -247,6 +281,9 @@ test('checkout stores the declared state and rejects a blocked pair on the serve
     assert.equal(moved.users.buyer.courtOrderState, 'CA');
     assert.equal(moved.users.buyer.courtOrderCounty, 'Alameda');
     assert.equal(moved.orders[otherState.data.id].courtOrderState, 'CA');
+    assert.equal(moved.orders[otherState.data.id].acceptance.state, 'CA');
+    assert.equal(moved.orders.kept.acceptance.state, 'California');
+    assert.equal(moved.orders['pending-old'].acceptance.state, 'California');
 
     const removed = await jsonRequest(base + '/api/admin/course-state-rules/delete', {
       method: 'POST', headers: { 'Content-Type': 'application/json', ...admin },

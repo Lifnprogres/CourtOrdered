@@ -299,8 +299,8 @@ test('checkout storage clears on browse, sign-out, and a successful purchase', a
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('courtordered-checkout'))).toContain('anger-4');
   await page.locator('input[name="legalName"]').fill('Ada Learner');
   await page.locator('input[name="city"]').fill('Austin');
-  await page.locator('input[name="state"]').fill('TX');
   await page.locator('input[name="authority"]').fill('County probation');
+  await expect(page.locator('input[name="state"]')).toHaveCount(0);
   await page.locator('input[name="date"]').fill('2026-12-01');
   await page.locator('input[name="confirmed"]').check();
   await page.locator('select[name="courtOrderState"]').selectOption('TX');
@@ -932,6 +932,9 @@ test('checkout asks for the issuing state, and a blocked state hides payment', a
   await expect(page.getByText('Add the state where your court order was issued before you continue.')).toBeVisible();
   const statePicker = page.getByLabel('State where your court order was issued');
   await expect(statePicker).toBeVisible();
+  await expect(page.locator('input[name="state"]')).toHaveCount(0);
+  await expect(page.getByLabel('Court state')).toHaveCount(0);
+  await expect(page.getByLabel('Court city')).toBeVisible();
   await expect(page.getByLabel('County (optional)')).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   const box = await statePicker.boundingBox();
@@ -953,6 +956,9 @@ test('checkout asks for the issuing state, and a blocked state hides payment', a
   await page.getByRole('button', { name: 'Tarjeta, Apple Pay o Google Pay' }).click();
   await expect(page.getByText('Indica el estado donde se emitió su orden judicial antes de continuar.')).toBeVisible();
   await expect(page.getByLabel('Estado donde se emitió su orden judicial')).toBeVisible();
+  await expect(page.locator('input[name="state"]')).toHaveCount(0);
+  await expect(page.getByLabel('Estado del tribunal')).toHaveCount(0);
+  await expect(page.getByLabel('Ciudad del tribunal')).toBeVisible();
   await expect(page.getByLabel('Condado (opcional)')).toBeVisible();
 
   await page.getByText('Hola, Sam!').click();
