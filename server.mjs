@@ -9,6 +9,7 @@ import { applyRevisionToMap, courseReviseImmediate, dropsLiveLessons, prepareCou
 import { googleAuthEnabled, googleRequestSkipsState, mountGoogleAuth } from './google-auth.mjs';
 import { checkoutCourseTitle, coursePriceCents } from './src/pricing.mjs';
 import { isSellable, orderCanIssue, regulatedTopicSet } from './src/eligibility.mjs';
+import { courseStateDecision, normalizeCounty, normalizeStateCode, parseCourtOrder, publicAvailability, suggestStateFromHeaders } from './src/course-state-gate.mjs';
 import { buildCertificate, publicCertificate, storedCaseNumber } from './src/certificate-public.mjs';
 import { normalizeCaseNumber } from './src/case-number.mjs';
 import { prepareRefundUpload } from './refund-upload.mjs';
@@ -409,7 +410,43 @@ function newOrderReference(orders) {
   throw new Error('Could not allocate a unique order reference');
 }
 
-app.post('/api/buy',async(req,res)=>{try{const c=(await storage.coursesExternal()?await storage.readLiveCourse(req.body.id):db.courses[req.body.id]),method=req.body.method;if(!c||!sellable(c))return err(res,'Course not available for purchase');const existing=Object.values(db.orders).find(o=>o.user===req.user.id&&o.course.id===c.id&&o.paid);if(existing)return res.json({id:existing.id});if(!c.demo&&!['stripe','zelle','paypal'].includes(method))return err(res,'Choose a payment method');if(!c.demo&&method==='zelle'&&!zelleEnabled)return err(res,'Zelle not configured');if(!c.demo&&(req.body.acceptance?.confirmed!==true||!String(req.body.acceptance?.legalName||'').trim()||!String(req.body.acceptance?.city||'').trim()||!String(req.body.acceptance?.state||'').trim()||!String(req.body.acceptance?.authority||'').trim()||!req.body.acceptance?.date||req.body.acceptance.date>new Date().toISOString().slice(0,10)))return err(res,'Confirm court acceptance before purchase');if(!c.demo&&method==='paypal'&&!paypal)return err(res,'PayPal not configured');if(!c.demo&&method==='stripe'&&!cardEnabled)return err(res,'Stripe not configured');let paymentEmail;
+async function enforceCourtOrder(req, res, courseId) {
+  const parsed = parseCourtOrder(req.body?.courtOrder);
+  if (!parsed.ok) {
+    err(res, 'court_order_state_required');
+    return null;
+  }
+  const user = db.users?.[req.user.id];
+  if (user) {
+    user.courtOrderState = parsed.state;
+    if (parsed.county) user.courtOrderCounty = parsed.county;
+    else delete user.courtOrderCounty;
+    save();
+  }
+  await storage.saveCourtOrderProfile(req.user.id, parsed);
+  const decision = courseStateDecision(await storage.listCourseStateRules(), courseId, parsed.state);
+  if (decision.blocked) {
+    err(res, 'course_state_blocked', 403);
+    return null;
+  }
+  return parsed;
+}
+app.get('/api/course-availability', async (req, res, next) => {
+  try {
+    const rules = await storage.listCourseStateRules();
+    const requested = normalizeStateCode(typeof req.query.state === 'string' ? req.query.state : '');
+    const accountState = normalizeStateCode(req.user?.courtOrderState);
+    res.set('Cache-Control', 'no-store');
+    res.json(publicAvailability(rules, {
+      state: requested || accountState,
+      county: requested ? null : normalizeCounty(req.user?.courtOrderCounty),
+      suggestedState: suggestStateFromHeaders(req.headers),
+    }));
+  } catch (error) {
+    next(error);
+  }
+});
+app.post('/api/buy',async(req,res)=>{try{let courtOrder=null;const c=(await storage.coursesExternal()?await storage.readLiveCourse(req.body.id):db.courses[req.body.id]),method=req.body.method;if(!c||!sellable(c))return err(res,'Course not available for purchase');const existing=Object.values(db.orders).find(o=>o.user===req.user.id&&o.course.id===c.id&&o.paid);if(existing)return res.json({id:existing.id});if(!c.demo&&!['stripe','zelle','paypal'].includes(method))return err(res,'Choose a payment method');if(!c.demo&&method==='zelle'&&!zelleEnabled)return err(res,'Zelle not configured');if(!c.demo&&(req.body.acceptance?.confirmed!==true||!String(req.body.acceptance?.legalName||'').trim()||!String(req.body.acceptance?.city||'').trim()||!String(req.body.acceptance?.state||'').trim()||!String(req.body.acceptance?.authority||'').trim()||!req.body.acceptance?.date||req.body.acceptance.date>new Date().toISOString().slice(0,10)))return err(res,'Confirm court acceptance before purchase');if(!c.demo&&method==='paypal'&&!paypal)return err(res,'PayPal not configured');if(!c.demo&&method==='stripe'&&!cardEnabled)return err(res,'Stripe not configured');let paymentEmail;
 const queueZelleReceipt=async order=>{
   if(order.zelleRequestSentAt||order.zelleReceiptEmail===order.paymentEmail) return;
   order.paymentLocale=req.body.locale==='es'?'es':'en';
@@ -423,14 +460,14 @@ if(!c.demo&&method==='zelle'){
   if(paymentEmail.length>254||!/^\S+@\S+\.\S+$/.test(paymentEmail))return err(res,'Enter a valid email for the Zelle payment request');
   const pending=Object.values(db.orders).find(o=>o.user===req.user.id&&o.course.id===c.id&&o.method==='zelle'&&!o.paid);
   if(pending){
-    if(!pending.zelleRequestSentAt&&pending.paymentEmail!==paymentEmail){
-      pending.paymentEmail=paymentEmail;
-      save();
-    }
+    courtOrder=await enforceCourtOrder(req,res,c.id);if(!courtOrder)return;
+    pending.courtOrderState=courtOrder.state;pending.courtOrderCounty=courtOrder.county||null;
+    if(!pending.zelleRequestSentAt&&pending.paymentEmail!==paymentEmail)pending.paymentEmail=paymentEmail;
+    save();
     await queueZelleReceipt(pending);
     return res.json({id:pending.id});
   }
-}if(!c.demo&&method==='zelle'&&!zelleCheckoutEnabled)return err(res,'Zelle not configured');const orderId=uid();const placed=await storage.placeOrderCourse(orderId,c);const o={id:orderId,user:req.user.id,course:placed.course,courseVersion:placed.version,amount:coursePriceCents(c,c.demo?'demo':method),method:c.demo?'demo':method,paid:c.demo,index:0,elapsed:0,last:0,acceptance:c.demo?null:{legalName:String(req.body.acceptance.legalName).trim().slice(0,120),city:String(req.body.acceptance.city).trim().slice(0,120),state:String(req.body.acceptance.state).trim().slice(0,40),authority:String(req.body.acceptance.authority).slice(0,200),date:String(req.body.acceptance.date).slice(0,10),confirmed:true,policy,recordedAt:new Date().toISOString()},created:new Date().toISOString()};o.locale=req.body.locale==='es'?'es':'en';if(o.method==='zelle'){o.paymentCode=newOrderReference(db.orders);o.paymentEmail=paymentEmail;}db.orders[o.id]=o;save();if(o.method==='zelle')await queueZelleReceipt(o);if(o.method==='paypal'){
+}if(!c.demo&&method==='zelle'&&!zelleCheckoutEnabled)return err(res,'Zelle not configured');if(!c.demo){courtOrder=await enforceCourtOrder(req,res,c.id);if(!courtOrder)return}const orderId=uid();const placed=await storage.placeOrderCourse(orderId,c);const o={id:orderId,user:req.user.id,course:placed.course,courseVersion:placed.version,amount:coursePriceCents(c,c.demo?'demo':method),method:c.demo?'demo':method,paid:c.demo,index:0,elapsed:0,last:0,acceptance:c.demo?null:{legalName:String(req.body.acceptance.legalName).trim().slice(0,120),city:String(req.body.acceptance.city).trim().slice(0,120),state:String(req.body.acceptance.state).trim().slice(0,40),authority:String(req.body.acceptance.authority).slice(0,200),date:String(req.body.acceptance.date).slice(0,10),confirmed:true,policy,recordedAt:new Date().toISOString()},courtOrderState:courtOrder?.state||null,courtOrderCounty:courtOrder?.county||null,created:new Date().toISOString()};o.locale=req.body.locale==='es'?'es':'en';if(o.method==='zelle'){o.paymentCode=newOrderReference(db.orders);o.paymentEmail=paymentEmail;}db.orders[o.id]=o;save();if(o.method==='zelle')await queueZelleReceipt(o);if(o.method==='paypal'){
   const session=await paypal.create(o,base,req.body.locale);
   o.checkout=session.id;
   o.approvalUrl=session.url;
@@ -516,6 +553,40 @@ app.post('/api/order/:id/refund', (req, res) => {
   res.json(state(o));
 });
 app.use('/api/admin',(req,res,next)=>req.user.admin?next():err(res,'Administrator only',403));
+app.get('/api/admin/course-state-rules', async (req, res, next) => {
+  try {
+    res.set('Cache-Control', 'no-store');
+    res.json({ rules: await storage.listCourseStateRules() });
+  } catch (error) {
+    next(error);
+  }
+});
+app.post('/api/admin/course-state-rules', async (req, res, next) => {
+  try {
+    const saved = await storage.saveCourseStateRule({
+      courseId: req.body?.courseId,
+      state: req.body?.state,
+      status: req.body?.status,
+      reason: req.body?.reason,
+      updatedBy: typeof req.user?.id === 'string' ? req.user.id.slice(0, 80) : null,
+    });
+    res.json({ courseId: saved.courseId, state: saved.state, status: saved.status, reason: saved.reason });
+  } catch (error) {
+    if (error?.message === 'Invalid course state rule') return err(res, error.message);
+    next(error);
+  }
+});
+app.post('/api/admin/course-state-rules/delete', async (req, res, next) => {
+  try {
+    const courseId = typeof req.body?.courseId === 'string' ? req.body.courseId.trim() : '';
+    const state = normalizeStateCode(req.body?.state);
+    if (!/^[a-z0-9-]{1,80}$/.test(courseId) || !state) return err(res, 'Invalid course state rule');
+    await storage.deleteCourseStateRule(courseId, state);
+    res.json({ ok: true });
+  } catch (error) {
+    next(error);
+  }
+});
 function sendEvidence(res, file) {
   const mime = file.mime === 'image/png' || file.mime === 'application/pdf' ? file.mime : 'image/jpeg';
   const ext = file.ext === 'png' || file.ext === 'pdf' ? file.ext : 'jpg';

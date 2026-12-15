@@ -25,7 +25,9 @@ import {
   validAdminCourseId,
 } from './admin-read.mjs';
 import { apiErrorLogFields } from './api-error.mjs';
+import { readRulesFile, removeRule, rulesFileFor, upsertRuleList, writeRulesFile } from './course-state-rules.mjs';
 import { bigRowReadLimit, createBigRowGate } from './big-row-read.mjs';
+import { normalizeCounty, normalizeStateCode, normalizeStoredRule } from './src/course-state-gate.mjs';
 import { googleRequestSkipsState } from './google-auth.mjs';
 import {
   bigRowWaitSnapshot,
@@ -217,7 +219,8 @@ async function withLocalStatementTimeout(targetPool, ms, run, readOnly = false) 
   }
 }
 
-export const identityReadSql = `SELECT profile.name, profile.email, profile.admin, profile.google_linked
+export const identityReadSql = `SELECT profile.name, profile.email, profile.admin, profile.google_linked,
+  profile.court_order_state, profile.court_order_county
   FROM ${table}
   CROSS JOIN LATERAL (
     SELECT snapshot #>> ARRAY['sessions', $1::text, 'user'] AS user_id,
@@ -227,7 +230,9 @@ export const identityReadSql = `SELECT profile.name, profile.email, profile.admi
     SELECT snapshot #>> ARRAY['users', session.user_id, 'name'] AS name,
            snapshot #>> ARRAY['users', session.user_id, 'email'] AS email,
            snapshot #> ARRAY['users', session.user_id, 'admin'] AS admin,
-           COALESCE(snapshot #>> ARRAY['users', session.user_id, 'googleSubject'], '') <> '' AS google_linked
+           COALESCE(snapshot #>> ARRAY['users', session.user_id, 'googleSubject'], '') <> '' AS google_linked,
+           snapshot #>> ARRAY['users', session.user_id, 'courtOrderState'] AS court_order_state,
+           snapshot #>> ARRAY['users', session.user_id, 'courtOrderCounty'] AS court_order_county
   ) AS profile
   WHERE id = 1
     AND session.user_id IS NOT NULL
@@ -264,22 +269,33 @@ export function publicIdentity(snapshot, token, now = Date.now()) {
   if (!session || !(Number(session.expires) > now)) return null;
   const user = snapshot?.users?.[session.user];
   if (!user || typeof user !== 'object' || !user.email) return null;
-  return {
+  const account = {
     name: user.name,
     email: user.email,
     admin: user.admin === true,
     googleLinked: typeof user.googleSubject === 'string' && user.googleSubject.length > 0,
   };
+  return attachCourtOrder(account, user.courtOrderState, user.courtOrderCounty);
+}
+
+function attachCourtOrder(account, state, county) {
+  const code = normalizeStateCode(state);
+  if (!account || !code) return account;
+  account.courtOrderState = code;
+  const countyName = normalizeCounty(county);
+  if (countyName) account.courtOrderCounty = countyName;
+  return account;
 }
 
 function accountFromRow(row) {
   if (!row) return null;
-  return {
+  const account = {
     name: row.name,
     email: row.email,
     admin: row.admin === true,
     googleLinked: row.google_linked === true,
   };
+  return attachCourtOrder(account, row.court_order_state, row.court_order_county);
 }
 
 // Public GETs that never read the shared state row. req.path is relative to the /api mount.
@@ -297,7 +313,7 @@ export function readsWithoutState(req) {
 export function adminReadWithoutSnapshot(req) {
   if (!req || !['GET', 'HEAD'].includes(req.method)) return false;
   const path = req.path || '';
-  if (path === '/admin' || path === '/admin/support' || path === '/admin/course-feedback' || path === '/admin/report') return true;
+  if (path === '/admin' || path === '/admin/support' || path === '/admin/course-feedback' || path === '/admin/report' || path === '/admin/course-state-rules') return true;
   if (/^\/admin\/course\/[^/]+$/.test(path)) return true;
   if (/^\/admin\/refund\/[^/]+\/evidence$/.test(path)) return true;
   if (/^\/admin\/refund-evidence\/[^/]+$/.test(path)) return true;
@@ -332,6 +348,45 @@ const sessionsTableSql = `CREATE TABLE IF NOT EXISTS user_sessions (
   expires_at bigint NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 )`;
+export const courseStateRulesTableSql = `CREATE TABLE IF NOT EXISTS course_state_rules (
+  course_id text NOT NULL,
+  state_code text NOT NULL,
+  status text NOT NULL,
+  reason text,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  updated_by text,
+  PRIMARY KEY (course_id, state_code),
+  CONSTRAINT course_state_rules_status_chk CHECK (status IN ('allowed', 'blocked')),
+  CONSTRAINT course_state_rules_state_chk CHECK (state_code ~ '^[A-Z]{2}$')
+)`;
+export const courtOrderProfileColumnsSql = [
+  'ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS court_order_state text',
+  'ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS court_order_county text',
+];
+export const courtOrderProfileUpdateSql = `UPDATE user_profiles
+  SET court_order_state = $2,
+      court_order_county = $3,
+      updated_at = now()
+  WHERE user_id = $1`;
+
+export async function ensureCourtOrderSchema(query) {
+  await query(courseStateRulesTableSql);
+  for (const sql of courtOrderProfileColumnsSql) await query(sql);
+}
+
+function ruleFromRow(row) {
+  if (!row) return null;
+  const updatedAt = row.updated_at instanceof Date ? row.updated_at.toISOString() : (row.updated_at ? String(row.updated_at) : null);
+  return normalizeStoredRule({
+    courseId: row.course_id,
+    state: row.state_code,
+    status: row.status,
+    reason: row.reason,
+    updatedAt,
+    updatedBy: row.updated_by,
+  });
+}
+
 const profilesTableSql = `CREATE TABLE IF NOT EXISTS user_profiles (
   user_id text PRIMARY KEY,
   name text,
@@ -432,6 +487,12 @@ function userFromLookup(row) {
   if (row.password) user.password = row.password;
   if (row.salt) user.salt = row.salt;
   if (row.google_subject) user.googleSubject = row.google_subject;
+  const state = normalizeStateCode(row.court_order_state);
+  if (state) {
+    user.courtOrderState = state;
+    const county = normalizeCounty(row.court_order_county);
+    if (county) user.courtOrderCounty = county;
+  }
   return user;
 }
 
@@ -442,7 +503,9 @@ function lookupUserSql(where) {
     user_entry.value->>'password' AS password,
     user_entry.value->>'salt' AS salt,
     CASE WHEN user_entry.value->>'admin' = 'true' THEN true ELSE false END AS admin,
-    NULLIF(user_entry.value->>'googleSubject', '') AS google_subject
+    NULLIF(user_entry.value->>'googleSubject', '') AS google_subject,
+    NULLIF(user_entry.value->>'courtOrderState', '') AS court_order_state,
+    NULLIF(user_entry.value->>'courtOrderCounty', '') AS court_order_county
     FROM ${table}
     CROSS JOIN LATERAL jsonb_each(snapshot -> 'users') AS user_entry
     WHERE id = 1 AND ${where}
@@ -628,6 +691,7 @@ export async function createStorage(file, initial, command, options = {}) {
       fs.renameSync(file + '.tmp', file);
     };
     const evidence = fileEvidenceApi(path.join(path.dirname(path.resolve(file)), 'refund-evidence'));
+    const rulesFile = rulesFileFor(file);
     return { db, save, ...fileAdminApi(db),       readCatalog: async () => db.courses,
       readCourses: async ids => ids.map(id => db.courses[id]).filter(Boolean),
       coursesExternal: async () => false,
@@ -709,6 +773,21 @@ export async function createStorage(file, initial, command, options = {}) {
         return userByGoogleSubject(db.users, subject);
       },
       async upsertProfile() {},
+      async listCourseStateRules() {
+        return readRulesFile(rulesFile);
+      },
+      async saveCourseStateRule(rule) {
+        const stored = normalizeStoredRule({ ...rule, updatedAt: new Date().toISOString() });
+        if (!stored) throw new Error('Invalid course state rule');
+        const rules = upsertRuleList(readRulesFile(rulesFile), stored);
+        writeRulesFile(rulesFile, rules);
+        return stored;
+      },
+      async deleteCourseStateRule(courseId, state) {
+        const rules = removeRule(readRulesFile(rulesFile), courseId, normalizeStateCode(state));
+        writeRulesFile(rulesFile, rules);
+      },
+      async saveCourtOrderProfile() {},
       async resolveUser(token) {
         const session = legacySession(db, token);
         const user = session ? db.users?.[session.user] : null;
@@ -764,6 +843,7 @@ export async function createStorage(file, initial, command, options = {}) {
       await pool.query(evidenceTableSql);
       await pool.query(sessionsTableSql);
       await pool.query(profilesTableSql);
+      await ensureCourtOrderSchema(text => pool.query(text));
       await pool.query(emailOutboxTableSql);
       await pool.query(emailOutboxHtmlSql);
       for (const indexSql of sessionIndexSql) await pool.query(indexSql);
@@ -912,6 +992,7 @@ export async function createStorage(file, initial, command, options = {}) {
     await pool.query(evidenceTableSql);
     await pool.query(sessionsTableSql);
     await pool.query(profilesTableSql);
+    await ensureCourtOrderSchema(text => pool.query(text));
     await pool.query(emailOutboxTableSql);
     await pool.query(emailOutboxHtmlSql);
     for (const indexSql of sessionIndexSql) await pool.query(indexSql);
@@ -1176,19 +1257,20 @@ export async function createStorage(file, initial, command, options = {}) {
       if (!(Number(sessionRow.expires_at) > Date.now())) return null;
       const profileResult = await timeIdentityRead('user_profiles', () =>
         readTimed(readPool, `SELECT name, email, admin,
-        (COALESCE(google_subject, '') <> '') AS google_linked
+        (COALESCE(google_subject, '') <> '') AS google_linked,
+        court_order_state, court_order_county
         FROM user_profiles WHERE user_id = $1 AND email IS NOT NULL`, [sessionRow.user_id]));
       const cached = accountFromRow(profileResult.rows[0]);
       if (cached?.email) return cached;
       const user = await timeIdentityRead('snapshot_user', () => readUserById(sessionRow.user_id), foundUser => Boolean(foundUser?.id));
       if (!user?.email) return null;
       await upsertProfile(user);
-      return {
+      return attachCourtOrder({
         name: user.name,
         email: user.email,
         admin: user.admin === true,
         googleLinked: typeof user.googleSubject === 'string' && user.googleSubject.length > 0,
-      };
+      }, user.courtOrderState, user.courtOrderCounty);
     }
     const result = await timeIdentityRead('snapshot_session', () => withHeavyRead({
       timeoutMs: identityQueryTimeoutMs,
@@ -1893,6 +1975,33 @@ export async function createStorage(file, initial, command, options = {}) {
     readUnlocked: fn => withSnapshot(false, () => fn(scope.getStore().snapshot)),
     deferUntilCommit,
     change: fn => withSnapshot(true, async () => { if (await fn(scope.getStore().snapshot) !== false) save(); }),
+    async listCourseStateRules() {
+      const result = await readPool.query(`SELECT course_id, state_code, status, reason, updated_at, updated_by
+        FROM course_state_rules ORDER BY course_id, state_code`);
+      return result.rows.map(ruleFromRow).filter(Boolean);
+    },
+    async saveCourseStateRule(rule) {
+      const stored = normalizeStoredRule({ ...rule, updatedAt: new Date().toISOString() });
+      if (!stored) throw new Error('Invalid course state rule');
+      await pool.query(`INSERT INTO course_state_rules
+        (course_id, state_code, status, reason, updated_by)
+        VALUES ($1, $2, $3, $4, $5)
+        ON CONFLICT (course_id, state_code) DO UPDATE SET
+          status = EXCLUDED.status,
+          reason = EXCLUDED.reason,
+          updated_by = EXCLUDED.updated_by,
+          updated_at = now()`, [stored.courseId, stored.state, stored.status, stored.reason, stored.updatedBy]);
+      return stored;
+    },
+    async deleteCourseStateRule(courseId, state) {
+      const code = normalizeStateCode(state);
+      if (!code || typeof courseId !== 'string') return;
+      await pool.query('DELETE FROM course_state_rules WHERE course_id = $1 AND state_code = $2', [courseId, code]);
+    },
+    async saveCourtOrderProfile(userId, courtOrder) {
+      if (typeof userId !== 'string' || !userId || !courtOrder?.state) return;
+      await pool.query(courtOrderProfileUpdateSql, [userId, courtOrder.state, courtOrder.county || null]);
+    },
     close: () => {
       if (failedEmailTimer) clearInterval(failedEmailTimer);
       return Promise.all([pool.end(), readPool.end()]);

@@ -23,6 +23,8 @@ fs.writeFileSync(dataFile, JSON.stringify({
   users: {
     learner: user('learner', 'Ada Learner', 'learner@example.com'),
     admin: user('admin', 'Ari Admin', 'admin@example.com', true),
+    'state-buyer': user('state-buyer', 'Sam Buyer', 'state-buyer@example.com'),
+    'state-texas': { ...user('state-texas', 'Tess Texas', 'state-texas@example.com'), courtOrderState: 'TX', courtOrderCounty: 'Travis' },
   },
   sessions: {},
   courses: {
