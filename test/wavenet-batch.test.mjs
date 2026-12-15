@@ -117,11 +117,13 @@ test('courses run shortest first, regulated last within the hour, and stop at 8 
     course('half', 0.5, 'nope'),
     course('alcohol', 2, 'a', 'Alcohol Awareness'),
     course('substance', 6, 'ab', 'Substance Abuse Education'),
+    course('use', 6, 'u', 'Substance use education'),
   ];
   assert.equal(isRegulatedNarrationCourse(rows[1]), true);
+  assert.equal(isRegulatedNarrationCourse(course('use-dash', 1, 'u', 'substance-use')), true);
   assert.equal(isRegulatedNarrationCourse(course('calm', 1, 'hello')), false);
   const ordered = prepareNarrationCourses(rows).map(item => item.id);
-  assert.deepEqual(ordered, ['short-1', 'long-1', 'dv', 'dui', 'hour-2', 'alcohol', 'hour-6', 'substance', 'hour-8']);
+  assert.deepEqual(ordered, ['short-1', 'long-1', 'dv', 'dui', 'hour-2', 'alcohol', 'hour-6', 'use', 'substance', 'hour-8']);
   const packed = planNarrationMonths([
     course('a', 1, 'abcdef'),
     course('b', 1, 'abcdef'),
@@ -293,6 +295,55 @@ test('status and migrate stay read-sized and idempotent', async () => {
   assert.deepEqual(again[0], { file, bytes: audio.length, skipped: true });
   assert.equal(migrated.length, 1);
   await assert.rejects(() => runWaveNetMigrate({ readPool: migratePool }, { kind: 'db' }), /AUDIO_STORE=spaces/);
+
+  const backFile = 'wavenet-' + 'ef'.repeat(32) + '.mp3';
+  const backAudio = Buffer.from('back');
+  let reads = 0;
+  const saved = new Map();
+  const backPool = {
+    async query(text, params) {
+      if (text.includes('CREATE TABLE')) return { rows: [] };
+      if (text.includes('octet_length(audio)::bigint AS bytes FROM course_mp3 WHERE file')) {
+        const body = saved.get(params[0]);
+        return { rows: body ? [{ bytes: body.length }] : [] };
+      }
+      if (text.includes('INSERT INTO course_mp3')) {
+        saved.set(params[0], params[1]);
+        return { rowCount: 1 };
+      }
+      throw new Error(text);
+    },
+  };
+  const backStore = {
+    kind: 'spaces',
+    async list() { return [{ file: backFile, bytes: backAudio.length }]; },
+    async read(name) { reads += 1; return name === backFile ? backAudio : null; },
+    async stats() { return { files: 1, bytes: backAudio.length }; },
+    async probePrivacy() { return { anonymousDenied: true }; },
+  };
+  const dryBack = [];
+  await runWaveNetMigrate({ pool: backPool, readPool: backPool }, backStore, { toDb: true, dryRun: true, log: line => dryBack.push(JSON.parse(line)) });
+  assert.equal(reads, 0);
+  assert.equal(saved.size, 0);
+  assert.deepEqual(dryBack[1], { file: backFile, bytes: backAudio.length });
+  const copiedBack = [];
+  await runWaveNetMigrate({ pool: backPool, readPool: backPool }, backStore, { toDb: true, log: line => copiedBack.push(JSON.parse(line)) });
+  assert.deepEqual(copiedBack[0], { file: backFile, bytes: backAudio.length });
+  assert.equal(Buffer.compare(saved.get(backFile), backAudio), 0);
+  const skippedBack = [];
+  await runWaveNetMigrate({ pool: backPool, readPool: backPool }, backStore, { toDb: true, log: line => skippedBack.push(JSON.parse(line)) });
+  assert.deepEqual(skippedBack[0], { file: backFile, bytes: backAudio.length, skipped: true });
+  const checked = [];
+  await runWaveNetMigrate({ pool: backPool }, backStore, { check: true, log: line => checked.push(JSON.parse(line)) });
+  assert.deepEqual(checked, [{ check: 'ok' }]);
+  const publicStore = { ...backStore, async probePrivacy() { return { anonymousDenied: false }; } };
+  const warned = [];
+  await assert.rejects(
+    () => runWaveNetMigrate({ pool: backPool }, publicStore, { check: true, log: line => warned.push(JSON.parse(line)) }),
+    /SPACES_BUCKET allows anonymous access/,
+  );
+  assert.equal(JSON.stringify(warned).includes(backFile), false);
+  assert.equal(JSON.stringify(warned).includes('private-probe'), false);
 });
 
 test('route modules do not call the Google synthesizer for stored playback', () => {
@@ -303,6 +354,9 @@ test('route modules do not call the Google synthesizer for stored playback', () 
   const headers = fs.readFileSync(path.join(root, 'src/security-headers.mjs'), 'utf8');
   assert.doesNotMatch(store, /texttospeech|configureChirpAudio|chirp-audio/);
   assert.doesNotMatch(server, /ENABLE_GOOGLE_NARRATION\s*=\s*'true'/);
+  assert.doesNotMatch(server, /from '\.\/chirp-audio\.mjs'/);
+  assert.doesNotMatch(batch, /from '\.\/chirp-audio\.mjs'/);
+  assert.match(batch, /import\('\.\/chirp-audio\.mjs'\)/);
   assert.doesNotMatch(server, /signedUrl\(/);
   assert.doesNotMatch(server, /AUDIO_PUBLIC_BASE_URL/);
   assert.match(headers, /media-src 'self' blob:/);

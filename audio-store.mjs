@@ -174,10 +174,19 @@ function createDbStore({ pool, readPool }) {
     signedUrl() {
       return null;
     },
+    async list() {
+      if (!read || !(await ready())) return [];
+      const { rows } = await read.query("SELECT file, octet_length(audio)::bigint AS bytes FROM course_mp3 WHERE file ~ '^wavenet-[a-f0-9]{64}\\.mp3$' ORDER BY file");
+      return rows.map(row => ({ file: row.file, bytes: Number(row.bytes) }));
+    },
     async stats() {
-      if (!read || !(await ready())) return { files: 0, bytes: 0 };
-      const { rows } = await read.query("SELECT count(*)::int AS files, coalesce(sum(octet_length(audio)), 0)::bigint AS bytes FROM course_mp3 WHERE file ~ '^wavenet-[a-f0-9]{64}\\.mp3$'");
-      return { files: Number(rows[0].files), bytes: Number(rows[0].bytes) };
+      const entries = await this.list();
+      return { files: entries.length, bytes: entries.reduce((sum, entry) => sum + entry.bytes, 0) };
+    },
+    async probePrivacy() {
+      if (!read) throw new Error('Narration storage check failed');
+      await read.query('SELECT 1');
+      return { anonymousDenied: true };
     },
     async writeLedger() {},
   };
@@ -303,10 +312,9 @@ function createSpacesStore(config, { pool, readPool, fetchImpl, now }) {
       const signature = createHmac('sha256', signingKey(config.secretAccessKey, date, config.region)).update(stringToSign).digest('hex');
       return url.origin + url.pathname + '?' + canonicalQuery(query) + '&X-Amz-Signature=' + signature;
     },
-    async stats() {
+    async list() {
+      const entries = [];
       let token;
-      let files = 0;
-      let bytes = 0;
       do {
         const query = { 'list-type': '2', 'max-keys': '1000', prefix: 'audio/' };
         if (token) query['continuation-token'] = token;
@@ -314,18 +322,46 @@ function createSpacesStore(config, { pool, readPool, fetchImpl, now }) {
         if (!response.ok) throw new Error('Narration storage LIST failed (' + response.status + ')');
         const xml = await response.text();
         for (const block of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
-          const key = block[1].match(/<Key>([^<]*)<\/Key>/)?.[1];
+          const key = (block[1].match(/<Key>([^<]*)<\/Key>/)?.[1] || '').replace(/&amp;/g, '&');
           const size = Number(block[1].match(/<Size>(\d+)<\/Size>/)?.[1] || 0);
-          if (key && /^audio\/wavenet-[a-f0-9]{64}\.mp3$/.test(key.replace(/&amp;/g, '&'))) {
-            files += 1;
-            bytes += size;
-          }
+          const name = key.startsWith('audio/') ? key.slice('audio/'.length) : '';
+          if (/^wavenet-[a-f0-9]{64}\.mp3$/.test(name)) entries.push({ file: name, bytes: size });
         }
         token = /<IsTruncated>true<\/IsTruncated>/.test(xml)
           ? xml.match(/<NextContinuationToken>([^<]*)<\/NextContinuationToken>/)?.[1]
           : undefined;
       } while (token);
-      return { files, bytes };
+      return entries;
+    },
+    async stats() {
+      const entries = await this.list();
+      return { files: entries.length, bytes: entries.reduce((sum, entry) => sum + entry.bytes, 0) };
+    },
+    async read(file) {
+      const response = await call('GET', audioObjectKey(file));
+      if (response.status === 404) {
+        await release(response);
+        return null;
+      }
+      if (!response.ok) {
+        await release(response);
+        throw new Error('Narration storage GET failed (' + response.status + ')');
+      }
+      return Buffer.from(await response.arrayBuffer());
+    },
+    async probePrivacy() {
+      const probe = 'audio/private-probe';
+      const signed = await call('HEAD', probe);
+      await release(signed);
+      if (signed.status !== 200 && signed.status !== 404) throw new Error('Narration storage check failed (' + signed.status + ')');
+      let anonymous;
+      try {
+        anonymous = await fetchFn(objectUrl(probe).href, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(8000) });
+      } catch {
+        throw new Error('Narration storage check failed');
+      }
+      await release(anonymous);
+      return { anonymousDenied: anonymous.status === 403 };
     },
     async writeLedger(record) {
       const month = String(record?.month || '');

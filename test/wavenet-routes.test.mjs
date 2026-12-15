@@ -72,6 +72,25 @@ test('paid playback proxies 200 and 206, and rejects unpaid or bad names', async
   }
 });
 
+test('a missing stored file uses the Audio file missing JSON 404', async () => {
+  const store = { calls: 0, async stream() { this.calls += 1; return null; } };
+  const app = express();
+  app.get('/api/order/:id/audio/:voice', (req, res, next) => respondOrderAudio(req, res, next, {
+    order: order(true),
+    store,
+    sendFile() { res.status(500).json({ error: 'disk' }); },
+  }));
+  const server = await listen(app);
+  try {
+    const missing = await fetch(server.base + '/api/order/paid/audio/googleFemale');
+    assert.equal(missing.status, 404);
+    assert.deepEqual(await missing.json(), { error: 'Audio file missing' });
+    assert.equal(store.calls, 1);
+  } finally {
+    await server.close();
+  }
+});
+
 test('trial audio is limited to the seed lessons', async () => {
   const lessons = [{ text: 'Seed lesson only' }];
   const seedFile = waveNetTrack(lessons[0]).file;

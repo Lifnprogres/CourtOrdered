@@ -2,13 +2,12 @@ import { createHash } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createAudioStore } from './audio-store.mjs';
-import { configureChirpAudio } from './chirp-audio.mjs';
 import { narrationSegments } from './src/chirp-narration.mjs';
 
 export const WAVENET_MONTHLY_CEILING = 3_600_000;
 const TRIAL_CACHE_MS = 30_000;
 const trialReady = new Map();
-const regulatedCourse = /domestic violence|\bdv\b|dui|dwi|substance abuse|alcohol awareness/i;
+const regulatedCourse = /domestic violence|\bdv\b|dui|dwi|substance abuse|substance[ -]?use|alcohol awareness/i;
 
 export function clearTrialWaveNetCache() {
   trialReady.clear();
@@ -168,7 +167,7 @@ export async function runWaveNetBatch(storage, eligible, cap, trial, options = {
   if (wavenetMonthBlackout(now())) throw new Error('WaveNet batch is paused during the first and last 24 hours of the UTC month');
   if (!storage.pool) throw new Error('Saved narration requires PostgreSQL');
   const store = options.store || createAudioStore(process.env, { pool: storage.pool, readPool: storage.readPool || storage.pool });
-  const synthesize = options.synthesize || configureChirpAudio(
+  const synthesize = options.synthesize || (await import('./chirp-audio.mjs')).configureChirpAudio(
     { ...process.env, GOOGLE_TTS_DAILY_CHARACTER_LIMIT: String(Math.max(3000, limit)) },
     { waveNet: true },
   );
@@ -257,7 +256,7 @@ async function retryCourseWrite(update) {
 
 export async function sendWaveNetTrack(store, file, req, res) {
   const result = await store.stream(file, req.headers?.range);
-  if (!result) return res.sendStatus(404);
+  if (!result) return res.status(404).json({ error: 'Audio file missing' });
   res.type('audio/mpeg').set('Accept-Ranges', 'bytes');
   if (result.status === 416) return res.set('Content-Range', 'bytes */' + result.size).sendStatus(416);
   if (result.status === 206) {
@@ -314,6 +313,16 @@ async function monthLedger(pool, month) {
   return { characters, reasons };
 }
 
+const PUBLIC_BUCKET_WARNING = 'SPACES_BUCKET allows anonymous access. The narration bucket must be private.';
+
+async function warnIfPublic(store, log) {
+  if (typeof store.probePrivacy !== 'function') return true;
+  const result = await store.probePrivacy();
+  if (result.anonymousDenied) return true;
+  log(JSON.stringify({ warning: PUBLIC_BUCKET_WARNING }));
+  return false;
+}
+
 export async function runWaveNetStatus(storage, store, options = {}) {
   const log = options.log || (line => console.log(line));
   const pool = storage.readPool || storage.pool;
@@ -321,14 +330,50 @@ export async function runWaveNetStatus(storage, store, options = {}) {
   const month = (options.now || (() => new Date()))().toISOString().slice(0, 7);
   const ledger = await monthLedger(pool, month);
   const stored = await store.stats();
+  await warnIfPublic(store, log);
   log(JSON.stringify({ month, characters: ledger.characters, reasons: ledger.reasons, files: stored.files, bytes: stored.bytes }));
+}
+
+async function copySpacesToDb(write, read, store, log, dryRun) {
+  const entries = await store.list();
+  const bytes = entries.reduce((sum, entry) => sum + entry.bytes, 0);
+  if (dryRun) {
+    log(JSON.stringify({ files: entries.length, bytes, toDb: true }));
+    for (const entry of entries) log(JSON.stringify({ file: entry.file, bytes: entry.bytes }));
+    return;
+  }
+  await write.query('CREATE TABLE IF NOT EXISTS course_mp3 (file text PRIMARY KEY, audio bytea NOT NULL)');
+  for (const entry of entries) {
+    const existing = await read.query('SELECT octet_length(audio)::bigint AS bytes FROM course_mp3 WHERE file = $1', [entry.file]);
+    if (existing.rows[0] && Number(existing.rows[0].bytes) === entry.bytes) {
+      log(JSON.stringify({ file: entry.file, bytes: entry.bytes, skipped: true }));
+      continue;
+    }
+    const audio = await store.read(entry.file);
+    if (!audio || audio.length !== entry.bytes) throw new Error('Narration migrate size mismatch');
+    await write.query(`INSERT INTO course_mp3 (file, audio) VALUES ($1, $2)
+      ON CONFLICT (file) DO UPDATE SET audio = EXCLUDED.audio`, [entry.file, audio]);
+    const verified = await read.query('SELECT octet_length(audio)::bigint AS bytes FROM course_mp3 WHERE file = $1', [entry.file]);
+    if (!verified.rows[0] || Number(verified.rows[0].bytes) !== audio.length) throw new Error('Narration migrate size mismatch');
+    log(JSON.stringify({ file: entry.file, bytes: audio.length }));
+  }
 }
 
 export async function runWaveNetMigrate(storage, store, options = {}) {
   const log = options.log || (line => console.log(line));
-  const pool = storage.readPool || storage.pool;
-  if (!pool) throw new Error('WaveNet migrate requires PostgreSQL');
-  if (!store || store.kind === 'db') throw new Error('Set AUDIO_STORE=spaces before migrating narration');
+  if (options.check) {
+    if (typeof store?.stats !== 'function') throw new Error('Narration storage check failed');
+    await store.stats();
+    if (!(await warnIfPublic(store, log))) throw new Error(PUBLIC_BUCKET_WARNING);
+    log(JSON.stringify({ check: 'ok' }));
+    return;
+  }
+  const read = storage.readPool || storage.pool;
+  const write = storage.pool || storage.readPool;
+  if (!read || !write) throw new Error('WaveNet migrate requires PostgreSQL');
+  if (!store || store.kind !== 'spaces') throw new Error('Set AUDIO_STORE=spaces before migrating narration');
+  if (options.toDb) return copySpacesToDb(write, read, store, log, options.dryRun === true);
+  const pool = read;
   const ready = await pool.query("SELECT to_regclass('course_mp3') IS NOT NULL AS ready");
   if (!ready.rows[0]?.ready) {
     log(JSON.stringify({ files: 0, bytes: 0 }));

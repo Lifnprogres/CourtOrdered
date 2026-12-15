@@ -167,7 +167,10 @@ test('db driver keeps course_mp3 reads and spaces playback falls back once', asy
       if (/SELECT 1 FROM course_mp3/.test(text)) return { rowCount: params[0].filter(name => rows.has(name)).length, rows: [] };
       if (/octet_length\(audio\)::bigint AS size/.test(text)) return { rows: rows.has(params[0]) ? [{ size: rows.get(params[0]).length }] : [] };
       if (/SELECT audio FROM course_mp3 WHERE file = \$1/.test(text)) return { rows: rows.has(params[0]) ? [{ audio: rows.get(params[0]) }] : [] };
-      if (/count\(\*\)/.test(text)) return { rows: [{ files: rows.size, bytes: audio.length }] };
+      if (/SELECT file, octet_length\(audio\)::bigint AS bytes FROM course_mp3/.test(text)) {
+        return { rows: [...rows].map(([name, body]) => ({ file: name, bytes: body.length })) };
+      }
+      if (text === 'SELECT 1') return { rows: [{ '?column?': 1 }] };
       if (/INSERT INTO course_mp3/.test(text)) { rows.set(params[0], params[1]); return { rowCount: 1 }; }
       throw new Error(text);
     },
@@ -191,5 +194,24 @@ test('db driver keeps course_mp3 reads and spaces playback falls back once', asy
     assert.equal(await spaces.has(file), false);
   } finally {
     await s3.close();
+  }
+});
+
+test('spaces privacy check expects an anonymous denial and does not sign that request', async () => {
+  const seen = [];
+  const server = http.createServer((req, res) => {
+    seen.push({ signed: Boolean(req.headers.authorization), url: req.url });
+    if (!req.headers.authorization) return res.writeHead(403).end();
+    res.writeHead(404).end();
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const store = createAudioStore(spacesEnv(server.address().port), { now: fixed });
+    assert.deepEqual(await store.probePrivacy(), { anonymousDenied: true });
+    const anonymous = seen.filter(request => !request.signed);
+    assert.equal(anonymous.length, 1);
+    assert.equal(anonymous[0].url.includes('private-probe'), true);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
   }
 });

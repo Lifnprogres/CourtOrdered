@@ -1,6 +1,8 @@
 import { createHash, sign } from 'node:crypto';
 import { chirpVoices } from './src/chirp-narration.mjs';
 
+globalThis[Symbol.for('courtordered.googleSynthesizer')] = true;
+
 const tokenUrl = 'https://oauth2.googleapis.com/token';
 const synthesizeUrl = 'https://texttospeech.googleapis.com/v1/text:synthesize';
 

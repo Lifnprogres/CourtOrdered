@@ -1,6 +1,5 @@
 import { availableTrialWaveNet, narrationLengthAllowed, respondOrderAudio, respondTrialWaveNet, runWaveNetBatch, runWaveNetMigrate, runWaveNetStatus, wavenetCap } from './wavenet-batch.mjs';
 import { createAudioStore } from './audio-store.mjs';
-import { configureChirpAudio } from './chirp-audio.mjs';
 import { chirpPreview, chirpVoices, narrationSegments } from './src/chirp-narration.mjs';
 import { localizeLesson } from './src/lesson-language.mjs';
 import { configurePayPal } from './paypal-checkout.mjs';
@@ -39,7 +38,9 @@ import { mountSupport, publicSupportList } from './support.mjs';
 import express from 'express';import Stripe from 'stripe';import crypto from 'node:crypto';import fs from 'node:fs';import path from 'node:path';
 const app=express(),demo=process.env.DEMO!=='false',base=process.env.BASE_URL||'http://localhost:3001',file=process.env.DATA_FILE||'data/db.json',stripe=process.env.STRIPE_SECRET_KEY?new Stripe(process.env.STRIPE_SECRET_KEY,{timeout:10000,maxNetworkRetries:0}):null;
 const paypal=configurePayPal(process.env);
-const chirp=configureChirpAudio(process.env);
+const chirp = process.env.ENABLE_GOOGLE_NARRATION === 'true'
+  ? (await import('./chirp-audio.mjs')).configureChirpAudio(process.env)
+  : null;
 const seed=JSON.parse(fs.readFileSync('src/course.json'));
 const command=process.argv[2];
 const storage=await createStorage(file,{users:{},sessions:{},courses:{[seed.id]:{...seed,demo:true,published:true}},orders:{},supportThreads:{}},command);
@@ -117,7 +118,11 @@ if (command === 'db:migrate-courses') {
 if (command === 'wavenet' || command === 'wavenet-status' || command === 'wavenet-migrate') {
   try {
     if (command === 'wavenet-status') await runWaveNetStatus(storage, audioStore);
-    else if (command === 'wavenet-migrate') await runWaveNetMigrate(storage, audioStore, { dryRun: process.argv.includes('--dry-run') });
+    else if (command === 'wavenet-migrate') await runWaveNetMigrate(storage, audioStore, {
+      dryRun: process.argv.includes('--dry-run'),
+      toDb: process.argv.includes('--to-db'),
+      check: process.argv.includes('--check'),
+    });
     else {
       const cap = wavenetCap(process.argv[3] ?? 0);
       const [target = 'courses', ...courseIds] = process.argv.slice(4);

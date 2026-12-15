@@ -113,16 +113,18 @@ English WaveNet files are named `wavenet-<sha256>.mp3`. With `AUDIO_STORE` unset
 
 Set these names in the host dashboard, never in git: `AUDIO_STORE` (`db` or `spaces`), `SPACES_ENDPOINT`, `SPACES_REGION`, `SPACES_BUCKET`, `SPACES_ACCESS_KEY_ID`, `SPACES_SECRET_ACCESS_KEY`. `AUDIO_URL_TTL_SECONDS` defaults to 300. If `AUDIO_STORE=spaces` and a required name is missing, the process exits before it listens.
 
-The spending cap is `3,600,000` characters a UTC month. A CLI value can lower it. No flag or env var can raise it. A spending run refuses the first and last 24 hours of a UTC month. `node server.mjs wavenet 0 courses` only prints the shortest-first order, characters per course, and how that list fills months under the ceiling. It does not call Google. Sellable courses of 1 through 8 hours are eligible, including 6 and 8. Courses over 8 hours are not. Regulated domestic-violence, DUI/DWI, substance-abuse, and alcohol-awareness courses sort last inside their hour length.
+The spending cap is `3,600,000` characters a UTC month. A CLI value can lower it. No flag or env var can raise it. A spending run refuses the first and last 24 hours of a UTC month. `node server.mjs wavenet 0 courses` only prints the shortest-first order, characters per course, and how that list fills months under the ceiling. It does not call Google. Sellable courses of 1 through 8 hours are eligible, including 6 and 8. Courses over 8 hours are not. Regulated domestic-violence, DUI/DWI, substance-abuse, substance-use, and alcohol-awareness courses sort last inside their hour length.
+
+The narration bucket must be private. `node server.mjs wavenet-status` and `node server.mjs wavenet-migrate --check` are read-only. Run one of them before `wavenet-migrate`. Status prints the ledger, file count, and bytes, and warns if an anonymous request is not denied. The warning names `SPACES_BUCKET` only. It does not print object keys or credential values. `--check` confirms the signed store responds, and it exits with an error when anonymous access is not denied.
 
 Operator order, after a backup:
 
 1. Leave `AUDIO_STORE=db`. Confirm `node server.mjs wavenet-status` prints this month's ledger total plus file count and bytes. The db driver uses `count` and `octet_length`. It does not read every audio byte.
-2. `node server.mjs wavenet-migrate --dry-run` prints how many `course_mp3` files would move and their total bytes.
-3. Set the `SPACES_*` names and `AUDIO_STORE=spaces` only for the migrate process. `node server.mjs wavenet-migrate` copies one file at a time (`SELECT audio FROM course_mp3 WHERE file = $1`), uploads it, and checks the size. A second run skips files that already match. Logs are file names and byte counts.
-4. `node server.mjs wavenet-status` again. File count and bytes should match the dry run.
-5. Restart the app with `AUDIO_STORE=spaces`. Playback reads Spaces first and, for this release, falls back to `course_mp3` when the object is not there yet.
-6. Rollback is `AUDIO_STORE=db` and a restart. `course_mp3` is not deleted by migrate or by the spaces driver.
+2. Set the `SPACES_*` names. Run `node server.mjs wavenet-migrate --check` before any copy. Then `node server.mjs wavenet-migrate --dry-run` prints how many `course_mp3` files would move and their total bytes.
+3. Set `AUDIO_STORE=spaces` for the migrate process. `node server.mjs wavenet-migrate` copies one file at a time (`SELECT audio FROM course_mp3 WHERE file = $1`), uploads it, and checks the size. A second run skips files that already match. Logs are file names and byte counts. The batch does not write the database and Spaces together.
+4. `node server.mjs wavenet-status` again. File count and bytes should match the dry run. A public-bucket warning here means the bucket is not private.
+5. Restart the app with `AUDIO_STORE=spaces`. Playback reads Spaces first and, for this release, falls back to `course_mp3` when the object is not there yet. A stored file that is missing from both places returns the same JSON `Audio file missing` 404 as a missing file in db mode.
+6. Rollback, while the `SPACES_*` names are still set: `node server.mjs wavenet-migrate --check`, then `node server.mjs wavenet-migrate --to-db --dry-run`, then `node server.mjs wavenet-migrate --to-db`. That copies one Spaces object at a time into `course_mp3`, checks the stored size, and skips a file that already matches. Logs are file names and byte counts. Then set `AUDIO_STORE=db` and restart. `course_mp3` is not deleted by the forward migrate.
 
 `node server.mjs wavenet <cap> courses <id...>` still synthesizes. Do not run it during the month-edge blackout. The usage ledger stays in Postgres, with an additive `wavenet_usage_reason` total for `new` and `revision`. On the spaces driver the same month summary is also stored at `audio/ledger/<YYYY-MM>.json`.
 
