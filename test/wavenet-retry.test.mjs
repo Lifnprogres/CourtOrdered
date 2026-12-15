@@ -48,12 +48,22 @@ function storageFor(courses, state) {
 }
 
 function ledgerClient(state) {
+  state.reasonTotals = state.reasonTotals || { new: 0, revision: 0 };
   return {
     release() {},
     async query(sql, params) {
       if (sql.includes('pg_try_advisory_lock')) return { rows: [{ acquired: true }] };
       if (sql.includes('pg_advisory_unlock')) return { rows: [] };
       if (sql.includes('CREATE TABLE')) return { rows: [] };
+      if (sql.includes("to_regclass('wavenet_usage_reason')")) return { rows: [{ ready: true }] };
+      if (sql.includes("to_regclass('wavenet_usage')")) return { rows: [{ ready: true }] };
+      if (sql.includes('SELECT reason, characters FROM wavenet_usage_reason')) {
+        return {
+          rows: Object.entries(state.reasonTotals)
+            .filter(([, value]) => value)
+            .map(([reason, characters]) => ({ reason, characters })),
+        };
+      }
       if (sql.includes('SELECT characters FROM wavenet_usage')) {
         return { rows: state.used == null ? [] : [{ characters: state.used }] };
       }
@@ -63,8 +73,9 @@ function ledgerClient(state) {
         state.used = (state.used || 0) + params[1];
         return { rows: [] };
       }
-      if (sql.includes('wavenet_usage_reason')) {
+      if (sql.includes('INSERT INTO wavenet_usage_reason')) {
         state.events.push('reason:' + params[1]);
+        state.reasonTotals[params[1]] = (state.reasonTotals[params[1]] || 0) + params[2];
         return { rows: [] };
       }
       throw new Error(sql);
@@ -281,7 +292,7 @@ describe('WaveNet synthesis retries', { concurrency: 1 }, () => {
     const state = { events: [], puts: [], attached: [], waits: [], charged: 0, used: 0 };
     const lines = [];
     const result = await runBatch(state, [course('anger', text)], bytes, lines);
-    assert.equal(result, undefined);
+    assert.deepEqual(result, { ok: false });
     assert.equal(ttsCalls(calls).length, 1);
     assert.equal(state.events.filter(event => event === 'charge').length, 1);
     assert.equal(state.charged, bytes);
@@ -307,7 +318,42 @@ describe('WaveNet synthesis retries', { concurrency: 1 }, () => {
     assert.equal(ttsCalls(calls).length, 1);
   });
 
-  test('the wavenet command exits non-zero only after a failed synthesis result', () => {
+  test('billing-disabled and Quota project blocked stop without a retry', async () => {
+    const reasonBody = JSON.stringify({
+      error: {
+        code: 429,
+        message: 'The request could not be completed',
+        errors: [{ reason: 'BILLING_DISABLED', domain: 'usageLimits' }],
+      },
+    });
+    const blocked = installFetch(() => httpError(429, reasonBody));
+    const blockedState = { events: [], puts: [], attached: [], waits: [], charged: 0, used: 0 };
+    const blockedLines = [];
+    const blockedResult = await runBatch(blockedState, [course('anger', text)], 50_000, blockedLines);
+    assert.deepEqual(blockedResult, { ok: false });
+    assert.equal(ttsCalls(blocked).length, 1);
+    assert.deepEqual(blockedState.waits, []);
+    assert.equal(blockedLines.find(line => line.error).reason, 'quota');
+
+    const message = installFetch(() => httpError(503, '{"error":{"message":"Quota project blocked"}}'));
+    const messageState = { events: [], puts: [], attached: [], waits: [], charged: 0, used: 0 };
+    const messageLines = [];
+    const messageResult = await runBatch(messageState, [course('anger', text)], 50_000, messageLines);
+    assert.deepEqual(messageResult, { ok: false });
+    assert.equal(ttsCalls(message).length, 1);
+    assert.deepEqual(messageState.waits, []);
+    assert.equal(messageLines.find(line => line.error).reason, 'quota');
+
+    const prose = installFetch(() => httpError(429, '{"error":{"message":"Project billing disabled for this account"}}'));
+    const proseState = { events: [], puts: [], attached: [], waits: [], charged: 0, used: 0 };
+    const proseLines = [];
+    const proseResult = await runBatch(proseState, [course('anger', text)], 50_000, proseLines);
+    assert.deepEqual(proseResult, { ok: false });
+    assert.equal(ttsCalls(prose).length, 1);
+    assert.equal(proseLines.find(line => line.error).reason, 'quota');
+  });
+
+  test('the wavenet command exits non-zero when synthesis fails or a course is deferred', () => {
     const server = fs.readFileSync(path.join(root, 'server.mjs'), 'utf8');
     const block = server.slice(server.indexOf("if (command === 'wavenet'"), server.indexOf("app.disable('x-powered-by')"));
     assert.match(block, /const result = await runWaveNetBatch/);

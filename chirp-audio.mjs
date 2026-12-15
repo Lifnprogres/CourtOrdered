@@ -120,8 +120,10 @@ async function waveNetRequestError(response) {
   error.status = response.status;
   const text = detail.toLowerCase();
   // A per-minute 429 still says "quota exceeded" and stays retryable. Hard quota
-  // names a daily or monthly character cap, or a billing block.
-  error.quota = /billing account|characters per day|characters per month|daily limit|monthly limit/.test(text);
+  // names a daily or monthly character cap. Billing blocks name BILLING_DISABLED,
+  // "Quota project blocked", or billing-disabled text, on any status.
+  error.quota = /billing account|characters per day|characters per month|daily limit|monthly limit/.test(text)
+    || /quota project blocked|billing[_ -]?disabled|"reason"\s*:\s*"billing_disabled"/.test(text);
   error.auth = response.status === 401 || response.status === 403;
   return error;
 }

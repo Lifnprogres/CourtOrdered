@@ -32,6 +32,7 @@ function storageFor(courses, extras = {}) {
 }
 
 function ledgerClient(state) {
+  state.reasonTotals = state.reasonTotals || { new: 0, revision: 0 };
   return {
     release() {},
     async query(text, params) {
@@ -39,6 +40,15 @@ function ledgerClient(state) {
       if (text.includes('pg_try_advisory_lock')) return { rows: [{ acquired: true }] };
       if (text.includes('pg_advisory_unlock')) return { rows: [] };
       if (text.includes('CREATE TABLE')) return { rows: [] };
+      if (text.includes("to_regclass('wavenet_usage_reason')")) return { rows: [{ ready: true }] };
+      if (text.includes("to_regclass('wavenet_usage')")) return { rows: [{ ready: true }] };
+      if (text.includes('SELECT reason, characters FROM wavenet_usage_reason')) {
+        return {
+          rows: Object.entries(state.reasonTotals)
+            .filter(([, value]) => value)
+            .map(([reason, characters]) => ({ reason, characters })),
+        };
+      }
       if (text.includes('SELECT characters FROM wavenet_usage')) {
         return { rows: state.used == null ? [] : [{ characters: state.used }] };
       }
@@ -47,9 +57,10 @@ function ledgerClient(state) {
         state.used = (state.used || 0) + params[1];
         return { rows: [] };
       }
-      if (text.includes('wavenet_usage_reason')) {
+      if (text.includes('INSERT INTO wavenet_usage_reason')) {
         state.events.push('reason:' + params[1]);
         state.reasons.push(params);
+        state.reasonTotals[params[1]] = (state.reasonTotals[params[1]] || 0) + params[2];
         return { rows: [] };
       }
       throw new Error(text);
@@ -144,10 +155,11 @@ test('dry run prints characters and the month fill without spending', async () =
     course('dv', 1, 'c', 'Domestic Violence Awareness (Education Only)'),
   ];
   const lines = [];
-  await runWaveNetBatch(storageFor(rows), () => true, 0, undefined, {
+  const planned = await runWaveNetBatch(storageFor(rows), () => true, 0, undefined, {
     now: () => new Date('2026-12-01T00:00:00Z'),
     log: line => lines.push(JSON.parse(line)),
   });
+  assert.equal(planned, undefined);
   assert.deepEqual(lines.map(line => line.id), ['short-1', 'dv', 'hour-6', 'hour-8']);
   assert.equal(lines[0].characters, Buffer.byteLength('aa'));
   assert.equal(lines[0].month, 1);
@@ -181,13 +193,15 @@ test('the ceiling, a failed put, and a revised script stay inside the ledger', a
   const storage = storageFor([course('anger', 1, 'More text')], blocked);
   storage.pool = { async connect() { return ledgerClient(blocked); } };
   const lines = [];
-  await runWaveNetBatch(storage, () => true, WAVENET_MONTHLY_CEILING, undefined, {
+  const blockedResult = await runWaveNetBatch(storage, () => true, WAVENET_MONTHLY_CEILING, undefined, {
     store: memoryStore(blocked),
     synthesize: async () => { throw new Error('synthesizer should not run'); },
     now: midMonth,
     log: line => lines.push(JSON.parse(line)),
   });
+  assert.deepEqual(blockedResult, { ok: false });
   assert.equal(lines.some(line => line.deferred === 'anger'), true);
+  assert.ok(lines.findIndex(line => line.deferred === 'anger') < lines.findIndex(line => line.ledger));
   assert.equal(blocked.attached.length, 0);
   assert.equal(blocked.events.includes('put'), false);
 
@@ -221,6 +235,38 @@ test('the ceiling, a failed put, and a revised script stay inside the ledger', a
   assert.deepEqual(revised.puts, [next]);
   assert.equal(revised.reasons.some(params => params[1] === 'revision'), true);
   assert.deepEqual(revised.attached[0].files, [next]);
+});
+
+test('the batch ledger and wavenet-status report the same month rows', async () => {
+  const script = 'Count to three.';
+  const state = {
+    sql: [], events: [], reasons: [], puts: [], attached: [],
+    used: 1000,
+    reasonTotals: { new: 700, revision: 40 },
+  };
+  const storage = storageFor([course('anger', 1, script)], state);
+  storage.pool = { async connect() { return ledgerClient(state); } };
+  const lines = [];
+  const result = await runWaveNetBatch(storage, () => true, 50_000, undefined, {
+    store: memoryStore(state),
+    synthesize: async () => Buffer.from('mp3'),
+    now: midMonth,
+    log: line => lines.push(JSON.parse(line)),
+  });
+  assert.equal(result, undefined);
+  const charged = Buffer.byteLength(script);
+  const ledger = lines.at(-1).ledger;
+  assert.equal(ledger.characters, 1000 + charged);
+  assert.equal(ledger.reasons.new, 700 + charged);
+  assert.equal(ledger.reasons.revision, 40);
+
+  const statusLines = [];
+  await runWaveNetStatus({ readPool: ledgerClient(state) }, {
+    async stats() { return { files: 3, bytes: 9 }; },
+  }, { now: midMonth, log: line => statusLines.push(JSON.parse(line)) });
+  assert.equal(statusLines[0].month, ledger.month);
+  assert.equal(statusLines[0].characters, ledger.characters);
+  assert.deepEqual(statusLines[0].reasons, ledger.reasons);
 });
 
 test('the batch refuses the first and last 24 hours UTC', () => {
@@ -258,7 +304,7 @@ test('status and migrate stay read-sized and idempotent', async () => {
   await runWaveNetStatus({ readPool: pool }, { async stats() { return { files: 2, bytes: 40 }; } }, {
     now: midMonth, log: line => lines.push(JSON.parse(line)),
   });
-  assert.deepEqual(lines[0], { month: '2026-06', characters: 120, reasons: { new: 120 }, files: 2, bytes: 40 });
+  assert.deepEqual(lines[0], { month: '2026-06', characters: 120, reasons: { new: 120, revision: 0 }, files: 2, bytes: 40 });
 
   const file = 'wavenet-' + 'ab'.repeat(32) + '.mp3';
   const audio = Buffer.from('mp3!');
