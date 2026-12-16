@@ -6,7 +6,7 @@ import { angerCourseTitleEs, isRawUuid, isUnsellableCourseUuid } from '../src/ca
 import { hourListPhrase, listedRange, liveHoursAnswer, sellableHourValues } from '../src/hour-copy.mjs';
 import { policyCopy } from '../src/policy-copy.mjs';
 import { coursePriceCents } from '../src/pricing.mjs';
-import { refundBulletEn, refundBulletEs, refundExactEn, refundParagraphEn, refundParagraphEs, refundSummaryEn, refundSummaryEs } from '../src/public-copy.mjs';
+import { heroRefundSummaryEn, heroRefundSummaryEs, refundBulletEn, refundBulletEs, refundExactEn, refundParagraphEn, refundParagraphEs, refundSummaryEn, refundSummaryEs } from '../src/public-copy.mjs';
 import { storeText } from '../src/store-language.js';
 import { foldSearchText, searchAliasesForTopic, textMatchesQuery } from '../src/search-text.mjs';
 import { e2eServerEnv } from './e2e-env.mjs';
@@ -170,6 +170,14 @@ test('refund wording follows the terms conditions', () => {
     assert.match(refundBulletEs, pattern);
     assert.match(policyCopy.accessibility.es.paragraphs[0], pattern);
   }
+  assert.match(heroRefundSummaryEn, /Court acceptance varies/);
+  assert.match(heroRefundSummaryEn, /refund of the full amount paid/);
+  assert.match(heroRefundSummaryEs, /aceptación del tribunal varía/);
+  assert.match(heroRefundSummaryEs, /reembolso del monto total pagado/);
+  const storefront = fs.readFileSync(path.join(root, 'src/Storefront.jsx'), 'utf8');
+  assert.match(storefront, /recommendations = .*filter\(topic => topic && topicIsOffered\(topic\)\)/);
+  assert.match(storefront, /View .* future topics/);
+  assert.match(storefront, /Read the full refund policy\./);
   const checkbox = 'I verified that my court or supervising authority accepts this specific course and certificate. Acceptance is not guaranteed. If the authority that ordered the course rejects my certificate after I complete the course, I can request a refund of the full amount paid by uploading the rejection letter in my client portal within 30 days of receiving the rejection. Staff review the request. This does not waive my refund or legal rights.';
   assert.match(storeText('es', checkbox), /monto total pagado/);
   assert.doesNotMatch(storeText('es', checkbox), /precio del curso|su orden|usted/);

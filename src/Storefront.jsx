@@ -9,7 +9,7 @@ import React, { useEffect, useState } from 'react';
 import { BookIcon, HeadphonesIcon } from './design/shared/Icons.jsx';
 import icons from './design/category-icons.json';
 import { blockedCourseLine } from './course-state-gate.mjs';
-import { refundBulletEn, refundBulletEs, refundSummaryEn, refundSummaryEs } from './public-copy.mjs';
+import { heroRefundSummaryEn, heroRefundSummaryEs, refundBulletEn, refundBulletEs, refundSummaryEn, refundSummaryEs } from './public-copy.mjs';
 import { regulatedDisplayLabel } from './eligibility.mjs';
 import { storeText } from './store-language.js';
 import StorefrontSections from './design/storefront/StorefrontSections.jsx';
@@ -192,6 +192,7 @@ function topicFromHash(href) {
 export default function Storefront({ catalog, checkout, categoryFor, query, clearSearch, locale, previewLesson, resumeOrder, onResume, onOpenPortal, onApplyForHelp, onRequestCustomHours, onOpenPolicy, activeTopic = null, onOpenTopic, onBrowseTopics, coursesPath = '/courses/', view = 'home', href = '', blockedCourseIds = [], courtOrderState = '' }) {
   const t = label => storeText(locale, label);
   const [showAll, setShowAll] = useState(false);
+  const [showUnavailable, setShowUnavailable] = useState(false);
   const hashTopic = topicFromHash(href);
   const selectedTopic = activeTopic || hashTopic;
   const term = query.trim();
@@ -226,7 +227,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
     topic.courses.sort((first, second) => (first.hours || Infinity) - (second.hours || Infinity));
   }
 
-  const recommendations = Object.keys(covers).map(name => groups.get(name)).filter(Boolean);
+  const recommendations = Object.keys(covers).map(name => groups.get(name)).filter(topic => topic && topicIsOffered(topic));
   const matches = topics.filter(topic => textMatchesQuery([
     topic.name,
     storeText('en', topic.name),
@@ -251,13 +252,17 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
     const priority = topic => Object.keys(icons).indexOf(topic.name);
     return (priority(left) < 0 ? Infinity : priority(left)) - (priority(right) < 0 ? Infinity : priority(right));
   });
+  const availableTopics = ordered.filter(topicIsOffered);
+  const unavailableTopics = ordered.filter(topic => !topicIsOffered(topic));
+  const defaultTopics = term ? ordered : availableTopics;
+  const visibleTopics = term || indexPage || showAll ? defaultTopics : defaultTopics.slice(0, 6);
 
   return <>
     {!term && !indexPage && <section className="hero-band"><div className="container hero-grid">
       <div>
         <span className="hero-eyebrow">{locale === 'es' ? 'Educación en línea' : 'Online education'}</span>
         <h1 className="hero-title">{locale === 'es' ? 'Completa tus cursos ordenados por el tribunal donde quieras y cuando quieras — por $1 por hora.' : 'Complete your court-ordered courses anywhere, anytime — for $1 per hour.'}</h1>
-        <p className="hero-copy">{locale === 'es' ? `A tu ritmo. Lee o escucha en cualquier dispositivo. ${refundSummaryEs}` : `Self-paced. Read or listen on any device. ${refundSummaryEn}`}</p>
+        <p className="hero-copy">{locale === 'es' ? `A tu ritmo. Lee o escucha en cualquier dispositivo. ${heroRefundSummaryEs}` : `Self-paced. Read or listen on any device. ${heroRefundSummaryEn}`}{' '}<a href="/terms#refunds" onClick={event => { event.preventDefault(); onOpenPolicy('/terms#refunds'); }}>{locale === 'es' ? 'Ver política completa.' : 'Read the full refund policy.'}</a></p>
         <div className="hero-ctas"><a className="btn-primary" href={coursesPath} onClick={event => { if (!onBrowseTopics) return; event.preventDefault(); onBrowseTopics(); }}>{t("Browse courses")}</a>{previewLesson && <button className="btn-secondary" onClick={previewLesson}>{locale === 'es' ? 'Curso de prueba gratuito · sin cuenta' : 'Free Trial Course · No Account Needed'}</button>}</div>
       </div>
       <div className="hero-art-card">
@@ -296,9 +301,13 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
     <section id="course-topics" className="section-block"><div className="container">
       <div className="section-header">
         <div>{indexPage ? <h1 className="section-title">{locale === 'es' ? t("Choose your course") : 'Choose your course'}</h1> : <h2 className="section-title">{term ? t("Search results") : locale === 'es' ? t("Choose your course") : 'Course Categories'}</h2>}<p className="section-subtitle">{t("Choose your course length")}</p></div>
-        {!term && !indexPage && ordered.length > 6 && <button className="link-action" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? (locale === 'es' ? 'Mostrar menos' : 'Show fewer categories') : (locale === 'es' ? 'Ver todas las categorías' : 'View all categories')}</button>}
+        {!term && !indexPage && availableTopics.length > 6 && <button className="link-action" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>{showAll ? (locale === 'es' ? 'Mostrar menos' : 'Show fewer categories') : (locale === 'es' ? 'Ver todas las categorías disponibles' : 'View all available categories')}</button>}
       </div>
-      <div className="category-grid">{(term || showAll || indexPage ? ordered : ordered.slice(0, 6)).map(topic => <TopicTile key={topic.name} topic={topic} open={openTopic} locale={locale} notice={educationNotice(topic.name, locale)} />)}</div>
+      <div className="category-grid">{visibleTopics.map(topic => <TopicTile key={topic.name} topic={topic} open={openTopic} locale={locale} notice={educationNotice(topic.name, locale)} />)}</div>
+      {!term && unavailableTopics.length > 0 && <div className="future-topics">
+        <button className="link-action" aria-expanded={showUnavailable} aria-controls="future-course-topics" onClick={() => setShowUnavailable(value => !value)}>{showUnavailable ? (locale === 'es' ? 'Ocultar temas futuros' : 'Hide future topics') : (locale === 'es' ? `Ver ${unavailableTopics.length} temas futuros` : `View ${unavailableTopics.length} future topics`)}</button>
+        {showUnavailable && <div id="future-course-topics" className="category-grid future-topic-grid">{unavailableTopics.map(topic => <TopicTile key={topic.name} topic={topic} open={openTopic} locale={locale} notice={educationNotice(topic.name, locale)} />)}</div>}
+      </div>}
       {!ordered.length && <p>{term ? t("No topics match your search.") : t("No course topics are listed yet.")}</p>}
     </div></section>
   </>;
