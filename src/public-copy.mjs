@@ -18,6 +18,10 @@ export const refundSummaryEn = 'Court acceptance is not guaranteed. If the autho
 
 export const refundSummaryEs = 'La aceptación del tribunal no está garantizada. Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, puedes solicitar el reembolso del monto total pagado subiendo la carta de rechazo en tu portal de cliente dentro de los 30 días posteriores al rechazo. El equipo revisa la solicitud. Si se aprueba, reembolsamos el monto total pagado.';
 
+export const heroRefundSummaryEn = 'Court acceptance varies—confirm with your court or supervising authority before enrolling. If the authority that ordered the course rejects your certificate after completion, you can request a refund of the full amount paid under our refund policy.';
+
+export const heroRefundSummaryEs = 'La aceptación del tribunal varía. Confirma con tu tribunal o autoridad supervisora antes de inscribirte. Si la autoridad que ordenó el curso rechaza tu certificado después de completarlo, puedes solicitar el reembolso del monto total pagado según nuestra política de reembolsos.';
+
 export const refundBulletEn = 'Refund of the full amount paid only if the authority that ordered the course rejects the certificate after completion, with the rejection letter uploaded in the client portal within 30 days. Staff review each request. Court acceptance is not guaranteed.';
 
 export const refundBulletEs = 'Reembolso del monto total pagado solo si la autoridad que ordenó el curso rechaza el certificado después de completarlo, con la carta de rechazo subida en el portal de cliente dentro de 30 días. El equipo revisa cada solicitud. La aceptación del tribunal no está garantizada.';
