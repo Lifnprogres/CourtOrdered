@@ -39,9 +39,6 @@ header.store-header b, .store-header nav button { color: #192637; }
 .duration-ladder > button[aria-pressed=true] { border-color: #276456; background: #e9f4ef; }
 .duration-ladder small { display: block; margin-top: 6px; }
 .duration-details { border-top: 1px solid #e6e8ea; margin-top: 8px; padding: 10px 0; }
-.hero-copy a { color: inherit; font-weight: 700; text-underline-offset: 3px; }
-.future-topics { margin-top: 24px; padding-top: 20px; border-top: 1px solid #e6e8ea; }
-.future-topic-grid { margin-top: 18px; }
 .storefront :focus-visible, .store-header :focus-visible { outline: 2px solid #2068b2; outline-offset: 2px; }
 @media (max-width: 570px) {
   .store-hero { grid-template-columns: 1fr; gap: 26px; }

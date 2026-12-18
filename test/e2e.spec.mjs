@@ -51,6 +51,39 @@ async function setHidden(page, hidden) {
 
 test.describe.configure({ mode: 'serial' });
 
+test('storefront links and future topics use the active design without restyling course details', async ({ page }) => {
+  for (const width of [360, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [home, index, topic] of [
+      ['/', '/courses/', '/courses/anger-management/'],
+      ['/es/', '/es/cursos/', '/es/cursos/manejo-de-la-ira/'],
+    ]) {
+      await page.goto(home);
+      const link = page.locator('.hero-copy a');
+      await expect(link).toHaveCSS('font-weight', '700');
+      await expect(link).toHaveCSS('text-underline-offset', '3px');
+      await expect(link).toHaveAttribute('href', '/terms#refunds');
+      for (const route of [home, index]) {
+        if (route !== home) await page.goto(route);
+        const section = page.locator('.future-topics');
+        await expect(section).toHaveCSS('margin-top', '24px');
+        await expect(section).toHaveCSS('padding-top', '20px');
+        await expect(section).toHaveCSS('border-top-width', '1px');
+        const toggle = section.getByRole('button').first();
+        await toggle.click();
+        await expect(section.locator('.future-topic-grid')).toHaveCSS('margin-top', '18px');
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        await toggle.click();
+        await expect(section.locator('.future-topic-grid')).toHaveCount(0);
+      }
+      await page.goto(topic);
+      const details = page.locator('.store-course-details');
+      await expect(details).toHaveCSS('margin-top', '22px');
+      await expect(details).toHaveCSS('border-top-width', '0px');
+    }
+  }
+});
+
 test('homepage hours follow the 4-hour course and hide test courses', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Listed lengths, from 4 hours to 8 hours').first()).toBeVisible();

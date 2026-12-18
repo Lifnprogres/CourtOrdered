@@ -28,7 +28,6 @@ import { certificateDisplayLocale, spanishCourseTitle, verifyCertificateLocale }
 import './design/portals.css';
 import './design/store.css';
 import './design/integration.css';
-import './storefront.css';
 
 if (typeof navigator !== 'undefined' && navigator.serviceWorker?.getRegistrations) {
   navigator.serviceWorker.getRegistrations().then(registrations => {
