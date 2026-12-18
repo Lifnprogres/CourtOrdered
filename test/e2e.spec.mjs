@@ -61,6 +61,7 @@ test('storefront links and future topics use the active design without restyling
       await page.goto(home);
       const link = page.locator('.hero-copy a');
       await expect(link).toHaveCSS('font-weight', '700');
+      await expect(link).toHaveCSS('text-decoration-line', 'underline');
       await expect(link).toHaveCSS('text-underline-offset', '3px');
       await expect(link).toHaveAttribute('href', '/terms#refunds');
       for (const route of [home, index]) {
@@ -69,12 +70,20 @@ test('storefront links and future topics use the active design without restyling
         await expect(section).toHaveCSS('margin-top', '24px');
         await expect(section).toHaveCSS('padding-top', '20px');
         await expect(section).toHaveCSS('border-top-width', '1px');
-        const toggle = section.getByRole('button').first();
+        const toggle = section.locator('button[aria-controls="future-course-topics"]');
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false');
         await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true');
         await expect(section.locator('.future-topic-grid')).toHaveCSS('margin-top', '18px');
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false');
         await expect(section.locator('.future-topic-grid')).toHaveCount(0);
+        if (route === home) {
+          await link.click();
+          await expect(page).toHaveURL(/\/terms#refunds$/);
+          await expect(page.locator('#refunds')).toBeFocused();
+        }
       }
       await page.goto(topic);
       const details = page.locator('.store-course-details');
