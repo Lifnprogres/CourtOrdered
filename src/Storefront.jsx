@@ -14,6 +14,8 @@ import { regulatedDisplayLabel } from './eligibility.mjs';
 import { storeText } from './store-language.js';
 import StorefrontSections from './design/storefront/StorefrontSections.jsx';
 
+const refundPath = locale => locale === 'es' ? '/es/terminos/#refunds' : '/terms#refunds';
+
 const covers = {
   'Anger Management': ['#12263a', '#0d7377', 'Featured', 'Destacado'],
   'Parenting Education': ['#1e3a5f', '#3b82f6', 'Family Education', 'Educación familiar'],
@@ -162,7 +164,7 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
         {selected.paypalEnabled && <button className="payment-method payment-method-paypal" onClick={() => checkout(selected, 'paypal')} aria-label={t('Pay with PayPal')}><PaymentMark method="paypal" /><span>PayPal</span></button>}
       </div>}
       {!selected.demo && <p className="payment-assurance">{locale === 'es' ? refundSummaryEs : refundSummaryEn}{' '}
-        <a href="/terms#refunds" onClick={event => { event.preventDefault(); onOpenPolicy('/terms#refunds'); }}>{locale === 'es' ? 'Términos de reembolso' : 'Refund terms'}</a>
+        <a href={refundPath(locale)} onClick={event => { event.preventDefault(); onOpenPolicy(refundPath(locale)); }}>{locale === 'es' ? 'Términos de reembolso' : 'Refund terms'}</a>
       </p>}
     </div>}</div>
     <section className="duration-details store-course-details" aria-label={t('Course details')}>
@@ -262,7 +264,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
       <div>
         <span className="hero-eyebrow">{locale === 'es' ? 'Educación en línea' : 'Online education'}</span>
         <h1 className="hero-title">{locale === 'es' ? 'Completa tus cursos ordenados por el tribunal donde quieras y cuando quieras — por $1 por hora.' : 'Complete your court-ordered courses anywhere, anytime — for $1 per hour.'}</h1>
-        <p className="hero-copy">{locale === 'es' ? `A tu ritmo. Lee o escucha en cualquier dispositivo. ${heroRefundSummaryEs}` : `Self-paced. Read or listen on any device. ${heroRefundSummaryEn}`}{' '}<a href="/terms#refunds" onClick={event => { event.preventDefault(); onOpenPolicy('/terms#refunds'); }}>{locale === 'es' ? 'Ver política completa.' : 'Read the full refund policy.'}</a></p>
+        <p className="hero-copy">{locale === 'es' ? `A tu ritmo. Lee o escucha en cualquier dispositivo. ${heroRefundSummaryEs}` : `Self-paced. Read or listen on any device. ${heroRefundSummaryEn}`}{' '}<a href={refundPath(locale)} onClick={event => { event.preventDefault(); onOpenPolicy(refundPath(locale)); }}>{locale === 'es' ? 'Ver política completa.' : 'Read the full refund policy.'}</a></p>
         <div className="hero-ctas"><a className="btn-primary" href={coursesPath} onClick={event => { if (!onBrowseTopics) return; event.preventDefault(); onBrowseTopics(); }}>{t("Browse courses")}</a>{previewLesson && <button className="btn-secondary" onClick={previewLesson}>{locale === 'es' ? 'Curso de prueba gratuito · sin cuenta' : 'Free Trial Course · No Account Needed'}</button>}</div>
       </div>
       <div className="hero-art-card">

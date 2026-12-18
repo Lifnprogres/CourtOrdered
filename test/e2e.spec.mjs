@@ -63,7 +63,9 @@ test('storefront links and future topics use the active design without restyling
       await expect(link).toHaveCSS('font-weight', '700');
       await expect(link).toHaveCSS('text-decoration-line', 'underline');
       await expect(link).toHaveCSS('text-underline-offset', '3px');
-      await expect(link).toHaveAttribute('href', '/terms#refunds');
+      const policy = home === '/es/' ? '/es/terminos/#refunds' : '/terms#refunds';
+      const refundCopy = home === '/es/' ? 'monto total pagado' : 'full amount paid';
+      await expect(link).toHaveAttribute('href', policy);
       for (const route of [home, index]) {
         if (route !== home) await page.goto(route);
         const section = page.locator('.future-topics');
@@ -81,14 +83,21 @@ test('storefront links and future topics use the active design without restyling
         await expect(section.locator('.future-topic-grid')).toHaveCount(0);
         if (route === home) {
           await link.click();
-          await expect(page).toHaveURL(/\/terms#refunds$/);
+          await expect(page).toHaveURL(policy);
           await expect(page.locator('#refunds')).toBeFocused();
+          await expect(page.locator('#refunds')).toContainText(refundCopy);
         }
       }
       await page.goto(topic);
       const details = page.locator('.store-course-details');
       await expect(details).toHaveCSS('margin-top', '22px');
       await expect(details).toHaveCSS('border-top-width', '0px');
+      const terms = page.locator('.payment-assurance a');
+      await expect(terms).toHaveAttribute('href', policy);
+      await terms.click();
+      await expect(page).toHaveURL(policy);
+      await expect(page.locator('#refunds')).toBeFocused();
+      await expect(page.locator('#refunds')).toContainText(refundCopy);
     }
   }
 });
