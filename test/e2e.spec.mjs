@@ -1158,3 +1158,30 @@ test('a cancelled court-order block hides pay instructions and a pending order d
   await expect(page.getByText('Finaliza el pago en la aplicación de tu banco')).toHaveCount(0);
   await expect(page.getByText('payee@example.com')).toHaveCount(0);
 });
+
+test('homepage recommends at least four available classes without custom covers', async ({ page }) => {
+  const topics = ['Life Skills', 'Stress Management', 'Impulse Control', 'Anger Management', 'Victim Impact Awareness'];
+  const courses = await (await page.request.get('/api/catalog')).json();
+  const base = courses.find(course => course.id === 'anger-4');
+  expect(base.sellable).toBe(true);
+  const fixture = topics.map((category, i) => ({
+    ...base, id: 'recommended-' + i, title: category + ' 4 hours', category, demo: false,
+  }));
+  await page.route('**/api/catalog*', route => route.fulfill({ json: [
+    ...fixture,
+    { ...fixture[0], id: 'second-length', hours: 8 },
+    { ...fixture[0], id: 'future', category: 'Future topic', sellable: false },
+    { ...fixture[0], id: 'preview', title: 'Demo only', demo: true },
+  ] }));
+  await page.goto('/');
+  const cards = page.locator('.shelf-scroll .design-cover-button');
+  await expect(cards).toHaveCount(topics.length);
+  for (const width of [360, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (let i = 0; i < 4; i++) {
+      await cards.nth(i).focus();
+      await expect(cards.nth(i)).toBeInViewport();
+    }
+    expect((await cards.locator('.course-card-title').allTextContents()).sort()).toEqual([...topics].sort());
+  }
+});
