@@ -1167,12 +1167,21 @@ test('homepage recommends at least four available classes without custom covers'
   const fixture = topics.map((category, i) => ({
     ...base, id: 'recommended-' + i, title: category + ' 4 hours', category, demo: false,
   }));
-  await page.route('**/api/catalog*', route => route.fulfill({ json: [
+  const entries = [
     ...fixture,
     { ...fixture[0], id: 'second-length', hours: 8 },
     { ...fixture[0], id: 'future', category: 'Future topic', sellable: false },
     { ...fixture[0], id: 'preview', title: 'Demo only', demo: true },
-  ] }));
+  ];
+  // The homepage embeds the catalog and normally skips the API request.
+  await page.route('**/api/catalog*', route => route.fulfill({ json: entries }));
+  await page.route('/', async route => {
+    const response = await route.fetch();
+    const html = await response.text();
+    const body = html.replace(/(<script\b[^>]*\bid=["']initial-catalog["'][^>]*>)[\s\S]*?(<\/script>)/i,
+      (_, open, close) => open + JSON.stringify(entries) + close);
+    await route.fulfill({ response, body });
+  });
   await page.goto('/');
   const cards = page.locator('.shelf-scroll .design-cover-button');
   await expect(cards).toHaveCount(topics.length);
