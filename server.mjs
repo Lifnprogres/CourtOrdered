@@ -39,6 +39,10 @@ import { refundEvidenceSource } from './admin-read.mjs';
 import { createStorage, readsWithoutState } from './storage.mjs';
 import { mountSupport, publicSupportList } from './support.mjs';
 import express from 'express';import Stripe from 'stripe';import crypto from 'node:crypto';import fs from 'node:fs';import path from 'node:path';
+// Dedicated private deployment branch. Never merge this harness into production.
+import {bootstrap, checkSettings, fixtures, gate, sample} from './staging/private.mjs';
+const staging = checkSettings(process.env);
+if (process.argv[2]) throw new Error('Staging does not accept operator commands');
 const app=express(),demo=process.env.DEMO!=='false',base=process.env.BASE_URL||'http://localhost:3001',file=process.env.DATA_FILE||'data/db.json',stripe=process.env.STRIPE_SECRET_KEY?new Stripe(process.env.STRIPE_SECRET_KEY,{timeout:10000,maxNetworkRetries:0}):null;
 const paypal=configurePayPal(process.env);
 const chirp = process.env.ENABLE_GOOGLE_NARRATION === 'true'
@@ -46,7 +50,9 @@ const chirp = process.env.ENABLE_GOOGLE_NARRATION === 'true'
   : null;
 const seed=JSON.parse(fs.readFileSync('src/course.json'));
 const command=process.argv[2];
-const storage=await createStorage(file,{users:{},sessions:{},courses:{[seed.id]:{...seed,demo:true,published:true}},orders:{},supportThreads:{}},command);
+const previewSeed = fixtures(seed);
+await bootstrap(staging, () => createStorage(file,previewSeed,'db:init'));
+const storage=await createStorage(file,previewSeed,command);
 if (!storage) process.exit(0);
 let audioStore;
 try {
@@ -145,6 +151,7 @@ if (command === 'wavenet' || command === 'wavenet-status' || command === 'wavene
   process.exit(exitCode);
 }
 app.disable('x-powered-by');app.set('trust proxy', trustProxySetting());
+app.use(gate(staging.users));
 app.use((req, res, next) => {
   const hostname = String(req.headers.host || '').trim().replace(/:\d+$/, '').toLowerCase();
   if (hostname === 'www.courtordered.me') {
@@ -195,7 +202,7 @@ app.use('/api', (req, res, next) => {
   const parse = req.path === '/webhook' ? express.raw({type:'application/json'}) : express.json({limit:'2mb'});
   return parse(req, res, next);
 });
-const publicCatalog = courses => [...Object.values(courses).filter(c=>c.published&&(demo||!c.demo)&&!isRawUuid(c.id)).map(c=>({id:c.id,title:regulatedDisplayLabel(c.title),titleEs:c.titleEs,hours:c.hours,category:regulatedDisplayLabel(c.category),demo:c.demo,description:c.description,sellable:sellable(c),priceCents:c.priceCents??c.hours*100,icon:c.icon,color:c.color,cardEnabled,zelleEnabled:zelleCheckoutEnabled,paypalEnabled:Boolean(paypal)})).filter(c=>!isUnsellableCourseUuid(c.id,c.sellable)),...planned.filter(p=>!courses['plan-'+p.id]?.published).map(p=>publicPlannedStub(p,{titleEs:plannedTitleEs(p)}))];
+const publicCatalog = courses => [...Object.values(courses).filter(c=>c.published&&(demo||!c.demo)&&!isRawUuid(c.id)).map(c=>({id:c.id,title:regulatedDisplayLabel(c.title),titleEs:c.titleEs,hours:c.hours,category:regulatedDisplayLabel(c.category),demo:c.demo,description:c.description,sellable:sample(c)||sellable(c),priceCents:c.priceCents??c.hours*100,icon:c.icon,color:c.color,cardEnabled,zelleEnabled:zelleCheckoutEnabled,paypalEnabled:Boolean(paypal)})).filter(c=>!isUnsellableCourseUuid(c.id,c.sellable)),...planned.filter(p=>!courses['plan-'+p.id]?.published).map(p=>publicPlannedStub(p,{titleEs:plannedTitleEs(p)}))];
 const catalogCache = createCatalogCache({
   load: async () => {
     if (catalogOutageEnabled()) throw new Error('Catalog unavailable');

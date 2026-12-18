@@ -1,0 +1,55 @@
+name: courtordered-staging
+region: nyc
+domains:
+  - domain: staging.courtordered.me
+    type: PRIMARY
+    minimum_tls_version: "1.2"
+ingress:
+  rules:
+    - match:
+        path:
+          prefix: /
+      component:
+        name: web
+services:
+  - name: web
+    github:
+      repo: Lifnprogres/CourtOrdered
+      branch: staging
+      deploy_on_push: true
+    dockerfile_path: Dockerfile
+    http_port: 3001
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-1gb-fixed
+    envs:
+      - key: APP_ENV
+        scope: RUN_TIME
+        value: staging
+      - key: BASE_URL
+        scope: RUN_TIME
+        value: https://staging.courtordered.me
+      - key: DEMO
+        scope: RUN_TIME
+        value: "true"
+      - key: REQUIRE_POSTGRES
+        scope: RUN_TIME
+        value: "true"
+      - key: DATABASE_URL
+        scope: RUN_TIME
+        value: ${stagedb.DATABASE_URL}
+      - key: DATABASE_CA_CERT
+        scope: RUN_TIME
+        value: ${stagedb.CA_CERT}
+      - key: STAGE_LOGINS_SHA256
+        scope: RUN_TIME
+        type: SECRET
+        value: REPLACE_WITH_REVIEWER_DIGEST_MAP
+databases:
+  - name: stagedb
+    engine: PG
+    # DigitalOcean calls this managed database class "production".
+    # This is a dedicated staging cluster with no connection to live records.
+    production: true
+    cluster_name: co-stage-pg
+    db_name: co_stage
+    db_user: co_stage_app
