@@ -175,7 +175,9 @@ test('refund wording follows the terms conditions', () => {
   assert.match(heroRefundSummaryEs, /aceptación del tribunal varía/);
   assert.match(heroRefundSummaryEs, /reembolso del monto total pagado/);
   const storefront = fs.readFileSync(path.join(root, 'src/Storefront.jsx'), 'utf8');
-  assert.match(storefront, /recommendations = .*filter\(topic => topic && topicIsOffered\(topic\)\)/);
+  assert.match(storefront, /availableTopics = ordered\.filter\(topicIsOffered\)/);
+  assert.match(storefront, /recommendations = availableTopics\.filter\(topic =>\s*topic\.courses\.some\(course => course\.sellable === true && !course\.demo\)/);
+  assert.match(storefront, /Object\.hasOwn\(covers, topic\.name\)/);
   assert.match(storefront, /View .* future topics/);
   assert.match(storefront, /Read the full refund policy\./);
   const checkbox = 'I verified that my court or supervising authority accepts this specific course and certificate. Acceptance is not guaranteed. If the authority that ordered the course rejects my certificate after I complete the course, I can request a refund of the full amount paid by uploading the rejection letter in my client portal within 30 days of receiving the rejection. Staff review the request. This does not waive my refund or legal rights.';
