@@ -14,6 +14,8 @@ import { regulatedDisplayLabel } from './eligibility.mjs';
 import { storeText } from './store-language.js';
 import StorefrontSections from './design/storefront/StorefrontSections.jsx';
 
+const refundPath = locale => locale === 'es' ? '/es/terminos/#refunds' : '/terms#refunds';
+
 const covers = {
   'Anger Management': ['#12263a', '#0d7377', 'Featured', 'Destacado'],
   'Parenting Education': ['#1e3a5f', '#3b82f6', 'Family Education', 'Educación familiar'],
@@ -162,7 +164,7 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
         {selected.paypalEnabled && <button className="payment-method payment-method-paypal" onClick={() => checkout(selected, 'paypal')} aria-label={t('Pay with PayPal')}><PaymentMark method="paypal" /><span>PayPal</span></button>}
       </div>}
       {!selected.demo && <p className="payment-assurance">{locale === 'es' ? refundSummaryEs : refundSummaryEn}{' '}
-        <a href="/terms#refunds" onClick={event => { event.preventDefault(); onOpenPolicy('/terms#refunds'); }}>{locale === 'es' ? 'Términos de reembolso' : 'Refund terms'}</a>
+        <a href={refundPath(locale)} onClick={event => { event.preventDefault(); onOpenPolicy(refundPath(locale)); }}>{locale === 'es' ? 'Términos de reembolso' : 'Refund terms'}</a>
       </p>}
     </div>}</div>
     <section className="duration-details store-course-details" aria-label={t('Course details')}>
@@ -227,7 +229,6 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
     topic.courses.sort((first, second) => (first.hours || Infinity) - (second.hours || Infinity));
   }
 
-  const recommendations = Object.keys(covers).map(name => groups.get(name)).filter(topic => topic && topicIsOffered(topic));
   const matches = topics.filter(topic => textMatchesQuery([
     topic.name,
     storeText('en', topic.name),
@@ -253,6 +254,9 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
     return (priority(left) < 0 ? Infinity : priority(left)) - (priority(right) < 0 ? Infinity : priority(right));
   });
   const availableTopics = ordered.filter(topicIsOffered);
+  const recommendations = availableTopics.filter(topic =>
+    topic.courses.some(course => course.sellable === true && !course.demo)
+  );
   const unavailableTopics = ordered.filter(topic => !topicIsOffered(topic));
   const defaultTopics = term ? ordered : availableTopics;
   const visibleTopics = term || indexPage || showAll ? defaultTopics : defaultTopics.slice(0, 6);
@@ -262,7 +266,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
       <div>
         <span className="hero-eyebrow">{locale === 'es' ? 'Educación en línea' : 'Online education'}</span>
         <h1 className="hero-title">{locale === 'es' ? 'Completa tus cursos ordenados por el tribunal donde quieras y cuando quieras — por $1 por hora.' : 'Complete your court-ordered courses anywhere, anytime — for $1 per hour.'}</h1>
-        <p className="hero-copy">{locale === 'es' ? `A tu ritmo. Lee o escucha en cualquier dispositivo. ${heroRefundSummaryEs}` : `Self-paced. Read or listen on any device. ${heroRefundSummaryEn}`}{' '}<a href="/terms#refunds" onClick={event => { event.preventDefault(); onOpenPolicy('/terms#refunds'); }}>{locale === 'es' ? 'Ver política completa.' : 'Read the full refund policy.'}</a></p>
+        <p className="hero-copy">{locale === 'es' ? `A tu ritmo. Lee o escucha en cualquier dispositivo. ${heroRefundSummaryEs}` : `Self-paced. Read or listen on any device. ${heroRefundSummaryEn}`}{' '}<a href={refundPath(locale)} onClick={event => { event.preventDefault(); onOpenPolicy(refundPath(locale)); }}>{locale === 'es' ? 'Ver política completa.' : 'Read the full refund policy.'}</a></p>
         <div className="hero-ctas"><a className="btn-primary" href={coursesPath} onClick={event => { if (!onBrowseTopics) return; event.preventDefault(); onBrowseTopics(); }}>{t("Browse courses")}</a>{previewLesson && <button className="btn-secondary" onClick={previewLesson}>{locale === 'es' ? 'Curso de prueba gratuito · sin cuenta' : 'Free Trial Course · No Account Needed'}</button>}</div>
       </div>
       <div className="hero-art-card">
@@ -280,9 +284,15 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
       </div>
     </div></section>}
     {!term && !indexPage && recommendations.length > 0 && <section className="section-block"><div className="container">
-      <div className="section-header"><div><h2 className="section-title">{locale === 'es' ? t("Recommended classes") : 'Recommended Classes'}</h2><p className="section-subtitle">{locale === 'es' ? 'Explora los temas destacados' : 'Browse featured course topics'}</p></div></div>
+      <div className="section-header"><div><h2 className="section-title">{locale === 'es' ? t("Recommended classes") : 'Recommended Classes'}</h2><p className="section-subtitle">{locale === 'es' ? 'Explora los temas destacados' : 'Browse featured course topics'}</p></div>
+        <a className="link-action" href={coursesPath} onClick={event => { if (!onBrowseTopics) return; event.preventDefault(); onBrowseTopics(); }}>
+          {locale === 'es' ? 'Ver todos los cursos' : 'Browse all courses'}
+        </a>
+      </div>
       <div className="shelf-scroll">{recommendations.map(topic => {
-        const [from, to, badge, badgeEs] = covers[topic.name];
+        const [from, to, badge, badgeEs] = Object.hasOwn(covers, topic.name)
+          ? covers[topic.name]
+          : ['#075c62', '#10334a', 'Available', 'Disponible'];
         return <button key={topic.name} className="course-card design-cover-button" onClick={() => openTopic(topic.name)}>
           <span className="course-cover" style={{ background: `linear-gradient(145deg, ${from}, ${to})` }}>
             <span className="cover-badge">{locale === 'es' ? badgeEs : badge}</span>

@@ -402,6 +402,13 @@
       margin-bottom: 26px;
     }
 
+    .hero-copy a {
+      color: inherit;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
     .hero-ctas {
       display: flex;
       flex-wrap: wrap;
@@ -688,6 +695,14 @@
       grid-template-columns: repeat(3, 1fr);
       gap: 20px;
     }
+
+    .future-topics {
+      margin-top: 24px;
+      padding-top: 20px;
+      border-top: 1px solid #e6e8ea;
+    }
+
+    .future-topic-grid { margin-top: 18px; }
 
     @media (max-width: 960px) {
       .category-grid {

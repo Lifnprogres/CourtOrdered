@@ -51,6 +51,57 @@ async function setHidden(page, hidden) {
 
 test.describe.configure({ mode: 'serial' });
 
+test('storefront links and future topics use the active design without restyling course details', async ({ page }) => {
+  for (const width of [360, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [home, index, topic] of [
+      ['/', '/courses/', '/courses/anger-management/'],
+      ['/es/', '/es/cursos/', '/es/cursos/manejo-de-la-ira/'],
+    ]) {
+      await page.goto(home);
+      const link = page.locator('.hero-copy a');
+      await expect(link).toHaveCSS('font-weight', '700');
+      await expect(link).toHaveCSS('text-decoration-line', 'underline');
+      await expect(link).toHaveCSS('text-underline-offset', '3px');
+      const policy = home === '/es/' ? '/es/terminos/#refunds' : '/terms#refunds';
+      const refundCopy = home === '/es/' ? 'monto total pagado' : 'full amount paid';
+      await expect(link).toHaveAttribute('href', policy);
+      for (const route of [home, index]) {
+        if (route !== home) await page.goto(route);
+        const section = page.locator('.future-topics');
+        await expect(section).toHaveCSS('margin-top', '24px');
+        await expect(section).toHaveCSS('padding-top', '20px');
+        await expect(section).toHaveCSS('border-top-width', '1px');
+        const toggle = section.locator('button[aria-controls="future-course-topics"]');
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        await expect(section.locator('.future-topic-grid')).toHaveCSS('margin-top', '18px');
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        await expect(section.locator('.future-topic-grid')).toHaveCount(0);
+        if (route === home) {
+          await link.click();
+          await expect(page).toHaveURL(policy);
+          await expect(page.locator('#refunds')).toBeFocused();
+          await expect(page.locator('#refunds')).toContainText(refundCopy);
+        }
+      }
+      await page.goto(topic);
+      const details = page.locator('.store-course-details');
+      await expect(details).toHaveCSS('margin-top', '22px');
+      await expect(details).toHaveCSS('border-top-width', '0px');
+      const terms = page.locator('.payment-assurance a');
+      await expect(terms).toHaveAttribute('href', policy);
+      await terms.click();
+      await expect(page).toHaveURL(policy);
+      await expect(page.locator('#refunds')).toBeFocused();
+      await expect(page.locator('#refunds')).toContainText(refundCopy);
+    }
+  }
+});
+
 test('homepage hours follow the 4-hour course and hide test courses', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Listed lengths, from 4 hours to 8 hours').first()).toBeVisible();
@@ -1106,4 +1157,40 @@ test('a cancelled court-order block hides pay instructions and a pending order d
   await expect(page.getByText('En espera del pago')).toHaveCount(0);
   await expect(page.getByText('Finaliza el pago en la aplicación de tu banco')).toHaveCount(0);
   await expect(page.getByText('payee@example.com')).toHaveCount(0);
+});
+
+test('homepage recommends at least four available classes without custom covers', async ({ page }) => {
+  const topics = ['Life Skills', 'Stress Management', 'Impulse Control', 'Anger Management', 'Victim Impact Awareness'];
+  const courses = await (await page.request.get('/api/catalog')).json();
+  const base = courses.find(course => course.id === 'anger-4');
+  expect(base.sellable).toBe(true);
+  const fixture = topics.map((category, i) => ({
+    ...base, id: 'recommended-' + i, title: category + ' 4 hours', category, demo: false,
+  }));
+  const entries = [
+    ...fixture,
+    { ...fixture[0], id: 'second-length', hours: 8 },
+    { ...fixture[0], id: 'future', category: 'Future topic', sellable: false },
+    { ...fixture[0], id: 'preview', title: 'Demo only', demo: true },
+  ];
+  // The homepage embeds the catalog and normally skips the API request.
+  await page.route('**/api/catalog*', route => route.fulfill({ json: entries }));
+  await page.route('/', async route => {
+    const response = await route.fetch();
+    const html = await response.text();
+    const body = html.replace(/(<script\b[^>]*\bid=["']initial-catalog["'][^>]*>)[\s\S]*?(<\/script>)/i,
+      (_, open, close) => open + JSON.stringify(entries) + close);
+    await route.fulfill({ response, body });
+  });
+  await page.goto('/');
+  const cards = page.locator('.shelf-scroll .design-cover-button');
+  await expect(cards).toHaveCount(topics.length);
+  for (const width of [360, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (let i = 0; i < 4; i++) {
+      await cards.nth(i).focus();
+      await expect(cards.nth(i)).toBeInViewport();
+    }
+    expect((await cards.locator('.course-card-title').allTextContents()).sort()).toEqual([...topics].sort());
+  }
 });
