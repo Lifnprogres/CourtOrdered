@@ -176,7 +176,11 @@ test('refund wording follows the terms conditions', () => {
   assert.match(heroRefundSummaryEs, /reembolso del monto total pagado/);
   const storefront = fs.readFileSync(path.join(root, 'src/Storefront.jsx'), 'utf8');
   assert.match(storefront, /availableTopics = ordered\.filter\(topicIsOffered\)/);
-  assert.match(storefront, /recommendations = availableTopics\.filter\(topic =>\s*topic\.courses\.some\(course => course\.sellable === true && !course\.demo\)/);
+  assert.match(storefront, /recommendations = availableTopics\.filter\(topic =>\s*topic\.courses\.some\(course => course\.sellable === true && !course\.demo && !isWithdrawnCourse\(course\.id\)\)/);
+  assert.match(storefront, /Scroll course lengths left/);
+  assert.match(storefront, /100% veteran-owned/);
+  assert.match(storefront, /donate a portion of profits to legal defense for people in need/);
+  assert.match(storefront, /refundSummaryEn/);
   assert.match(storefront, /Object\.hasOwn\(covers, topic\.name\)/);
   assert.match(storefront, /View .* future topics/);
   assert.match(storefront, /Read the full refund policy\./);

@@ -6,7 +6,7 @@ import React from 'react';
 export function FaqPage({ locale = 'en', catalog = [] }) {
   const es = locale === 'es';
   const pairs = faqFor(locale, catalog);
-  return <main className="container section-block">
+  return <main id="main-content" className="container section-block">
     <h1>{es ? 'Preguntas frecuentes' : 'Frequently Asked Questions'}</h1>
     <p>{es ? acceptanceEs : acceptanceEn}</p>
     <div className="store-info-panel store-faq">
@@ -18,7 +18,7 @@ export function FaqPage({ locale = 'en', catalog = [] }) {
 export function AboutPage({ locale = 'en' }) {
   const es = locale === 'es';
   const paragraphs = es ? aboutEs : aboutEn;
-  return <main className="container section-block">
+  return <main id="main-content" className="container section-block">
     <h1>{es ? 'Acerca de CourtOrdered.me' : 'About CourtOrdered.me'}</h1>
     <article className="store-info-panel">
       {paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
@@ -28,7 +28,7 @@ export function AboutPage({ locale = 'en' }) {
 
 export function RefundPage({ locale = 'en' }) {
   const es = locale === 'es';
-  return <main className="container section-block">
+  return <main id="main-content" className="container section-block">
     <h1>{es ? 'Política de reembolso' : 'Refund policy'}</h1>
     <article className="store-info-panel">
       <p>{es ? acceptanceEs : acceptanceEn}</p>

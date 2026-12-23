@@ -25,7 +25,7 @@ export default function Policies({ page, locale, onNavigate }) {
       ['/terms', 'terms', 'Terms'],
       ['/accessibility', 'accessibility', 'Accessibility'],
     ];
-  return <main className="container section-block policy-page">
+  return <main id="main-content" className="container section-block policy-page">
     <h1>{policy.title}</h1>
     <p className="policy-updated">{language === 'es' ? 'Actualizado' : 'Updated'} {policy.updated}</p>
     <article className="store-info-panel">

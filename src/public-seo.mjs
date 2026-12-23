@@ -206,6 +206,10 @@ export function jsonLdBlocks(route, catalog = []) {
         url: 'https://courtordered.me/',
         email: 'support@courtordered.me',
         knowsLanguage: ['en', 'es'],
+        logo: 'https://courtordered.me/icon-512.png',
+        description: route.locale === 'es'
+          ? 'CourtOrdered.me es un proveedor educativo independiente, 100% propiedad de veteranos, con cursos en línea a tu ritmo por $1 la hora.'
+          : 'CourtOrdered.me is a 100% veteran-owned independent education provider offering self-paced online courses at $1 per hour.',
         parentOrganization: {
           '@type': 'Organization',
           name: 'Develup Consulting LLC',
@@ -217,17 +221,41 @@ export function jsonLdBlocks(route, catalog = []) {
         '@type': 'WebSite',
         '@id': 'https://courtordered.me/#website',
         name: 'CourtOrdered.me',
-        url: 'https://courtordered.me/',
-        inLanguage: ['en', 'es'],
+        url: route.locale === 'es' ? 'https://courtordered.me/es/' : 'https://courtordered.me/',
+        inLanguage: route.locale === 'es' ? 'es' : 'en',
         publisher: { '@id': 'https://courtordered.me/#organization' },
       },
+    ];
+  }
+  if (route.id === 'courses') {
+    const es = route.locale === 'es';
+    const topics = sellableTopics(catalog);
+    const pageUrl = absoluteUrl(route.canonicalPath);
+    return [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        name: es ? 'Cursos en línea por tema' : 'Online courses by topic',
+        itemListElement: topics.map((topic, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          name: es ? topic.labelEs : topic.labelEn,
+          url: absoluteUrl(es ? `/es/cursos/${topic.slugEs}/` : `/courses/${topic.slug}/`),
+        })),
+      },
+      breadcrumbList(route, [
+        { name: es ? 'Cursos' : 'Courses', item: pageUrl },
+      ]),
     ];
   }
   if (route.id === 'topic' && route.topic) {
     const pageUrl = absoluteUrl(route.canonicalPath);
     const es = route.locale === 'es';
-    const home = es ? 'https://courtordered.me/es/' : 'https://courtordered.me/';
     const courses = es ? 'https://courtordered.me/es/cursos/' : 'https://courtordered.me/courses/';
+    const coursesLd = route.topic.courses.map(course => ({
+      '@context': 'https://schema.org',
+      ...courseJson(course, route.locale, pageUrl),
+    }));
     return [
       {
         '@context': 'https://schema.org',
@@ -239,19 +267,16 @@ export function jsonLdBlocks(route, catalog = []) {
           item: courseJson(course, route.locale, pageUrl),
         })),
       },
-      {
-        '@context': 'https://schema.org',
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-          { '@type': 'ListItem', position: 1, name: es ? 'Inicio' : 'Home', item: home },
-          { '@type': 'ListItem', position: 2, name: es ? 'Cursos' : 'Courses', item: courses },
-          { '@type': 'ListItem', position: 3, name: es ? route.topic.labelEs : route.topic.labelEn, item: pageUrl },
-        ],
-      },
+      ...coursesLd,
+      breadcrumbList(route, [
+        { name: es ? 'Cursos' : 'Courses', item: courses },
+        { name: es ? route.topic.labelEs : route.topic.labelEn, item: pageUrl },
+      ]),
     ];
   }
   if (route.id === 'faq') {
     const pairs = faqFor(route.locale, catalog);
+    const es = route.locale === 'es';
     return [{
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
@@ -260,9 +285,40 @@ export function jsonLdBlocks(route, catalog = []) {
         name: question,
         acceptedAnswer: { '@type': 'Answer', text: answer },
       })),
-    }];
+    }, breadcrumbList(route, [
+      { name: es ? 'Preguntas frecuentes' : 'Frequently Asked Questions', item: absoluteUrl(route.canonicalPath) },
+    ])];
+  }
+  const landing = {
+    about: { en: 'About CourtOrdered.me', es: 'Acerca de CourtOrdered.me' },
+    refunds: { en: 'Refund policy', es: 'Política de reembolso' },
+    privacy: { en: 'Privacy Policy', es: 'Política de privacidad' },
+    terms: { en: 'Terms of Use', es: 'Términos de uso' },
+    accessibility: { en: 'Accessibility', es: 'Accesibilidad' },
+  };
+  if (landing[route.id] && route.canonicalPath) {
+    const es = route.locale === 'es';
+    return [breadcrumbList(route, [
+      { name: landing[route.id][es ? 'es' : 'en'], item: absoluteUrl(route.canonicalPath) },
+    ])];
   }
   return [];
+}
+
+function breadcrumbList(route, trail) {
+  const es = route.locale === 'es';
+  const home = es ? 'https://courtordered.me/es/' : 'https://courtordered.me/';
+  const items = [{ name: es ? 'Inicio' : 'Home', item: home }, ...trail];
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((entry, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: entry.name,
+      item: entry.item,
+    })),
+  };
 }
 
 function jsonScript(value) {
@@ -361,8 +417,8 @@ function renderPage(route, catalog = []) {
       ? 'Cursos judiciales en línea a tu ritmo por $1 la hora'
       : 'Self-paced online court-ordered courses at $1 per hour';
     const intro = es
-      ? 'CourtOrdered.me ofrece cursos en línea a tu propio ritmo por $1 la hora, en español e inglés.'
-      : 'CourtOrdered.me offers self-paced online courses at $1 per hour, in English and Spanish.';
+      ? 'CourtOrdered.me ofrece cursos en línea a tu propio ritmo por $1 la hora, en español e inglés. Es una empresa 100% propiedad de veteranos.'
+      : 'CourtOrdered.me offers self-paced online courses at $1 per hour, in English and Spanish. CourtOrdered.me is 100% veteran-owned.';
     return `${nav}<main><h1>${heading}</h1><p>${intro}</p><p>${escapeHtml(acceptance)}</p><section><h2>${es ? 'Temas' : 'Topics'}</h2><ul>${topics.map(topic => {
       const href = es ? `/es/cursos/${topic.slugEs}/` : `/courses/${topic.slug}/`;
       const label = es ? topic.labelEs : topic.labelEn;
@@ -431,7 +487,14 @@ function headTags(route, meta, catalog = []) {
   tags.push(`<meta property="og:title" content="${escapeHtml(meta.title)}" data-seo="og">`);
   tags.push(`<meta property="og:description" content="${escapeHtml(meta.description)}" data-seo="og">`);
   tags.push(`<meta property="og:locale" content="${route.locale === 'es' ? 'es_ES' : 'en_US'}" data-seo="og">`);
+  tags.push('<meta property="og:image" content="https://courtordered.me/icon-512.png" data-seo="og">');
+  tags.push('<meta property="og:image:alt" content="CourtOrdered.me" data-seo="og">');
+  tags.push('<meta property="og:image:width" content="512" data-seo="og">');
+  tags.push('<meta property="og:image:height" content="512" data-seo="og">');
   tags.push('<meta name="twitter:card" content="summary" data-seo="twitter">');
+  tags.push(`<meta name="twitter:title" content="${escapeHtml(meta.title)}" data-seo="twitter">`);
+  tags.push(`<meta name="twitter:description" content="${escapeHtml(meta.description)}" data-seo="twitter">`);
+  tags.push('<meta name="twitter:image" content="https://courtordered.me/icon-512.png" data-seo="twitter">');
   for (const block of jsonLdBlocks(route, catalog)) tags.push(jsonScript(block));
   return tags.join('');
 }
@@ -507,7 +570,7 @@ export function injectDocument(shell, route, catalog = [], options = {}) {
 }
 
 export function renderRobots() {
-  return 'User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://courtordered.me/sitemap.xml\n';
+  return 'User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /forgot-password\nDisallow: /reset-password\nSitemap: https://courtordered.me/sitemap.xml\n';
 }
 
 export function renderSitemap(catalog = []) {

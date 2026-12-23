@@ -432,6 +432,12 @@ test('crawlable pages expose semantic HTML, hreflang, and sellable-only schema',
   expect(xml).toContain('xhtml:link');
   expect(xml).toContain('hreflang="es"');
   expect(xml).not.toContain('official-dui-dwi-school');
+  expect(xml).not.toContain('parenting-education');
+  expect(xml).not.toContain('dui-dwi-awareness');
+  expect(xml).not.toContain('substance-abuse-education');
+  const homeHtml = await (await request.get('/')).text();
+  expect(homeHtml).toContain('og:image');
+  expect(homeHtml).toContain('twitter:title');
   const missing = await request.get('/nonexistent-xyz');
   expect(missing.status()).toBe(404);
   expect(await missing.text()).toContain('noindex');
@@ -1157,6 +1163,29 @@ test('a cancelled court-order block hides pay instructions and a pending order d
   await expect(page.getByText('En espera del pago')).toHaveCount(0);
   await expect(page.getByText('Finaliza el pago en la aplicación de tu banco')).toHaveCount(0);
   await expect(page.getByText('payee@example.com')).toHaveCount(0);
+});
+
+test('homepage trust cues, duration arrows, and skip link work in English and Spanish', async ({ page }) => {
+  for (const width of [360, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: 'Skip to main content' })).toHaveAttribute('href', '#main-content');
+    const trust = page.locator('.trust-strip');
+    await expect(trust.getByText('100% veteran-owned', { exact: true })).toBeVisible();
+    await expect(trust.getByText('We employ people who know these requirements firsthand.')).toBeVisible();
+    await expect(trust.getByText('We donate a portion of profits to legal defense for people in need.')).toBeVisible();
+    await expect(page.locator('.trust-refund')).toContainText('within 30 days of receiving the rejection');
+    await expect(page.locator('.trust-refund')).toContainText('Staff review the request and refund approved requests in full');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    await page.goto('/courses/anger-management/');
+    await expect(page.getByRole('button', { name: 'Scroll course lengths left' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Scroll course lengths right' })).toBeVisible();
+    await expect(page.locator('.duration-track')).toHaveCSS('overflow-x', 'auto');
+    await page.goto('/es/');
+    await expect(page.getByRole('link', { name: 'Saltar al contenido principal' })).toBeVisible();
+    await expect(page.locator('.trust-strip').getByText('100% propiedad de veteranos', { exact: true })).toBeVisible();
+    await expect(page.locator('.trust-refund')).toContainText('30 días');
+  }
 });
 
 test('homepage recommends at least four available classes without custom covers', async ({ page }) => {
