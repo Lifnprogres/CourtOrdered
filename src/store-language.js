@@ -23,6 +23,7 @@ const spanish = {
   "Sign out": "Cerrar sesión",
   "Language": "Idioma",
   "Search courses": "Buscar cursos",
+  "Skip to main content": "Saltar al contenido principal",
   "Find the right": "Encuentra el curso",
   "online class.": "en línea que necesitas.",
   "Choose your topic and required hours. Read or listen on your schedule.": "Elige el tema y las horas requeridas. Lee o escucha a tu ritmo.",

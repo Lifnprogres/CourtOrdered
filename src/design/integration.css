@@ -222,13 +222,53 @@ button:focus-visible, a:focus-visible { outline: 2px solid #0d7377; outline-offs
 
 .hourly-quiz-question > legend { width: 100%; }
 
-.duration-track.duration-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
-  overflow: visible;
-  padding-inline: 0;
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -48px;
+  z-index: 80;
+  background: #12263a;
+  color: #fff;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-weight: 700;
 }
-.duration-grid .duration-card { min-width: 0; width: 100%; min-height: 94px; padding: 14px; }
+.skip-link:focus { top: 12px; }
+.trust-strip {
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 22px 0 18px;
+}
+.trust-grid {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 20px;
+  margin: 0 0 14px;
+  padding: 0;
+}
+.trust-grid li { min-width: 0; }
+.trust-grid strong { display: block; color: #12263a; font-size: 15px; margin-bottom: 4px; }
+.trust-grid span { display: block; color: #334155; font-size: 14px; }
+.trust-refund { margin: 0; color: #334155; font-size: 14px; max-width: 72ch; }
+.trust-refund a { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.duration-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.duration-track .duration-card { flex: 0 0 168px; min-height: 128px; padding: 16px; }
+.duration-track .dur-hours { font-size: 22px; line-height: 1.15; }
+.duration-track .dur-price { display: block; margin-top: 10px; font-size: 18px; font-weight: 800; color: #12263a; }
+.arrow-btn { min-width: 44px; min-height: 44px; font-size: 28px; line-height: 1; color: #12263a; }
+.arrow-btn:disabled { opacity: 0.55; cursor: default; }
+.shelf-header-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+.section-block .carousel-arrows, .catalog-topic .carousel-arrows, .duration-header .carousel-arrows { display: flex; }
+@media (max-width: 900px) {
+  .trust-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .carousel-arrows { display: flex; }
+  .trust-grid { grid-template-columns: 1fr; }
+  .duration-track .duration-card { flex-basis: 46%; min-height: 120px; }
+}
 .enroll-actions p { margin: 0; font-size: .875rem; }
 .hero-art-card .btn-secondary { align-self: flex-start; margin-top: 1rem; }
 .payment-summary {

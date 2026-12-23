@@ -1,5 +1,6 @@
 import { regulatedDisplayLabel } from './eligibility.mjs';
 import { storeText } from './store-language.js';
+import { isWithdrawnCourse } from './unsellable-courses.mjs';
 
 export const SITE_ORIGIN = 'https://courtordered.me';
 
@@ -97,6 +98,7 @@ export function sellableTopics(catalog = []) {
   const groups = new Map();
   for (const course of catalog) {
     if (!course || course.sellable !== true || course.demo || course.planned) continue;
+    if (isWithdrawnCourse(course.id)) continue;
     if (!course.category || !Number.isFinite(course.hours) || course.hours <= 0) continue;
     const label = regulatedDisplayLabel(course.category);
     if (!groups.has(label)) groups.set(label, []);

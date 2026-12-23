@@ -5,7 +5,7 @@ import { educationNotice } from './education-notices.mjs';
 import { hourLocale } from './hour-copy.mjs';
 import { searchAliasesForTopic, textMatchesQuery } from './search-text.mjs';
 import { zelleLocale } from './zelle-copy.mjs';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { BookIcon, HeadphonesIcon } from './design/shared/Icons.jsx';
 import icons from './design/category-icons.json';
 import { blockedCourseLine } from './course-state-gate.mjs';
@@ -13,6 +13,7 @@ import { heroRefundSummaryEn, heroRefundSummaryEs, refundBulletEn, refundBulletE
 import { regulatedDisplayLabel } from './eligibility.mjs';
 import { storeText } from './store-language.js';
 import StorefrontSections from './design/storefront/StorefrontSections.jsx';
+import { isWithdrawnCourse } from './unsellable-courses.mjs';
 
 const refundPath = locale => locale === 'es' ? '/es/terminos/#refunds' : '/terms#refunds';
 
@@ -38,8 +39,8 @@ function plannedBlurb(course, locale) {
 
 function durationLabel(topic, locale) {
   if (isRegulatedTopic(topic)) return storeText(locale, 'Not offered yet.');
-  if (!topic.courses.some(course => course.sellable)) return storeText(locale, 'Coming soon');
-  const ready = topic.courses.filter(course => course.sellable);
+  if (!topic.courses.some(course => course.sellable && !isWithdrawnCourse(course.id))) return storeText(locale, 'Coming soon');
+  const ready = topic.courses.filter(course => course.sellable && !isWithdrawnCourse(course.id));
   const hours = (ready.length ? ready : topic.courses).map(course => course.hours).filter(Boolean);
   if (topic.courses.every(course => course.demo)) return storeText(locale, 'Demo');
   if (!hours.length) return storeText(locale, 'Hours pending');
@@ -74,7 +75,47 @@ function PaymentMark({ method }) {
 }
 
 function topicIsOffered(topic) {
-  return topic.courses.some(course => course.sellable);
+  return topic.courses.some(course => course.sellable && !isWithdrawnCourse(course.id));
+}
+
+function useScrollTrack() {
+  const track = useRef(null);
+  const [canLeft, setCanLeft] = useState(false);
+  const [canRight, setCanRight] = useState(false);
+  const update = () => {
+    const node = track.current;
+    if (!node) return;
+    setCanLeft(node.scrollLeft > 4);
+    setCanRight(node.scrollLeft + node.clientWidth < node.scrollWidth - 4);
+  };
+  useEffect(() => {
+    update();
+    const node = track.current;
+    if (!node) return undefined;
+    node.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      node.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  });
+  const scrollByPage = direction => {
+    const node = track.current;
+    if (!node) return;
+    node.scrollBy({ left: direction * Math.max(180, Math.round(node.clientWidth * 0.8)), behavior: 'smooth' });
+  };
+  return { track, canLeft, canRight, scrollByPage };
+}
+
+function ScrollButtons({ canLeft, canRight, scrollByPage, leftLabel, rightLabel }) {
+  return <div className="carousel-arrows">
+    <button type="button" className="arrow-btn" aria-label={leftLabel} disabled={!canLeft} onClick={() => scrollByPage(-1)}>
+      <span aria-hidden="true">‹</span>
+    </button>
+    <button type="button" className="arrow-btn" aria-label={rightLabel} disabled={!canRight} onClick={() => scrollByPage(1)}>
+      <span aria-hidden="true">›</span>
+    </button>
+  </div>;
 }
 
 function UnavailableTopic({ topic, locale, coursesPath, onBrowseTopics }) {
@@ -101,10 +142,9 @@ function UnavailableTopic({ topic, locale, coursesPath, onBrowseTopics }) {
 
 function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenPolicy, blockedCourseIds = [], courtOrderState = '' }) {
   const t = label => storeText(locale, label);
-  const sellableLengths = topic.courses.filter(course => course.sellable && !course.demo);
+  const sellableLengths = topic.courses.filter(course => course.sellable && !course.demo && !isWithdrawnCourse(course.id));
   const choices = sellableLengths.length ? sellableLengths : topic.courses;
   const [selectedId, setSelectedId] = useState(() => choices.find(course => course.sellable)?.id ?? choices[0].id);
-  const [showDurations, setShowDurations] = useState(false);
   const selected = choices.find(course => course.id === selectedId) ?? choices[0];
   const stateBlocked = course => blockedCourseIds.includes(course.id);
   const selectedBlocked = stateBlocked(selected) && Boolean(courtOrderState);
@@ -113,14 +153,12 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
   const lowHours = durations.length ? Math.min(...durations) : null;
   const highHours = durations.length ? Math.max(...durations) : null;
   const selectedPlanned = selected.planned || selected.status === 'planned';
+  const durationScroll = useScrollTrack();
   const courseOverview = topic.name === 'Anger Management'
     ? (locale === 'es'
       ? 'Este curso cubre habilidades prácticas para reconocer desencadenantes, manejar respuestas emocionales y comunicarse mejor bajo presión. Incluye lecturas o audios breves, participación cronometrada y preguntas de conocimiento.'
       : 'This course covers practical skills for recognizing triggers, managing emotional responses, and communicating more effectively under stress. Lessons include short readings or audio, timed engagement, and brief knowledge checks.')
     : (selectedPlanned ? plannedBlurb(selected, locale) : (locale === 'es' ? (selected.descriptionEs || '') : selected.description));
-  const common = choices.slice(0, 4);
-  const visible = showDurations ? choices : [...common, ...(!common.includes(selected) ? [selected] : [])];
-
   return <div>
     <section className="cat-hero"><div className="cat-hero-inner"><div>
       <h1 className="cat-hero-title" id="topic-title" tabIndex={-1}>{topic.label}</h1>
@@ -128,15 +166,16 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
     {educationNotice(topic.name, locale) && <aside className="education-notice"><p>{educationNotice(topic.name, locale)}</p></aside>}
     <div className="duration-header">
       <h2 id="duration-label">{t("Choose your course length")}</h2>
-      {choices.length > common.length && <button className="link-action" aria-expanded={showDurations} aria-controls="duration-options" onClick={() => setShowDurations(value => !value)}>{t(showDurations ? 'Show fewer durations' : 'Show all durations')}</button>}
+      <ScrollButtons canLeft={durationScroll.canLeft} canRight={durationScroll.canRight} scrollByPage={durationScroll.scrollByPage} leftLabel={t('Scroll course lengths left')} rightLabel={t('Scroll course lengths right')} />
     </div>
-    <div className="duration-track duration-grid" id="duration-options" role="group" aria-labelledby="duration-label">
-      {visible.map(course => {
+    <div className="duration-track" id="duration-options" role="group" aria-labelledby="duration-label" ref={durationScroll.track}>
+      {choices.map(course => {
         const hoursName = course.demo ? t("Demo") : course.hours ? `${course.hours} ${locale === 'es' ? (course.hours === 1 ? 'hora' : 'horas') : (course.hours === 1 ? 'hour' : 'hours')}` : t("Hours pending");
         const blockedName = stateBlocked(course) && courtOrderState ? blockedCourseLine(courtOrderState, locale) : '';
-        return <button key={course.id} className={'duration-card' + (selected.id === course.id ? ' selected' : '') + (course.sellable ? '' : ' unavailable') + (stateBlocked(course) ? ' state-blocked' : '')} aria-pressed={selected.id === course.id} aria-label={blockedName ? `${hoursName}. ${blockedName}` : undefined} onClick={() => setSelectedId(course.id)}>
+        return <button key={course.id} className={'duration-card' + (selected.id === course.id ? ' selected' : '') + (course.sellable && !isWithdrawnCourse(course.id) ? '' : ' unavailable') + (stateBlocked(course) ? ' state-blocked' : '')} aria-pressed={selected.id === course.id} aria-label={blockedName ? `${hoursName}. ${blockedName}` : undefined} onClick={() => setSelectedId(course.id)}>
           <strong className="dur-hours">{hoursName}</strong>
-          <small className="dur-meta">{stateBlocked(course) ? '' : course.sellable ? t("Available") : t("Coming soon")}</small>
+          <small className="dur-meta">{stateBlocked(course) ? '' : course.sellable && !isWithdrawnCourse(course.id) ? t("Available") : t("Coming soon")}</small>
+          {isPurchasable(course) && !course.demo && !isWithdrawnCourse(course.id) && <small className="dur-price">{price.format(coursePriceCents(course) / 100)}</small>}
         </button>;
       })}
     </div>
@@ -195,6 +234,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
   const t = label => storeText(locale, label);
   const [showAll, setShowAll] = useState(false);
   const [showUnavailable, setShowUnavailable] = useState(false);
+  const shelfScroll = useScrollTrack();
   const hashTopic = topicFromHash(href);
   const selectedTopic = activeTopic || hashTopic;
   const term = query.trim();
@@ -255,7 +295,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
   });
   const availableTopics = ordered.filter(topicIsOffered);
   const recommendations = availableTopics.filter(topic =>
-    topic.courses.some(course => course.sellable === true && !course.demo)
+    topic.courses.some(course => course.sellable === true && !course.demo && !isWithdrawnCourse(course.id))
   );
   const unavailableTopics = ordered.filter(topic => !topicIsOffered(topic));
   const defaultTopics = term ? ordered : availableTopics;
@@ -277,19 +317,33 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
           <button className="btn-secondary" onClick={onResume}>{t('Resume course')}</button>
         </> : <>
         <span className="hero-cert-badge">{t("Get your certificate")}</span>
-        <div className="hero-art-title">{t("Anger Management")}</div>
-        <div className="hero-art-meta">{t("Pick up where you left off.")}</div>
+        <div className="hero-art-title">{recommendations[0]?.label || (locale === 'es' ? 'Cursos a tu ritmo' : 'Self-paced courses')}</div>
+        <div className="hero-art-meta">{locale === 'es' ? 'Lee o escucha en cualquier dispositivo.' : 'Read or listen on any device.'}</div>
         <div className="hero-mode-pills"><span className="hero-mode-pill"><BookIcon /> {locale === 'es' ? 'Leer' : 'Read Mode'}</span><span className="hero-mode-pill"><HeadphonesIcon /> {locale === 'es' ? 'Escuchar' : 'Audio Mode'}</span></div>
         </>}
       </div>
     </div></section>}
+    {!term && !indexPage && <section className="trust-strip" aria-label={locale === 'es' ? 'Por qué CourtOrdered.me' : 'Why CourtOrdered.me'}><div className="container">
+      <ul className="trust-grid">
+        <li><strong>{locale === 'es' ? '$1 por hora' : '$1/hour'}</strong><span>{locale === 'es' ? 'Cursos en línea a tu propio ritmo.' : 'Self-paced online courses.'}</span></li>
+        <li><strong>{locale === 'es' ? '100% propiedad de veteranos' : '100% veteran-owned'}</strong><span>{locale === 'es' ? 'CourtOrdered.me es una empresa independiente.' : 'CourtOrdered.me is an independent company.'}</span></li>
+        <li><strong>{locale === 'es' ? 'Personas que han pasado por el sistema legal' : 'People who have been through the legal system'}</strong><span>{locale === 'es' ? 'Empleamos a personas que conocen estos requisitos de primera mano.' : 'We employ people who know these requirements firsthand.'}</span></li>
+        <li><strong>{locale === 'es' ? 'Apoyo a la defensa legal' : 'Support for legal defense'}</strong><span>{locale === 'es' ? 'Donamos una parte de las ganancias a la defensa legal de personas que lo necesitan.' : 'We donate a portion of profits to legal defense for people in need.'}</span></li>
+      </ul>
+      <p className="trust-refund">{locale === 'es'
+        ? 'Si la autoridad que ordenó el curso rechaza tu certificado después de completarlo, sube la carta de rechazo en tu portal de cliente dentro de los 30 días posteriores al rechazo. El equipo revisa la solicitud y reembolsa el monto total pagado si se aprueba.'
+        : 'If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request and refund approved requests in full.'}{' '}<a href={refundPath(locale)} onClick={event => { event.preventDefault(); onOpenPolicy(refundPath(locale)); }}>{locale === 'es' ? 'Ver política completa.' : 'Read the full refund policy.'}</a></p>
+    </div></section>}
     {!term && !indexPage && recommendations.length > 0 && <section className="section-block"><div className="container">
       <div className="section-header"><div><h2 className="section-title">{locale === 'es' ? t("Recommended classes") : 'Recommended Classes'}</h2><p className="section-subtitle">{locale === 'es' ? 'Explora los temas destacados' : 'Browse featured course topics'}</p></div>
-        <a className="link-action" href={coursesPath} onClick={event => { if (!onBrowseTopics) return; event.preventDefault(); onBrowseTopics(); }}>
-          {locale === 'es' ? 'Ver todos los cursos' : 'Browse all courses'}
-        </a>
+        <div className="shelf-header-actions">
+          <ScrollButtons canLeft={shelfScroll.canLeft} canRight={shelfScroll.canRight} scrollByPage={shelfScroll.scrollByPage} leftLabel={locale === 'es' ? 'Desplazar los cursos recomendados a la izquierda' : 'Scroll recommended classes left'} rightLabel={locale === 'es' ? 'Desplazar los cursos recomendados a la derecha' : 'Scroll recommended classes right'} />
+          <a className="link-action" href={coursesPath} onClick={event => { if (!onBrowseTopics) return; event.preventDefault(); onBrowseTopics(); }}>
+            {locale === 'es' ? 'Ver todos los cursos' : 'Browse all courses'}
+          </a>
+        </div>
       </div>
-      <div className="shelf-scroll">{recommendations.map(topic => {
+      <div className="shelf-scroll" ref={shelfScroll.track}>{recommendations.map(topic => {
         const [from, to, badge, badgeEs] = Object.hasOwn(covers, topic.name)
           ? covers[topic.name]
           : ['#075c62', '#10334a', 'Available', 'Disponible'];

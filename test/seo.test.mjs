@@ -39,6 +39,8 @@ const catalog = [
   { id: 'plan-dui', title: 'DUI / DWI education', category: 'DUI / DWI education', hours: 0, sellable: false, planned: true, priceCents: null, regulated: true, description: 'Not offered yet.', descriptionEs: 'Aún no se ofrece.' },
   { id: 'demo-course', title: 'Effective Communication', hours: 1, category: 'Effective Communication', sellable: true, demo: true, priceCents: 100 },
   { id: 'parent-4', title: '4-Hour Parenting Education', hours: 4, category: 'Parenting Education', sellable: false, planned: true, priceCents: 400 },
+  { id: 'course-parenting-education-4h', title: 'Parenting Education', hours: 4, category: 'Parenting Education', sellable: true, demo: false, priceCents: 400 },
+  { id: 'course-dui-awareness-8h', title: 'DUI/DWI Awareness', hours: 8, category: 'DUI/DWI Awareness (Education Only)', sellable: true, demo: false, priceCents: 800 },
 ];
 
 function blocks(html) {
@@ -199,6 +201,10 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
     const flat = JSON.stringify(linked);
     assert.doesNotMatch(titleOf(html) + meta(html, 'description') + flat, forbidden);
     assert.doesNotMatch(flat, /Official DUI|1-Hour Anger|Parenting Education|planned/);
+    assert.match(html, /property="og:image" content="https:\/\/courtordered\.me\/icon-512\.png"/);
+    assert.match(html, /name="twitter:title"/);
+    assert.match(html, /name="twitter:description"/);
+    assert.match(html, /name="twitter:image" content="https:\/\/courtordered\.me\/icon-512\.png"/);
   }
 
   const anger = classifyDocument('/courses/anger-management', catalog);
@@ -216,6 +222,9 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   assert.equal(list.itemListElement[0].item.provider['@id'], 'https://courtordered.me/#organization');
   assert.equal(list.itemListElement[0].item.inLanguage, 'en');
   assert.ok(angerLd.some(block => block['@type'] === 'BreadcrumbList'));
+  assert.equal(angerLd.filter(block => block['@type'] === 'Course').length, 2);
+  assert.equal(angerLd.find(block => block['@type'] === 'Course').offers, undefined);
+  assert.equal(angerLd.find(block => block['@type'] === 'Course').hasCourseInstance.offers.priceCurrency, 'USD');
 
   const spanish = classifyDocument('/es/cursos/manejo-de-la-ira/', catalog);
   const spanishLd = jsonLdBlocks(spanish);
@@ -243,8 +252,14 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   assert.deepEqual(org.knowsLanguage, ['en', 'es']);
   assert.equal(org.parentOrganization.name, 'Develup Consulting LLC');
   assert.equal(org.parentOrganization.url, 'https://wedevelup.com/');
+  assert.equal(org.logo, 'https://courtordered.me/icon-512.png');
+  assert.match(org.description, /100% veteran-owned/);
   assert.equal(home.find(block => block['@type'] === 'WebSite')['@id'], 'https://courtordered.me/#website');
+  assert.equal(home.find(block => block['@type'] === 'WebSite').inLanguage, 'en');
   assert.equal(JSON.stringify(home).includes('aggregateRating'), false);
+  const coursesLd = blocks(injectDocument(shell, classifyDocument('/courses/', catalog), catalog));
+  assert.equal(coursesLd.find(block => block['@type'] === 'ItemList').itemListElement.some(item => /parenting-education/i.test(item.url)), false);
+  assert.ok(coursesLd.some(block => block['@type'] === 'BreadcrumbList'));
 
   const faqHtml = injectDocument(shell, classifyDocument('/faq/', catalog), catalog);
   const faqEsHtml = injectDocument(shell, classifyDocument('/es/preguntas-frecuentes/', catalog), catalog);
@@ -295,7 +310,8 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   assert.match(sitemap, /https:\/\/courtordered\.me\/courses\/anger-management\//);
   assert.match(sitemap, /https:\/\/courtordered\.me\/es\/cursos\/manejo-de-la-ira\//);
   assert.doesNotMatch(sitemap, /official-dui|parenting-education|\/verify\/|sellable":false|1-hour/);
-  assert.equal(renderRobots(), 'User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://courtordered.me/sitemap.xml\n');
+  assert.equal(classifyDocument('/courses/parenting-education/', catalog).status, 404);
+  assert.equal(renderRobots(), 'User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /forgot-password\nDisallow: /reset-password\nSitemap: https://courtordered.me/sitemap.xml\n');
   assert.match(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /<html lang="en">/);
   assert.doesNotMatch(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /translate="no"|notranslate/);
 });
