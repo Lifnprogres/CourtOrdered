@@ -226,14 +226,24 @@ button:focus-visible, a:focus-visible { outline: 2px solid #0d7377; outline-offs
   position: absolute;
   left: 12px;
   top: -48px;
-  z-index: 80;
+  z-index: 100;
   background: #12263a;
   color: #fff;
   padding: 10px 14px;
   border-radius: 8px;
   font-weight: 700;
+  text-decoration: none;
 }
-.skip-link:focus { top: 12px; }
+.skip-link:focus,
+.skip-link:focus-visible {
+  top: 12px;
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px #12263a;
+}
+#main-content { scroll-margin-top: 96px; }
+#main-content:focus,
+#main-content:focus-visible { outline: none; }
 .trust-strip {
   background: #f8fafc;
   border-top: 1px solid #e2e8f0;

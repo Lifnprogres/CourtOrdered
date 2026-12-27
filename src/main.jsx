@@ -131,17 +131,23 @@ function AccountMenu({ me, googleEnabled, locale, openPortal, onSignOut }) {
   </details>;
 }
 
+function skipToMainContent(event) {
+  const main = document.getElementById('main-content');
+  if (!main) return;
+  event.preventDefault();
+  if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
+  main.focus();
+  main.scrollIntoView({ block: 'start' });
+}
+
+function SkipLink({ locale }) {
+  return <a className="skip-link" href="#main-content" onClick={skipToMainContent}>{storeText(locale, 'Skip to main content')}</a>;
+}
+
 function Header({ locale, setLocale, enHref, esHref, query, onSearch, me, googleEnabled, browse, openPortal, openAdmin, onVerify, onSignIn, onSignOut }) {
   const t = label => storeText(locale, label);
   const search = <div className="search-wrap"><SearchIcon /><input className="search-input" type="search" aria-label={t('Search courses')} placeholder={t('Search courses')} value={query} onChange={onSearch} /></div>;
   return <header className="site-header no-print">
-    <a className="skip-link" href="#main-content" onClick={event => {
-      const main = document.getElementById('main-content');
-      if (!main) return;
-      event.preventDefault();
-      if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
-      main.focus();
-    }}>{t('Skip to main content')}</a>
     <div className="container header-inner">
       <button className="brand design-reset" onClick={browse}><span className="brand-mark"><BrandLogoIcon /></span><span>CourtOrdered<span className="dot">.me</span></span></button>
       {search}
@@ -267,7 +273,7 @@ function Lesson({ order, onSubmit, busy, trial = false, locale, recordedPlayback
   const quizLocked = order.elapsed < order.required;
   const answersReady = questions.every((_, i) => Number.isInteger(choices[i]));
   const progress = Math.min(99, Math.floor(100 * (order.index + order.elapsed / (order.required || 1)) / order.course.lessons.length));
-  return <div className="container"><div className="lesson-shell">
+  return <main id="main-content" tabIndex={-1}><div className="container"><div className="lesson-shell">
     <div className="lesson-top-bar">
       <div className="lesson-progress-row"><span className="lesson-course-label">{localizeCourseTitle(order.course.title, locale, order.course.titleEs)} · {t('Lesson')} {order.index + 1} {t('of')} {order.course.lessons.length}</span><span className="lesson-pct">{progress}% {t('Course Complete')}</span></div>
       <progress className="course-progress" max={100} value={progress} aria-label={t('Course completion')} />
@@ -301,7 +307,7 @@ function Lesson({ order, onSubmit, busy, trial = false, locale, recordedPlayback
       <button type="submit" className="btn-primary" disabled={busy || !answersReady || quizLocked}>{t("Save & Continue")}</button>
     </form>
     {!trial && !order.course.demo && !quizLocked && <CourseFeedback orderId={order.id} locale={locale} lessonIndex={order.index} />}
-  </div></div>;
+  </div></div></main>;
 }
 
 function CheckoutReminder({ course, method, locale }) {
@@ -356,7 +362,7 @@ function GuestTrial({ onExit, onRegister, locale }) {
     setFeedback(''); setElapsed(0); setIndex(value => value + 1);
     window.scrollTo(0, 0);
   }
-  return <main id="main-content">
+  return <main id="main-content" tabIndex={-1}>
     <div className="container design-form">
       <button className="link-action" onClick={leave}>{t("← Browse courses")}</button>
       <p><strong>{t("Free trial · No account needed")}</strong> · {t('Demonstration only, no court credit or certificate.')}</p>
@@ -985,6 +991,7 @@ function App() {
   const appFlow = ['account', 'lesson', 'portal', 'admin', 'trial', 'acceptance'].includes(page);
   const showNotFound = !appFlow && route.status === 404;
   return <>
+    <SkipLink locale={locale} />
     {page !== 'admin' && <Header locale={locale} setLocale={changeLocale} enHref={siblingUrl(location.pathname, location.search, location.hash, 'en', catalog)} esHref={siblingUrl(location.pathname, location.search, location.hash, 'es', catalog)} query={query} me={me} googleEnabled={googleEnabled} browse={browse}
       onSearch={event => {
         const onTopic = location.hash.startsWith('#topic=') || classifyDocument(location.pathname, catalog, { catalogReady: catalogStatus === 'ready' }).id === 'topic';
@@ -1002,7 +1009,7 @@ function App() {
       onSignOut={() => run(async () => { await api('logout', {}); clearStoredCheckout(); setMe(null); setOrders([]); setOrder(null); setThreads([]); setStaffThreads([]); setStaff(null); setPending(null); browse(); })} />}
     {loadingPortal && <p className="container" role="status">{t('Loading your account…')}</p>}
     {message && <div className="design-error no-print" role="alert">{t(message)} {retry && <button className="btn-secondary" onClick={() => run(retry, true)}>{t('Try again')}</button>}</div>}
-    {(page === 'catalog' || page === 'courses') && !showNotFound && <main id="main-content">{route.pending ? <section className="container section-block"><h1>{locale === 'es' ? 'Cursos' : 'Courses'}</h1><p role="status">{locale === 'es' ? 'Cargando los cursos…' : 'Loading courses…'}</p></section> : catalogStatus === 'ready' || catalog.length > 0 ? <Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} resumeOrder={resumeOrder && clientOrder(resumeOrder)} onResume={() => run(() => openOrder(resumeOrder.id), true)} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} onOpenPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })} onApplyForHelp={applyForHelp} onRequestCustomHours={requestCustomHours} onOpenPolicy={openPublic} activeTopic={pathTopicName} onOpenTopic={openTopicByName} onBrowseTopics={openCourses} coursesPath={locale === 'es' ? '/es/cursos/' : '/courses/'} view={page === 'courses' ? 'index' : 'home'} href={href} blockedCourseIds={blockedCourseIds} courtOrderState={gateState || me?.courtOrderState || ''} /> : <section className="container section-block">
+    {(page === 'catalog' || page === 'courses') && !showNotFound && <main id="main-content" tabIndex={-1}>{route.pending ? <section className="container section-block"><h1>{locale === 'es' ? 'Cursos' : 'Courses'}</h1><p role="status">{locale === 'es' ? 'Cargando los cursos…' : 'Loading courses…'}</p></section> : catalogStatus === 'ready' || catalog.length > 0 ? <Storefront catalog={catalog} categoryFor={categoryFor} locale={locale} query={query} clearSearch={() => setQuery('')} checkout={(course, method) => run(() => checkout(course, method))} resumeOrder={resumeOrder && clientOrder(resumeOrder)} onResume={() => run(() => openOrder(resumeOrder.id), true)} previewLesson={demo && (() => run(() => checkout(demo, 'demo')))} onOpenPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })} onApplyForHelp={applyForHelp} onRequestCustomHours={requestCustomHours} onOpenPolicy={openPublic} activeTopic={pathTopicName} onOpenTopic={openTopicByName} onBrowseTopics={openCourses} coursesPath={locale === 'es' ? '/es/cursos/' : '/courses/'} view={page === 'courses' ? 'index' : 'home'} href={href} blockedCourseIds={blockedCourseIds} courtOrderState={gateState || me?.courtOrderState || ''} /> : <section className="container section-block">
       <h1>{locale === 'es' ? 'Cursos' : 'Courses'}</h1>
       {catalogStatus === 'loading' ? <p role="status">{locale === 'es' ? 'Cargando los cursos…' : 'Loading courses…'}</p> : <>
         <p role="alert">{locale === 'es' ? 'No pudimos cargar los cursos en este momento.' : 'We couldn’t load the courses right now.'}</p>
@@ -1100,7 +1107,7 @@ function App() {
       onLoadCourseStateRules={() => api('admin/course-state-rules')}
       onSaveCourseStateRule={rule => api('admin/course-state-rules', rule)}
       onDeleteCourseStateRule={rule => api('admin/course-state-rules/delete', rule)} />}
-    {page === 'account' && <main id="main-content" className="container design-form"><h1>{register ? t("Create account") : t("Sign in")}</h1>
+    {page === 'account' && <main id="main-content" tabIndex={-1} className="container design-form"><h1>{register ? t("Create account") : t("Sign in")}</h1>
       {intent?.course && <CheckoutReminder course={intent.course} method={intent.method} locale={locale} />}
       {googleEnabled && <a className="google-sign-in" href={'/api/auth/google' + (locale === 'es' ? '?lang=es' : '')} target="_self">
         <img src="/google-g.svg" width="18" height="18" alt="" />
@@ -1115,7 +1122,7 @@ function App() {
       {!register && <button type="button" className="link-action" onClick={() => openPublic('/forgot-password')}>{t('Forgot password?')}</button>}
       <button className="link-action" onClick={() => setRegister(!register)}>{register ? t("Already registered? Sign in") : t("Create an account")}</button>
     </main>}
-    {page === 'acceptance' && pending && <main id="main-content" className="container design-form"><h1>{t("Client information & court acceptance")}</h1><p>{checkoutCourseTitle(pending.course, locale)} · {money(coursePriceCents(pending.course, pending.method))}</p>
+    {page === 'acceptance' && pending && <main id="main-content" tabIndex={-1} className="container design-form"><h1>{t("Client information & court acceptance")}</h1><p>{checkoutCourseTitle(pending.course, locale)} · {money(coursePriceCents(pending.course, pending.method))}</p>
       <p>{t("Confirm with your court or supervising authority that it will accept this specific online course and certificate before you pay.")}</p>
       <form className="card" onSubmit={submitAcceptance}>
         <CourtOrderFields locale={locale} state={courtDraft.state} county={courtDraft.county} prompt={!me?.courtOrderState} blockedLine={draftBlocked ? blockedCourseLine(courtDraft.state, locale) : ''} onState={state => setCourtDraft(current => ({ ...current, state }))} onCounty={county => setCourtDraft(current => ({ ...current, county }))} />
@@ -1132,7 +1139,7 @@ function App() {
         <button className="btn-primary" disabled={busy || draftBlocked}>{t("Continue to payment")}</button>
       </form>
     </main>}
-    {page === 'lesson' && order && (order.comingSoon && !order.paid ? <main id="main-content" className="container design-form"><h1>{checkoutCourseTitle(order.course, locale)}</h1><p>{t('Coming soon')}</p></main> : order.courseStateBlocked && !order.paid ? <main id="main-content" className="container design-form"><h1>{checkoutCourseTitle(order.course, locale)}</h1><p className="course-state-block" role="status">{cancelledOrderNotice(order.courtOrderState, locale)}</p></main> : !order.paid ? <main id="main-content" className="container design-form"><h1>{t(order.method === 'zelle' && order.zelle ? "Finish payment in your banking app" : "Awaiting payment")}</h1><p>{checkoutCourseTitle(order.course, locale)} · {money(order.amount)}</p>
+    {page === 'lesson' && order && (order.comingSoon && !order.paid ? <main id="main-content" tabIndex={-1} className="container design-form"><h1>{checkoutCourseTitle(order.course, locale)}</h1><p>{t('Coming soon')}</p></main> : order.courseStateBlocked && !order.paid ? <main id="main-content" tabIndex={-1} className="container design-form"><h1>{checkoutCourseTitle(order.course, locale)}</h1><p className="course-state-block" role="status">{cancelledOrderNotice(order.courtOrderState, locale)}</p></main> : !order.paid ? <main id="main-content" tabIndex={-1} className="container design-form"><h1>{t(order.method === 'zelle' && order.zelle ? "Finish payment in your banking app" : "Awaiting payment")}</h1><p>{checkoutCourseTitle(order.course, locale)} · {money(order.amount)}</p>
       <dl className="payment-summary">
         <div><dt>{t('Order reference')}</dt><dd>{order.reference ?? order.id}</dd></div>
         <div><dt>{t('Payment status')}</dt><dd>{t('Awaiting payment')}</dd></div>
@@ -1167,14 +1174,14 @@ function App() {
         }
       })}>{t(checkingPayment ? 'Checking payment…' : 'Check payment status')}</button>
       {paymentChecked && <p role="status">{t('Payment has not been confirmed yet.')}</p>}
-    </main> : order.cert ? <main id="main-content" className="container design-form"><Certificate locale={certificateDisplayLocale(order.cert, locale)} pageLocale={locale} cert={order.cert} caseNumber={order.caseNumber} /><div className="design-actions no-print"><button className="btn-primary" onClick={() => window.print()}>{t("Print / Save PDF")}</button><a className="link-action" href={'/?verify=' + order.cert.id}>{t("Verification link")}</a>
+    </main> : order.cert ? <main id="main-content" tabIndex={-1} className="container design-form"><Certificate locale={certificateDisplayLocale(order.cert, locale)} pageLocale={locale} cert={order.cert} caseNumber={order.caseNumber} /><div className="design-actions no-print"><button className="btn-primary" onClick={() => window.print()}>{t("Print / Save PDF")}</button><a className="link-action" href={'/?verify=' + order.cert.id}>{t("Verification link")}</a>
       {!order.cert.demo && (order.refund ? <span>{t('Refund')} · {t(order.refund.status)}</span> : <button className="btn-secondary" onClick={() => run(() => openRefund(order.id))}>{t('Apply for Refund')}</button>)}</div>
       {!order.course.demo && <CourseFeedback key={order.id} orderId={order.id} locale={locale} />}
-    </main> : order.completed ? <main id="main-content" className="container design-form"><h1>{t("Course completed")}</h1><p>{t("Your progress is recorded. No certificate was issued for this enrollment.")}</p>
+    </main> : order.completed ? <main id="main-content" tabIndex={-1} className="container design-form"><h1>{t("Course completed")}</h1><p>{t("Your progress is recorded. No certificate was issued for this enrollment.")}</p>
       {!order.course.demo && <CourseFeedback key={order.id} orderId={order.id} locale={locale} />}
     </main> : <Lesson locale={locale} key={order.id + ':' + order.index} order={order} busy={busy} onSubmit={answer} recordedPlayback={recordedPlayback} />)}
     {(page === 'privacy' || page === 'terms' || page === 'accessibility') && <Policies page={page} locale={locale} onNavigate={(event, href) => { event.preventDefault(); openPublic(href); }} />}
-    {page === 'forgot-password' && <main id="main-content" className="container design-form"><h1>{t('Reset your password')}</h1>
+    {page === 'forgot-password' && <main id="main-content" tabIndex={-1} className="container design-form"><h1>{t('Reset your password')}</h1>
       <p>{t('Enter the email on your CourtOrdered.me account. If email delivery is available, we will send a one-hour reset link.')}</p>
       <form className="card" onSubmit={event => {
         event.preventDefault();
@@ -1194,7 +1201,7 @@ function App() {
       {resetNotice && <p role="status">{t(resetNotice)}</p>}
       <button type="button" className="link-action" onClick={() => openSignIn()}>{t('Back to sign in')}</button>
     </main>}
-    {page === 'reset-password' && <main id="main-content" className="container design-form"><h1>{t('Choose a new password')}</h1>
+    {page === 'reset-password' && <main id="main-content" tabIndex={-1} className="container design-form"><h1>{t('Choose a new password')}</h1>
       <form className="card" onSubmit={event => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -1218,7 +1225,7 @@ function App() {
       {!new URLSearchParams(location.search).get('token') && <p role="alert">{t('This reset link is missing or incomplete. Request a new password reset.')}</p>}
       <button type="button" className="link-action" onClick={() => openPublic('/forgot-password')}>{t('Request a new reset link')}</button>
     </main>}
-    {page === 'verify' && <main id="main-content" className="container design-form"><h1>{t("Verify certificate")}</h1><form className="card no-print" onSubmit={event => {
+    {page === 'verify' && <main id="main-content" tabIndex={-1} className="container design-form"><h1>{t("Verify certificate")}</h1><form className="card no-print" onSubmit={event => {
       event.preventDefault(); setVerified(null);
       run(async () => setVerified(await api('verify/' + encodeURIComponent(verifyId.trim()))));
     }}><label>{t("Certificate ID")}<input className="form-control" required value={verifyId} onChange={event => setVerifyId(event.target.value)} /></label><button className="btn-primary">{t("Verify")}</button></form>{verified && <Certificate locale={verifyCertificateLocale(verified)} pageLocale={locale} cert={verified} />}</main>}

@@ -1225,10 +1225,27 @@ test('homepage recommends at least four available classes without custom covers'
 });
 
 test('the skip link reaches the main content on form pages', async ({ page }) => {
-  for (const [path, name] of [['/verify/', 'Skip to main content'], ['/es/', 'Saltar al contenido principal'], ['/no-such-page', 'Skip to main content']]) {
+  for (const [path, name] of [['/verify/', 'Skip to main content'], ['/es/', 'Saltar al contenido principal'], ['/no-such-page', 'Skip to main content'], ['/es/pagina-que-no-existe', 'Saltar al contenido principal']]) {
     await page.goto(path);
     await page.getByRole('link', { name }).press('Enter');
     await expect(page.locator('main#main-content')).toHaveCount(1);
     await expect(page.locator('main#main-content')).toBeFocused();
+  }
+});
+
+test('keyboard users can tab to the bilingual skip link and jump to main content', async ({ page }) => {
+  for (const [path, name] of [['/', 'Skip to main content'], ['/es/', 'Saltar al contenido principal'], ['/no-such-page', 'Skip to main content'], ['/es/pagina-que-no-existe', 'Saltar al contenido principal']]) {
+    await page.goto(path);
+    const skip = page.getByRole('link', { name });
+    await expect(skip).toHaveAttribute('href', '#main-content');
+    await expect(skip).toHaveCSS('top', '-48px');
+    await page.keyboard.press('Tab');
+    await expect(skip).toBeFocused();
+    await expect(skip).toHaveCSS('top', '12px');
+    await skip.press('Enter');
+    const main = page.locator('main#main-content');
+    await expect(main).toHaveCount(1);
+    await expect(main).toHaveAttribute('tabindex', '-1');
+    await expect(main).toBeFocused();
   }
 });

@@ -7,7 +7,10 @@ const FONT = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@50
 
 function StatusCard({ model, onRetry }) {
   const heading = useRef(null);
-  useEffect(() => { heading.current?.focus(); }, []);
+  useEffect(() => {
+    if (model.kind === 'not-found') return undefined;
+    heading.current?.focus();
+  }, [model.kind]);
   const actions = model.actions.map(action => {
     const className = 'status-btn' + (action.primary ? ' status-btn-primary' : '');
     if (action.retry && onRetry) {
@@ -52,7 +55,7 @@ export function StatusScreen({ kind, locale, path = '/', refId = '', reportState
   }, [embedded, model.copy.documentTitle, model.lang]);
   if (embedded) {
     return (
-      <main id="main-content" className="status-root status-embedded container section-block" data-status={model.kind} lang={model.lang}>
+      <main id="main-content" tabIndex={-1} className="status-root status-embedded container section-block" data-status={model.kind} lang={model.lang}>
         <style>{STATUS_PAGE_CSS}</style>
         <StatusCard model={model} onRetry={onRetry} />
       </main>
@@ -62,6 +65,7 @@ export function StatusScreen({ kind, locale, path = '/', refId = '', reportState
     <div className="status-root status-document" data-status={model.kind} lang={model.lang}>
       <link rel="stylesheet" href={FONT} />
       <style>{STATUS_PAGE_CSS}</style>
+      <a className="skip-link" href="#main-content">{model.lang === 'es' ? 'Saltar al contenido principal' : 'Skip to main content'}</a>
       <header className="status-top">
         <a className="status-brand" href={model.home}>
           <span className="status-mark"><BrandLogoIcon /></span>
@@ -73,7 +77,7 @@ export function StatusScreen({ kind, locale, path = '/', refId = '', reportState
           ))}
         </nav>
       </header>
-      <main className="status-main">
+      <main id="main-content" tabIndex={-1} className="status-main">
         <StatusCard model={model} onRetry={onRetry} />
       </main>
       <footer className="status-foot">
