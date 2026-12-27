@@ -1223,3 +1223,12 @@ test('homepage recommends at least four available classes without custom covers'
     expect((await cards.locator('.course-card-title').allTextContents()).sort()).toEqual([...topics].sort());
   }
 });
+
+test('the skip link reaches the main content on form pages', async ({ page }) => {
+  for (const [path, name] of [['/verify/', 'Skip to main content'], ['/es/', 'Saltar al contenido principal']]) {
+    await page.goto(path);
+    await page.getByRole('link', { name }).press('Enter');
+    await expect(page.locator('main#main-content')).toHaveCount(1);
+    await expect(page.locator('main#main-content')).toBeFocused();
+  }
+});
