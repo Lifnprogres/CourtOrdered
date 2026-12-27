@@ -1225,7 +1225,7 @@ test('homepage recommends at least four available classes without custom covers'
 });
 
 test('the skip link reaches the main content on form pages', async ({ page }) => {
-  for (const [path, name] of [['/verify/', 'Skip to main content'], ['/es/', 'Saltar al contenido principal']]) {
+  for (const [path, name] of [['/verify/', 'Skip to main content'], ['/es/', 'Saltar al contenido principal'], ['/no-such-page', 'Skip to main content']]) {
     await page.goto(path);
     await page.getByRole('link', { name }).press('Enter');
     await expect(page.locator('main#main-content')).toHaveCount(1);

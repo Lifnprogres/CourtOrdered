@@ -52,7 +52,7 @@ export function StatusScreen({ kind, locale, path = '/', refId = '', reportState
   }, [embedded, model.copy.documentTitle, model.lang]);
   if (embedded) {
     return (
-      <main className="status-root status-embedded container section-block" data-status={model.kind} lang={model.lang}>
+      <main id="main-content" className="status-root status-embedded container section-block" data-status={model.kind} lang={model.lang}>
         <style>{STATUS_PAGE_CSS}</style>
         <StatusCard model={model} onRetry={onRetry} />
       </main>
