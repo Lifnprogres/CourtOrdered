@@ -396,6 +396,13 @@ function crisisFooter(locale) {
   return `<footer><p>${escapeHtml(text)} <a href="tel:988">${es ? 'Llamar al 988' : 'Call 988'}</a> · <a href="sms:988">${es ? 'Enviar mensaje al 988' : 'Text 988'}</a> · <a href="sms:838255">${es ? 'Mensaje para veteranos al 838255' : 'Text 838255'}</a></p></footer>`;
 }
 
+const SKIP_LINK_CSS = '.skip-link{position:absolute;left:12px;top:-48px;z-index:100;background:#12263a;color:#fff;padding:10px 14px;border-radius:8px;font-weight:700;text-decoration:none}.skip-link:focus,.skip-link:focus-visible{top:12px;outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #12263a}#main-content{scroll-margin-top:96px}#main-content:focus,#main-content:focus-visible{outline:none}';
+
+function skipLinkHtml(locale) {
+  const label = locale === 'es' ? 'Saltar al contenido principal' : 'Skip to main content';
+  return `<style>${SKIP_LINK_CSS}</style><a class="skip-link" href="#main-content">${label}</a>`;
+}
+
 function renderPage(route, catalog = []) {
   const es = route.locale === 'es';
   const topics = sellableTopics(catalog);
@@ -407,13 +414,13 @@ function renderPage(route, catalog = []) {
     return renderStatusFragment({ kind: 'not-found', locale: route.locale, path: route.requestPath });
   }
   if (route.id === 'forgot-password') {
-    return '<main><h1>Reset your password</h1><p>Enter the email on your CourtOrdered.me account. If email delivery is available, we will send a one-hour reset link.</p></main>';
+    return '<main id="main-content" tabindex="-1"><h1>Reset your password</h1><p>Enter the email on your CourtOrdered.me account. If email delivery is available, we will send a one-hour reset link.</p></main>';
   }
   if (route.id === 'reset-password') {
-    return '<main><h1>Choose a new password</h1><p>Choose a new password for your CourtOrdered.me account.</p></main>';
+    return '<main id="main-content" tabindex="-1"><h1>Choose a new password</h1><p>Choose a new password for your CourtOrdered.me account.</p></main>';
   }
   if (route.pending) {
-    return `<main><h1>${es ? 'Cursos' : 'Courses'}</h1><p>${es ? 'Cargando los cursos…' : 'Loading courses…'}</p></main>`;
+    return `<main id="main-content" tabindex="-1"><h1>${es ? 'Cursos' : 'Courses'}</h1><p>${es ? 'Cargando los cursos…' : 'Loading courses…'}</p></main>`;
   }
   if (route.id === 'home') {
     const heading = es
@@ -422,14 +429,14 @@ function renderPage(route, catalog = []) {
     const intro = es
       ? 'CourtOrdered.me ofrece cursos en línea a tu propio ritmo por $1 la hora, en español e inglés. Es una empresa 100% propiedad de veteranos.'
       : 'CourtOrdered.me offers self-paced online courses at $1 per hour, in English and Spanish. CourtOrdered.me is 100% veteran-owned.';
-    return `${nav}<main><h1>${heading}</h1><p>${intro}</p><p>${escapeHtml(acceptance)}</p><section><h2>${es ? 'Temas' : 'Topics'}</h2><ul>${topics.map(topic => {
+    return `${nav}<main id="main-content" tabindex="-1"><h1>${heading}</h1><p>${intro}</p><p>${escapeHtml(acceptance)}</p><section><h2>${es ? 'Temas' : 'Topics'}</h2><ul>${topics.map(topic => {
       const href = es ? `/es/cursos/${topic.slugEs}/` : `/courses/${topic.slug}/`;
       const label = es ? topic.labelEs : topic.labelEn;
       return `<li><a href="${href}">${escapeHtml(label)}</a></li>`;
     }).join('')}</ul></section></main>`;
   }
   if (route.id === 'courses') {
-    return `${nav}<main><h1>${es ? 'Elige tu curso' : 'Choose your course'}</h1><p>${escapeHtml(acceptance)}</p><p>${es ? 'El precio es $1 por hora de la duración que elijas.' : 'The price is $1 per hour for the length you select.'}</p><section><ul>${topics.map(topic => {
+    return `${nav}<main id="main-content" tabindex="-1"><h1>${es ? 'Elige tu curso' : 'Choose your course'}</h1><p>${escapeHtml(acceptance)}</p><p>${es ? 'El precio es $1 por hora de la duración que elijas.' : 'The price is $1 per hour for the length you select.'}</p><section><ul>${topics.map(topic => {
       const href = es ? `/es/cursos/${topic.slugEs}/` : `/courses/${topic.slug}/`;
       const label = es ? topic.labelEs : topic.labelEn;
       return `<li><a href="${href}">${escapeHtml(label)}</a> · ${topic.min}\u2013${topic.max} ${es ? 'horas' : 'hours'} · $1/${es ? 'hora' : 'hour'}</li>`;
@@ -440,34 +447,36 @@ function renderPage(route, catalog = []) {
     const notice = educationNotice(route.topic.name, route.locale);
     const overview = topicOverview(route.topic.name, route.locale);
     const coursesHref = es ? '/es/cursos/' : '/courses/';
-    return `${nav}<main><p><a href="${coursesHref}">${es ? '← Todos los temas' : '← All course topics'}</a></p><h1>${escapeHtml(name)}</h1><p>${escapeHtml(acceptance)}</p>${notice ? `<aside class="education-notice"><p>${escapeHtml(notice)}</p></aside>` : ''}${overview ? `<p>${escapeHtml(overview)}</p>` : ''}<p>${escapeHtml(hourMatchPrompt(route.locale))}</p><section>${lengthPriceTable(route.topic, route.locale)}<p>${es ? 'El precio publicado es $1 por hora. CourtOrdered.me es un proveedor educativo independiente.' : 'The listed price is $1 per hour. CourtOrdered.me is an independent education provider.'}</p></section></main>`;
+    return `${nav}<main id="main-content" tabindex="-1"><p><a href="${coursesHref}">${es ? '← Todos los temas' : '← All course topics'}</a></p><h1>${escapeHtml(name)}</h1><p>${escapeHtml(acceptance)}</p>${notice ? `<aside class="education-notice"><p>${escapeHtml(notice)}</p></aside>` : ''}${overview ? `<p>${escapeHtml(overview)}</p>` : ''}<p>${escapeHtml(hourMatchPrompt(route.locale))}</p><section>${lengthPriceTable(route.topic, route.locale)}<p>${es ? 'El precio publicado es $1 por hora. CourtOrdered.me es un proveedor educativo independiente.' : 'The listed price is $1 per hour. CourtOrdered.me is an independent education provider.'}</p></section></main>`;
   }
   if (route.id === 'faq') {
     const pairs = faqFor(route.locale, catalog);
     const heading = es ? 'Preguntas frecuentes' : 'Frequently Asked Questions';
-    return `${nav}<main><h1>${heading}</h1><p>${escapeHtml(acceptance)}</p>${pairs.map(([question, answer]) => `<section><h2>${escapeHtml(question)}</h2><p>${escapeHtml(answer)}</p></section>`).join('')}</main>`;
+    return `${nav}<main id="main-content" tabindex="-1"><h1>${heading}</h1><p>${escapeHtml(acceptance)}</p>${pairs.map(([question, answer]) => `<section><h2>${escapeHtml(question)}</h2><p>${escapeHtml(answer)}</p></section>`).join('')}</main>`;
   }
   if (route.id === 'about') {
     const paragraphs = es ? aboutEs : aboutEn;
-    return `${nav}<main><h1>${es ? 'Acerca de CourtOrdered.me' : 'About CourtOrdered.me'}</h1><section>${paragraphs.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('')}</section></main>`;
+    return `${nav}<main id="main-content" tabindex="-1"><h1>${es ? 'Acerca de CourtOrdered.me' : 'About CourtOrdered.me'}</h1><section>${paragraphs.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('')}</section></main>`;
   }
   if (route.id === 'refunds') {
-    return `${nav}<main><h1>${es ? 'Política de reembolso' : 'Refund policy'}</h1><section><p>${escapeHtml(acceptance)}</p><p>${escapeHtml(es ? refundParagraphEs : refundParagraphEn)}</p></section></main>`;
+    return `${nav}<main id="main-content" tabindex="-1"><h1>${es ? 'Política de reembolso' : 'Refund policy'}</h1><section><p>${escapeHtml(acceptance)}</p><p>${escapeHtml(es ? refundParagraphEs : refundParagraphEn)}</p></section></main>`;
   }
   if (route.id === 'verify') {
-    return `${nav}<main><h1>${es ? 'Verificar un certificado' : 'Verify a certificate'}</h1><p>${escapeHtml(acceptance)}</p><p>${es ? 'Ingresa el ID del certificado para confirmar el curso, las horas y la fecha de finalización.' : 'Enter a certificate ID to confirm the course, hours, and completion date.'}</p></main>`;
+    return `${nav}<main id="main-content" tabindex="-1"><h1>${es ? 'Verificar un certificado' : 'Verify a certificate'}</h1><p>${escapeHtml(acceptance)}</p><p>${es ? 'Ingresa el ID del certificado para confirmar el curso, las horas y la fecha de finalización.' : 'Enter a certificate ID to confirm the course, hours, and completion date.'}</p></main>`;
   }
   if (route.id === 'privacy' || route.id === 'terms' || route.id === 'accessibility') {
     const copy = policyCopy[route.id][es ? 'es' : 'en'];
-    return `${nav}<main><h1>${escapeHtml(copy.title)}</h1><p>${es ? 'Actualizado' : 'Updated'} ${escapeHtml(copy.updated)}</p><p>${escapeHtml(acceptance)}</p><section>${policyBody(route.id, route.locale)}</section></main>`;
+    return `${nav}<main id="main-content" tabindex="-1"><h1>${escapeHtml(copy.title)}</h1><p>${es ? 'Actualizado' : 'Updated'} ${escapeHtml(copy.updated)}</p><p>${escapeHtml(acceptance)}</p><section>${policyBody(route.id, route.locale)}</section></main>`;
   }
   return renderStatusFragment({ kind: 'not-found', locale: route.locale, path: route.requestPath });
 }
 
 export function renderBody(route, catalog = []) {
   const body = renderPage(route, catalog);
-  if (route.id === 'not-found' || route.id === 'forgot-password' || route.id === 'reset-password') return body;
-  return body + crisisFooter(route.locale);
+  if (route.id === 'not-found') return body;
+  const skip = skipLinkHtml(route.locale);
+  if (route.id === 'forgot-password' || route.id === 'reset-password') return skip + body;
+  return skip + body + crisisFooter(route.locale);
 }
 
 function headTags(route, meta, catalog = []) {

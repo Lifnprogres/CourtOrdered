@@ -105,7 +105,11 @@ const COPY = {
 };
 
 export const STATUS_PAGE_CSS = `
-.status-document{min-height:100vh;display:flex;flex-direction:column;background:radial-gradient(900px 420px at 8% -12%, rgba(13,115,119,.16), transparent 58%), #f6f8fa;color:#12263a}
+.status-document{position:relative;min-height:100vh;display:flex;flex-direction:column;background:radial-gradient(900px 420px at 8% -12%, rgba(13,115,119,.16), transparent 58%), #f6f8fa;color:#12263a}
+.skip-link{position:absolute;left:12px;top:-48px;z-index:100;background:#12263a;color:#fff;padding:10px 14px;border-radius:8px;font-weight:700;text-decoration:none}
+.skip-link:focus,.skip-link:focus-visible{top:12px;outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #12263a}
+#main-content{scroll-margin-top:24px}
+#main-content:focus,#main-content:focus-visible{outline:none}
 .status-root,.status-root *{box-sizing:border-box}
 .status-root{font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#12263a;line-height:1.55}
 .status-top{display:flex;align-items:center;justify-content:space-between;gap:16px;width:min(1120px,100%);margin:0 auto;padding:22px 24px}
@@ -261,7 +265,8 @@ function cardHtml(model) {
 export function renderStatusFragment(options) {
   const model = statusModel(options);
   const languages = model.languages.map(language => `<a href="${escapeHtml(language.href)}" lang="${language.lang}"${language.current ? ' aria-current="page"' : ''}>${escapeHtml(language.label)}</a>`).join('');
-  return `<div class="status-root status-document" data-status="${escapeHtml(model.kind)}" lang="${model.lang}"><link rel="stylesheet" href="${FONT}"><style>${STATUS_PAGE_CSS}</style><header class="status-top"><a class="status-brand" href="${escapeHtml(model.home)}"><span class="status-mark">${MARK}</span><span>CourtOrdered<span class="status-dot">.me</span></span></a><nav class="status-lang" aria-label="${model.lang === 'es' ? 'Idioma' : 'Language'}">${languages}</nav></header><main class="status-main">${cardHtml(model)}</main><footer class="status-foot">${crisisHtml(model.crisis)}</footer></div>`;
+  const skip = model.lang === 'es' ? 'Saltar al contenido principal' : 'Skip to main content';
+  return `<div class="status-root status-document" data-status="${escapeHtml(model.kind)}" lang="${model.lang}"><link rel="stylesheet" href="${FONT}"><style>${STATUS_PAGE_CSS}</style><a class="skip-link" href="#main-content">${skip}</a><header class="status-top"><a class="status-brand" href="${escapeHtml(model.home)}"><span class="status-mark">${MARK}</span><span>CourtOrdered<span class="status-dot">.me</span></span></a><nav class="status-lang" aria-label="${model.lang === 'es' ? 'Idioma' : 'Language'}">${languages}</nav></header><main id="main-content" tabindex="-1" class="status-main">${cardHtml(model)}</main><footer class="status-foot">${crisisHtml(model.crisis)}</footer></div>`;
 }
 
 export function renderStatusPage(options) {
