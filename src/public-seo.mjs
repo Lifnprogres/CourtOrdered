@@ -4,6 +4,16 @@ import { faqFor } from './faq-copy.mjs';
 import { aboutEn, aboutEs, acceptanceEn, acceptanceEs, refundParagraphEn, refundParagraphEs } from './public-copy.mjs';
 import { educationNotice } from './education-notices.mjs';
 import { hourMatchPrompt, topicOverview } from './topic-overviews.mjs';
+import {
+  GUIDE_UPDATED,
+  coursePaths,
+  guideCards,
+  guideCopy,
+  guideCtas,
+  guideLinkLabel,
+  guidePathForTopic,
+  guidesIndexCopy,
+} from './guide-copy.mjs';
 import { policyCopy } from './policy-copy.mjs';
 import { renderStatusFragment } from './status-pages.mjs';
 import {
@@ -140,6 +150,8 @@ export function pageMeta(route) {
         description: `Take a self-paced ${topicName} course online at $1 per hour. Choose a listed length (${span} hours). ${overviewLead} Confirm with your court or supervising authority that it is accepted before you enroll.`.replace(/\s+/g, ' ').trim(),
       };
   }
+  const guideMeta = route.id === 'guides' ? guidesIndexCopy(route.locale) : guideCopy(route.id, route.locale);
+  if (guideMeta) return { title: guideMeta.title, description: guideMeta.description };
   const pages = es
     ? {
       courses: ['Cursos en línea por tema a $1 por hora | CourtOrdered.me', 'Explora cursos en línea a tu ritmo por $1 la hora. La aceptación varía: confirma con tu tribunal o autoridad supervisora antes de inscribirte.'],
@@ -296,6 +308,62 @@ export function jsonLdBlocks(route, catalog = []) {
       ]),
     ];
   }
+  if (route.id === 'guides' && route.canonicalPath) {
+    const es = route.locale === 'es';
+    const copy = guidesIndexCopy(route.locale);
+    const pageUrl = absoluteUrl(route.canonicalPath);
+    return [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        name: copy.heading,
+        itemListElement: guideCards(route.locale).map((card, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          name: card.heading,
+          url: absoluteUrl(card.path),
+        })),
+      },
+      breadcrumbList(route, [
+        { name: es ? 'Guías' : 'Guides', item: pageUrl },
+      ]),
+    ];
+  }
+  if (guideCopy(route.id, route.locale) && route.canonicalPath) {
+    const copy = guideCopy(route.id, route.locale);
+    const es = route.locale === 'es';
+    const pageUrl = absoluteUrl(route.canonicalPath);
+    const guidesUrl = absoluteUrl(es ? '/es/guias/' : '/guides/');
+    return [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Article',
+        headline: copy.heading,
+        description: copy.description,
+        inLanguage: es ? 'es' : 'en',
+        url: pageUrl,
+        image: 'https://courtordered.me/og-share.png',
+        datePublished: GUIDE_UPDATED,
+        dateModified: GUIDE_UPDATED,
+        author: { '@type': 'Organization', name: 'CourtOrdered.me', url: 'https://courtordered.me/' },
+        publisher: { '@type': 'Organization', name: 'CourtOrdered.me', url: 'https://courtordered.me/' },
+        mainEntityOfPage: pageUrl,
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: copy.faqs.map(([question, answer]) => ({
+          '@type': 'Question',
+          name: question,
+          acceptedAnswer: { '@type': 'Answer', text: answer },
+        })),
+      },
+      breadcrumbList(route, [
+        { name: es ? 'Guías' : 'Guides', item: guidesUrl },
+        { name: copy.heading, item: pageUrl },
+      ]),
+    ];
+  }
   if (route.id === 'faq') {
     const pairs = faqFor(route.locale, catalog);
     const es = route.locale === 'es';
@@ -354,6 +422,7 @@ function publicLinks(locale, topics) {
     ? [
       ['/es/', 'Inicio'],
       ['/es/cursos/', 'Cursos'],
+      ['/es/guias/', 'Guías'],
       ['/es/preguntas-frecuentes/', 'Preguntas frecuentes'],
       ['/es/acerca-de/', 'Acerca de'],
       ['/es/reembolsos/', 'Reembolsos'],
@@ -365,6 +434,7 @@ function publicLinks(locale, topics) {
     : [
       ['/', 'Home'],
       ['/courses/', 'Courses'],
+      ['/guides/', 'Guides'],
       ['/faq/', 'FAQ'],
       ['/about/', 'About'],
       ['/refunds/', 'Refunds'],
@@ -466,7 +536,34 @@ function renderPage(route, catalog = []) {
     const notice = educationNotice(route.topic.name, route.locale);
     const overview = topicOverview(route.topic.name, route.locale);
     const coursesHref = es ? '/es/cursos/' : '/courses/';
-    return `${nav}<main id="main-content" tabindex="-1"><p><a href="${coursesHref}">${es ? '← Todos los temas' : '← All course topics'}</a></p><h1>${escapeHtml(name)}</h1><p>${escapeHtml(acceptance)}</p>${notice ? `<aside class="education-notice"><p>${escapeHtml(notice)}</p></aside>` : ''}${overview ? `<p>${escapeHtml(overview)}</p>` : ''}<p>${escapeHtml(hourMatchPrompt(route.locale))}</p><section>${lengthPriceTable(route.topic, route.locale)}<p>${es ? 'El precio publicado es $1 por hora. CourtOrdered.me es un proveedor educativo independiente.' : 'The listed price is $1 per hour. CourtOrdered.me is an independent education provider.'}</p></section>${courseFaqHtml(route.topic, route.locale)}</main>`;
+    const guideHref = guidePathForTopic(route.topic.name, route.locale);
+    const guideLink = guideHref ? `<p><a href="${guideHref}">${escapeHtml(guideLinkLabel(route.locale))}</a></p>` : '';
+    return `${nav}<main id="main-content" tabindex="-1"><p><a href="${coursesHref}">${es ? '← Todos los temas' : '← All course topics'}</a></p><h1>${escapeHtml(name)}</h1><p>${escapeHtml(acceptance)}</p>${notice ? `<aside class="education-notice"><p>${escapeHtml(notice)}</p></aside>` : ''}${overview ? `<p>${escapeHtml(overview)}</p>` : ''}<p>${escapeHtml(hourMatchPrompt(route.locale))}</p>${guideLink}<section>${lengthPriceTable(route.topic, route.locale)}<p>${es ? 'El precio publicado es $1 por hora. CourtOrdered.me es un proveedor educativo independiente.' : 'The listed price is $1 per hour. CourtOrdered.me is an independent education provider.'}</p></section>${courseFaqHtml(route.topic, route.locale)}</main>`;
+  }
+  if (route.id === 'guides') {
+    const copy = guidesIndexCopy(route.locale);
+    const paths = coursePaths(route.locale);
+    const cards = guideCards(route.locale).map(card => `<article><h3><a href="${card.path}">${escapeHtml(card.heading)}</a></h3><p>${escapeHtml(card.description)}</p></article>`).join('');
+    return `${nav}<main id="main-content" tabindex="-1"><h1>${escapeHtml(copy.heading)}</h1><p>${escapeHtml(copy.intro)}</p><section><h2>${escapeHtml(copy.directoryHeading)}</h2>${cards}</section><section><h2>${escapeHtml(copy.coursesHeading)}</h2><p>${escapeHtml(copy.coursesIntro)}</p><p><a href="${paths.courses}">${escapeHtml(copy.allCourses)}</a> · <a href="${paths.anger}">${escapeHtml(copy.angerCourse)}</a> · <a href="${paths.theft}">${escapeHtml(copy.theftCourse)}</a></p></section></main>`;
+  }
+  if (guideCopy(route.id, route.locale)) {
+    const copy = guideCopy(route.id, route.locale);
+    const paths = coursePaths(route.locale);
+    const back = `<p><a href="${paths.guides}">${es ? '← Todas las guías' : '← All guides'}</a></p>`;
+    const checklist = copy.checklist
+      ? `<h2>${escapeHtml(copy.checklistHeading)}</h2><p>${escapeHtml(copy.checklistIntro)}</p><ol>${copy.checklist.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ol>`
+      : '';
+    const sections = [
+      ['howHeading', 'howBody'],
+      ['hoursHeading', 'hoursBody'],
+      ['confirmHeading', 'confirmBody'],
+      ['formatHeading', 'formatBody'],
+      ['certificateHeading', 'certificateBody'],
+      ['refundHeading', 'refundBody'],
+    ].map(([headingKey, bodyKey]) => copy[headingKey] ? `<h2>${escapeHtml(copy[headingKey])}</h2><p>${escapeHtml(copy[bodyKey])}</p>` : '').join('');
+    const ctas = guideCtas(route.id, route.locale).map(item => `<a href="${item.href}">${escapeHtml(item.label)}</a>`).join(' · ');
+    const faqs = copy.faqs.map(([question, answer]) => `<section><h3>${escapeHtml(question)}</h3><p>${escapeHtml(answer)}</p></section>`).join('');
+    return `${nav}<main id="main-content" tabindex="-1">${back}<article><h1>${escapeHtml(copy.heading)}</h1><p>${escapeHtml(copy.intro)}</p><p>${escapeHtml(copy.disclaimer)}</p>${checklist}${sections}<h2>${escapeHtml(copy.ctaHeading)}</h2><p>${ctas}</p></article><section><h2>${escapeHtml(copy.faqHeading)}</h2>${faqs}</section></main>`;
   }
   if (route.id === 'faq') {
     const pairs = faqFor(route.locale, catalog);

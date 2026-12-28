@@ -1,0 +1,305 @@
+export const GUIDE_UPDATED = '2026-12-28';
+
+const confirmFaqsEn = [
+  ['Does CourtOrdered.me guarantee that a court will accept a certificate?', 'No. Court acceptance varies by court and jurisdiction. Confirm online-course eligibility, the required topic, hours, proof format, and deadline with your court, probation officer, attorney, or diversion coordinator before you enroll.'],
+  ['What five questions should I ask before I enroll?', 'Ask whether an online class is allowed, the exact topic required, the required hours, the proof or certificate format, and the deadline.'],
+  ['How does pricing work on CourtOrdered.me?', 'The price is $1 per hour for the length you choose. A 4-hour class is $4 and an 8-hour class is $8.'],
+  ['What is the refund policy if a certificate is rejected?', 'If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.'],
+];
+
+const confirmFaqsEs = [
+  ['¿CourtOrdered.me garantiza que un tribunal aceptará un certificado?', 'No. La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad del curso en línea, el tema requerido, las horas, el formato de comprobante y la fecha límite con tu tribunal, oficial de libertad condicional, abogado o coordinador de desviación antes de inscribirte.'],
+  ['¿Qué cinco preguntas debo hacer antes de inscribirme?', 'Pregunta si se permite una clase en línea, el tema exacto requerido, las horas requeridas, el formato de comprobante o certificado y la fecha límite.'],
+  ['¿Cómo funciona el precio en CourtOrdered.me?', 'El precio es $1 por hora según la duración que elijas. Una clase de 4 horas cuesta $4 y una de 8 horas cuesta $8.'],
+  ['¿Cuál es la política de reembolso si rechazan un certificado?', 'Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.'],
+];
+
+const angerFaqsEn = [
+  ['How do I match the hours on my court order?', 'Select the exact number of hours listed on your court order or referral. At $1 per hour, 4 hours = $4 and 8 hours = $8.'],
+  ['How is the anger management class delivered?', 'Self-paced online, anywhere, anytime, in English and Spanish. You can read or listen on your schedule.'],
+  ['Will my court accept this online anger management class?', 'Court acceptance varies by court and jurisdiction. Confirm online-course eligibility and required hours with your court, probation officer, or attorney before enrolling.'],
+  ['What happens if the ordering authority rejects the certificate?', 'After completion, if the ordering authority rejects your certificate, upload the rejection letter in your client portal within 30 days of receiving the rejection for a staff-reviewed full refund.'],
+];
+
+const angerFaqsEs = [
+  ['¿Cómo hago coincidir las horas de mi orden judicial?', 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia. A $1 por hora, 4 horas = $4 y 8 horas = $8.'],
+  ['¿Cómo se imparte la clase de manejo de la ira?', 'En línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo.'],
+  ['¿Mi tribunal aceptará esta clase de manejo de la ira en línea?', 'La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad del curso en línea y las horas requeridas con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte.'],
+  ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
+];
+
+const theftFaqsEn = [
+  ['What should I confirm before a theft or shoplifting class?', 'Confirm with the court, defense counsel, or diversion coordinator whether an online class is allowed, the exact topic, the required hours, the proof format, and the deadline. Court acceptance varies by court and jurisdiction.'],
+  ['How do self-paced online lessons work?', 'You complete the listed hours online at your own pace, anywhere and anytime, in English or Spanish. The price is $1 per hour for the length you choose.'],
+  ['Does finishing the class guarantee court or diversion credit?', 'No. Court and diversion acceptance varies by court and jurisdiction. Confirm eligibility first. CourtOrdered.me is an independent education provider.'],
+  ['What is the 30-day rejection-letter refund?', 'If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.'],
+];
+
+const theftFaqsEs = [
+  ['¿Qué debo confirmar antes de una clase de hurto o robo en tiendas?', 'Confirma con el tribunal, el abogado defensor o el coordinador de desviación si se permite una clase en línea, el tema exacto, las horas requeridas, el formato de comprobante y la fecha límite. La aceptación del tribunal varía según el tribunal y la jurisdicción.'],
+  ['¿Cómo funcionan las lecciones en línea a tu propio ritmo?', 'Completas las horas indicadas en línea a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés o español. El precio es $1 por hora según la duración que elijas.'],
+  ['¿Terminar la clase garantiza crédito del tribunal o de un programa de desviación?', 'No. La aceptación del tribunal y de los programas de desviación varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero. CourtOrdered.me es un proveedor educativo independiente.'],
+  ['¿Cuál es el reembolso de 30 días con carta de rechazo?', 'Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.'],
+];
+
+export const guidesIndex = {
+  en: {
+    path: '/guides/',
+    title: 'Guides for Online Court-Ordered Classes | CourtOrdered.me',
+    description: 'Practical guides for confirming court requirements and choosing a self-paced online class at $1 per hour. Court acceptance varies by court and jurisdiction — confirm eligibility before you enroll.',
+    heading: 'Guides for online court-ordered classes',
+    intro: 'Practical guides for confirming court requirements and choosing a self-paced online class at $1 per hour. Court acceptance varies by court and jurisdiction — confirm eligibility before you enroll.',
+    directoryHeading: 'Start with a guide',
+    coursesHeading: 'Browse sellable courses',
+    coursesIntro: 'CourtOrdered.me offers self-paced online course topics at $1 per hour. Confirm with your court or supervising authority before you enroll.',
+    allCourses: 'See all course topics',
+    angerCourse: 'Anger Management course',
+    theftCourse: 'Theft & Shoplifting Awareness course',
+  },
+  es: {
+    path: '/es/guias/',
+    title: 'Guías de clases judiciales en línea | CourtOrdered.me',
+    description: 'Guías prácticas para confirmar los requisitos del tribunal y elegir una clase en línea a tu ritmo por $1 la hora. La aceptación varía según el tribunal y la jurisdicción: confirma la elegibilidad antes de inscribirte.',
+    heading: 'Guías de clases judiciales en línea',
+    intro: 'Guías prácticas para confirmar los requisitos del tribunal y elegir una clase en línea a tu ritmo por $1 la hora. La aceptación varía según el tribunal y la jurisdicción: confirma la elegibilidad antes de inscribirte.',
+    directoryHeading: 'Empieza con una guía',
+    coursesHeading: 'Explora los cursos disponibles',
+    coursesIntro: 'CourtOrdered.me ofrece temas de cursos en línea a tu ritmo por $1 la hora. Confirma con tu tribunal o autoridad supervisora antes de inscribirte.',
+    allCourses: 'Ver todos los temas de cursos',
+    angerCourse: 'Curso de manejo de la ira',
+    theftCourse: 'Curso de concientización sobre el hurto',
+  },
+};
+
+export const guidePages = {
+  'guide-confirm': {
+    topic: null,
+    en: {
+      path: '/guides/how-to-confirm-court-acceptance/',
+      title: 'How to Check If Your Court Accepts an Online Court-Ordered Class | CourtOrdered.me',
+      description: 'Use this 5-question checklist to ask your court, probation officer, attorney, or diversion coordinator whether an online class is allowed, which topic and hours are required, what proof they want, and the deadline. Court acceptance varies by court and jurisdiction.',
+      heading: 'How to Check If Your Court Accepts an Online Court-Ordered Class',
+      intro: 'Use this 5-question checklist to ask your court, probation officer, attorney, or diversion coordinator whether an online class is allowed, which topic and hours are required, what proof they want, and the deadline. Court acceptance varies by court and jurisdiction.',
+      disclaimer: 'This page is educational information from an independent provider. It is not legal advice. CourtOrdered.me cannot tell you what a court will decide.',
+      checklistHeading: 'A 5-question checklist',
+      checklistIntro: 'Ask the judge’s clerk, probation officer, attorney, or diversion coordinator these questions and write down the answers before you enroll:',
+      checklist: [
+        'Online eligibility: Does this court or program allow an online class for this requirement?',
+        'Exact topic: What exact course topic is required?',
+        'Required hours: How many hours must the class include?',
+        'Proof and certificate format: What proof or certificate format do they want after completion?',
+        'Deadline: What is the deadline to finish and submit proof?',
+      ],
+      howHeading: 'How CourtOrdered.me works',
+      howBody: 'CourtOrdered.me offers self-paced online courses at $1 per hour for the length you choose. You can study anywhere, anytime, in English and Spanish. After you finish, you receive a certificate of completion. If the authority that ordered the course rejects your certificate, you can request a refund of the full amount paid by uploading the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.',
+      ctaHeading: 'Next steps',
+      faqHeading: 'Questions about confirming court requirements',
+      faqs: confirmFaqsEn,
+    },
+    es: {
+      path: '/es/guias/como-confirmar-aceptacion-del-tribunal/',
+      title: 'Cómo comprobar si tu tribunal acepta una clase judicial en línea | CourtOrdered.me',
+      description: 'Usa esta lista de 5 preguntas para preguntar a tu tribunal, oficial de libertad condicional, abogado o coordinador de desviación si se permite una clase en línea, qué tema y horas se requieren, qué comprobante piden y la fecha límite. La aceptación varía según el tribunal y la jurisdicción.',
+      heading: 'Cómo comprobar si tu tribunal acepta una clase judicial en línea',
+      intro: 'Usa esta lista de 5 preguntas para preguntar a tu tribunal, oficial de libertad condicional, abogado o coordinador de desviación si se permite una clase en línea, qué tema y horas se requieren, qué comprobante piden y la fecha límite. La aceptación varía según el tribunal y la jurisdicción.',
+      disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. CourtOrdered.me no puede decirte qué decidirá un tribunal.',
+      checklistHeading: 'Una lista de 5 preguntas',
+      checklistIntro: 'Haz estas preguntas al secretario del tribunal, oficial de libertad condicional, abogado o coordinador de desviación y anota las respuestas antes de inscribirte:',
+      checklist: [
+        'Elegibilidad en línea: ¿Este tribunal o programa permite una clase en línea para este requisito?',
+        'Tema exacto: ¿Qué tema exacto de curso se requiere?',
+        'Horas requeridas: ¿Cuántas horas debe incluir la clase?',
+        'Comprobante y formato del certificado: ¿Qué comprobante o formato de certificado piden después de terminar?',
+        'Fecha límite: ¿Cuál es la fecha límite para terminar y entregar el comprobante?',
+      ],
+      howHeading: 'Cómo funciona CourtOrdered.me',
+      howBody: 'CourtOrdered.me ofrece cursos en línea a tu propio ritmo por $1 la hora según la duración que elijas. Puedes estudiar en cualquier lugar, en cualquier momento, en inglés y español. Al terminar, recibes un certificado de finalización. Si la autoridad que ordenó el curso rechaza tu certificado, puedes solicitar el reembolso del monto total pagado subiendo la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.',
+      ctaHeading: 'Siguientes pasos',
+      faqHeading: 'Preguntas sobre cómo confirmar los requisitos del tribunal',
+      faqs: confirmFaqsEs,
+    },
+  },
+  'guide-anger': {
+    topic: 'Anger Management',
+    en: {
+      path: '/guides/online-anger-management-class-guide/',
+      title: 'Online Court-Ordered Anger Management Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      description: 'Match the exact hour count on your court order, study self-paced online in English or Spanish, and review how certificates and the 30-day rejection-letter refund work. Court acceptance varies by court and jurisdiction.',
+      heading: 'Online Court-Ordered Anger Management Class: How Hours, Pricing & Certificates Work',
+      intro: 'Match the exact hour count on your court order, study self-paced online in English or Spanish, and review how certificates and the 30-day rejection-letter refund work. Court acceptance varies by court and jurisdiction.',
+      disclaimer: 'This page is educational information from an independent provider. It is not legal advice. Court acceptance varies by court and jurisdiction. Confirm eligibility first.',
+      hoursHeading: 'Match the hours on your order',
+      hoursBody: 'Select the exact number of hours listed on your court order or referral before checking out. The price is $1 per hour for the length you choose. For example, 4 hours = $4 and 8 hours = $8.',
+      formatHeading: 'Self-paced online format',
+      formatBody: 'The Anger Management class is self-paced online, anywhere, anytime, in English and Spanish. Lessons use short readings or audio and brief knowledge checks. You can read or listen on your schedule.',
+      certificateHeading: 'Certificates and refunds',
+      certificateBody: 'After you complete the listed hours, CourtOrdered.me issues a certificate of completion. Court acceptance varies by court and jurisdiction, so confirm with your court, probation officer, or attorney before you enroll. If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.',
+      ctaHeading: 'Open the Anger Management course',
+      faqHeading: 'Questions about this anger management guide',
+      faqs: angerFaqsEn,
+    },
+    es: {
+      path: '/es/guias/clase-en-linea-de-manejo-de-la-ira/',
+      title: 'Clase de manejo de la ira en línea ordenada por el tribunal: horas, precio y certificados | CourtOrdered.me',
+      description: 'Haz coincidir las horas exactas de tu orden judicial, estudia en línea a tu ritmo en inglés o español y revisa cómo funcionan los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      heading: 'Clase de manejo de la ira en línea ordenada por el tribunal: horas, precio y certificados',
+      intro: 'Haz coincidir las horas exactas de tu orden judicial, estudia en línea a tu ritmo en inglés o español y revisa cómo funcionan los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero.',
+      hoursHeading: 'Haz coincidir las horas de tu orden',
+      hoursBody: 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar. El precio es $1 por hora según la duración que elijas. Por ejemplo, 4 horas = $4 y 8 horas = $8.',
+      formatHeading: 'Formato en línea a tu propio ritmo',
+      formatBody: 'La clase de manejo de la ira es en línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Las lecciones usan lecturas o audios breves y preguntas cortas de conocimiento. Puedes leer o escuchar a tu ritmo.',
+      certificateHeading: 'Certificados y reembolsos',
+      certificateBody: 'Cuando completas las horas indicadas, CourtOrdered.me emite un certificado de finalización. La aceptación del tribunal varía según el tribunal y la jurisdicción, así que confirma con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte. Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.',
+      ctaHeading: 'Abrir el curso de manejo de la ira',
+      faqHeading: 'Preguntas sobre esta guía de manejo de la ira',
+      faqs: angerFaqsEs,
+    },
+  },
+  'guide-theft': {
+    topic: 'Theft & Shoplifting Awareness',
+    en: {
+      path: '/guides/online-theft-shoplifting-class-guide/',
+      title: 'Online Theft & Shoplifting Awareness Class for Court Orders & Diversion | CourtOrdered.me',
+      description: 'A practical guide for people facing a court-ordered or diversion theft or shoplifting class: what to confirm first, how self-paced online lessons work at $1 per hour, and the 30-day rejection-letter refund. Court acceptance varies.',
+      heading: 'Online Theft & Shoplifting Awareness Class for Court Orders & Diversion',
+      intro: 'A practical guide for people facing a court-ordered or diversion theft or shoplifting class: what to confirm first, how self-paced online lessons work at $1 per hour, and the 30-day rejection-letter refund. Court acceptance varies.',
+      disclaimer: 'This page is educational information from an independent provider. It is not legal advice. Court and diversion acceptance varies by court and jurisdiction. Confirm eligibility first.',
+      confirmHeading: 'Confirm requirements first',
+      confirmBody: 'Before you enroll, confirm with the court, defense counsel, or diversion coordinator whether an online class is allowed, the exact topic, the required hours, the proof or certificate format, and the deadline. Court acceptance varies by court and jurisdiction.',
+      formatHeading: 'How self-paced online lessons work',
+      formatBody: 'CourtOrdered.me offers the Theft & Shoplifting Awareness class online at $1 per hour for the length you choose. Lessons are self-paced, anywhere, anytime, in English and Spanish. You can read or listen on your schedule.',
+      refundHeading: 'Certificate and 30-day rejection-letter refund',
+      refundBody: 'After you complete the listed hours, you receive a certificate of completion. If the authority that ordered the course rejects your certificate, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.',
+      ctaHeading: 'Open the Theft & Shoplifting Awareness course',
+      faqHeading: 'Questions about this theft and shoplifting guide',
+      faqs: theftFaqsEn,
+    },
+    es: {
+      path: '/es/guias/clase-en-linea-de-hurto-y-robo-en-tiendas/',
+      title: 'Clase en línea de concientización sobre el hurto para órdenes judiciales y desviación | CourtOrdered.me',
+      description: 'Una guía práctica para quienes enfrentan una clase de hurto o robo en tiendas ordenada por el tribunal o un programa de desviación: qué confirmar primero, cómo funcionan las lecciones en línea a $1 por hora y el reembolso de 30 días con carta de rechazo. La aceptación varía.',
+      heading: 'Clase en línea de concientización sobre el hurto para órdenes judiciales y desviación',
+      intro: 'Una guía práctica para quienes enfrentan una clase de hurto o robo en tiendas ordenada por el tribunal o un programa de desviación: qué confirmar primero, cómo funcionan las lecciones en línea a $1 por hora y el reembolso de 30 días con carta de rechazo. La aceptación varía.',
+      disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. La aceptación del tribunal y de los programas de desviación varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero.',
+      confirmHeading: 'Confirma los requisitos primero',
+      confirmBody: 'Antes de inscribirte, confirma con el tribunal, el abogado defensor o el coordinador de desviación si se permite una clase en línea, el tema exacto, las horas requeridas, el formato de comprobante o certificado y la fecha límite. La aceptación del tribunal varía según el tribunal y la jurisdicción.',
+      formatHeading: 'Cómo funcionan las lecciones en línea a tu propio ritmo',
+      formatBody: 'CourtOrdered.me ofrece la clase de concientización sobre el hurto en línea por $1 la hora según la duración que elijas. Las lecciones son a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo.',
+      refundHeading: 'Certificado y reembolso de 30 días con carta de rechazo',
+      refundBody: 'Cuando completas las horas indicadas, recibes un certificado de finalización. Si la autoridad que ordenó el curso rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.',
+      ctaHeading: 'Abrir el curso de concientización sobre el hurto',
+      faqHeading: 'Preguntas sobre esta guía de hurto',
+      faqs: theftFaqsEs,
+    },
+  },
+};
+
+export const guideIds = Object.keys(guidePages);
+
+export function localeKey(locale) {
+  return locale === 'es' ? 'es' : 'en';
+}
+
+export function guidesIndexCopy(locale = 'en') {
+  return guidesIndex[localeKey(locale)];
+}
+
+export function guideCopy(id, locale = 'en') {
+  const page = guidePages[id];
+  if (!page) return null;
+  return page[localeKey(locale)];
+}
+
+export function guideCards(locale = 'en') {
+  const key = localeKey(locale);
+  return guideIds.map(id => ({
+    id,
+    path: guidePages[id][key].path,
+    heading: guidePages[id][key].heading,
+    description: guidePages[id][key].description,
+  }));
+}
+
+export function coursePaths(locale = 'en') {
+  const es = locale === 'es';
+  return {
+    courses: es ? '/es/cursos/' : '/courses/',
+    anger: es ? '/es/cursos/manejo-de-la-ira/' : '/courses/anger-management/',
+    theft: es ? '/es/cursos/concientizacion-sobre-el-hurto/' : '/courses/theft-and-shoplifting-awareness/',
+    guides: es ? '/es/guias/' : '/guides/',
+  };
+}
+
+export function guidePathForTopic(topicName, locale = 'en') {
+  const es = locale === 'es';
+  if (topicName === 'Anger Management') {
+    return es ? guidePages['guide-anger'].es.path : guidePages['guide-anger'].en.path;
+  }
+  if (topicName === 'Theft & Shoplifting Awareness') {
+    return es ? guidePages['guide-theft'].es.path : guidePages['guide-theft'].en.path;
+  }
+  return null;
+}
+
+export function guideLinkLabel(locale = 'en') {
+  return locale === 'es' ? 'Antes de inscribirte: lee nuestra guía' : 'Before you enroll: read our guide';
+}
+
+export function guideCtas(id, locale = 'en') {
+  const paths = coursePaths(locale);
+  const es = locale === 'es';
+  const confirmFirst = {
+    href: es ? guidePages['guide-confirm'].es.path : guidePages['guide-confirm'].en.path,
+    label: es ? 'Cómo confirmar la aceptación del tribunal' : 'How to confirm court acceptance',
+  };
+  if (id === 'guide-anger') {
+    return [
+      { href: paths.anger, label: es ? 'Ver el curso de manejo de la ira' : 'View the Anger Management course' },
+      { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
+      confirmFirst,
+    ];
+  }
+  if (id === 'guide-theft') {
+    return [
+      { href: paths.theft, label: es ? 'Ver el curso de concientización sobre el hurto' : 'View the Theft & Shoplifting Awareness course' },
+      { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
+      confirmFirst,
+    ];
+  }
+  return [
+    { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
+    { href: paths.anger, label: es ? 'Curso de manejo de la ira' : 'Anger Management course' },
+    { href: paths.theft, label: es ? 'Curso de concientización sobre el hurto' : 'Theft & Shoplifting Awareness course' },
+  ];
+}
+
+export function visibleGuideText(id, locale = 'en') {
+  const copy = guideCopy(id, locale);
+  if (!copy) return '';
+  const faqs = copy.faqs.flat().join(' ');
+  const checklist = (copy.checklist || []).join(' ');
+  return [
+    copy.heading,
+    copy.intro,
+    copy.disclaimer,
+    copy.checklistHeading,
+    copy.checklistIntro,
+    checklist,
+    copy.howHeading,
+    copy.howBody,
+    copy.hoursHeading,
+    copy.hoursBody,
+    copy.formatHeading,
+    copy.formatBody,
+    copy.certificateHeading,
+    copy.certificateBody,
+    copy.confirmHeading,
+    copy.confirmBody,
+    copy.refundHeading,
+    copy.refundBody,
+    copy.ctaHeading,
+    copy.faqHeading,
+    faqs,
+  ].filter(Boolean).join(' ');
+}

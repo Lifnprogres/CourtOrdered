@@ -16,6 +16,7 @@ import StorefrontSections from './design/storefront/StorefrontSections.jsx';
 import { isWithdrawnCourse } from './unsellable-courses.mjs';
 import { hourMatchPrompt, topicOverview } from './topic-overviews.mjs';
 import { courseFaqHeading, courseFaqPairs } from './course-faq.mjs';
+import { guideLinkLabel, guidePathForTopic } from './guide-copy.mjs';
 
 const refundPath = locale => locale === 'es' ? '/es/terminos/#refunds' : '/terms#refunds';
 
@@ -170,6 +171,7 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
       <ScrollButtons canLeft={durationScroll.canLeft} canRight={durationScroll.canRight} scrollByPage={durationScroll.scrollByPage} leftLabel={t('Scroll course lengths left')} rightLabel={t('Scroll course lengths right')} />
     </div>
     <p className="hour-match-prompt" id="hour-match-prompt">{matchHours}</p>
+    {guidePathForTopic(topic.name, locale) && <p className="course-guide-link"><a href={guidePathForTopic(topic.name, locale)} onClick={event => { event.preventDefault(); onOpenPolicy(guidePathForTopic(topic.name, locale)); }}>{guideLinkLabel(locale)}</a></p>}
     <div className="duration-track" id="duration-options" role="group" aria-labelledby="duration-label" aria-describedby="hour-match-prompt" ref={durationScroll.track}>
       {choices.map(course => {
         const hoursName = course.demo ? t("Demo") : course.hours ? `${course.hours} ${locale === 'es' ? (course.hours === 1 ? 'hora' : 'horas') : (course.hours === 1 ? 'hour' : 'hours')}` : t("Hours pending");

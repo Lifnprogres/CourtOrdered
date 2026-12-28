@@ -9,6 +9,14 @@ const STATIC_ROUTES = [
   { id: 'home', locale: 'es', path: '/es', canonical: '/es/' },
   { id: 'courses', locale: 'en', path: '/courses', canonical: '/courses/' },
   { id: 'courses', locale: 'es', path: '/es/cursos', canonical: '/es/cursos/' },
+  { id: 'guides', locale: 'en', path: '/guides', canonical: '/guides/' },
+  { id: 'guides', locale: 'es', path: '/es/guias', canonical: '/es/guias/' },
+  { id: 'guide-confirm', locale: 'en', path: '/guides/how-to-confirm-court-acceptance', canonical: '/guides/how-to-confirm-court-acceptance/' },
+  { id: 'guide-confirm', locale: 'es', path: '/es/guias/como-confirmar-aceptacion-del-tribunal', canonical: '/es/guias/como-confirmar-aceptacion-del-tribunal/' },
+  { id: 'guide-anger', locale: 'en', path: '/guides/online-anger-management-class-guide', canonical: '/guides/online-anger-management-class-guide/' },
+  { id: 'guide-anger', locale: 'es', path: '/es/guias/clase-en-linea-de-manejo-de-la-ira', canonical: '/es/guias/clase-en-linea-de-manejo-de-la-ira/' },
+  { id: 'guide-theft', locale: 'en', path: '/guides/online-theft-shoplifting-class-guide', canonical: '/guides/online-theft-shoplifting-class-guide/' },
+  { id: 'guide-theft', locale: 'es', path: '/es/guias/clase-en-linea-de-hurto-y-robo-en-tiendas', canonical: '/es/guias/clase-en-linea-de-hurto-y-robo-en-tiendas/' },
   { id: 'faq', locale: 'en', path: '/faq', canonical: '/faq/' },
   { id: 'faq', locale: 'es', path: '/es/preguntas-frecuentes', canonical: '/es/preguntas-frecuentes/' },
   { id: 'about', locale: 'en', path: '/about', canonical: '/about/' },
@@ -26,7 +34,7 @@ const STATIC_ROUTES = [
   { id: 'reset-password', locale: 'en', path: '/reset-password', canonical: '/reset-password' },
 ];
 
-const PAIRED_IDS = ['home', 'courses', 'faq', 'about', 'refunds', 'privacy', 'terms', 'accessibility'];
+const PAIRED_IDS = ['home', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'faq', 'about', 'refunds', 'privacy', 'terms', 'accessibility'];
 
 export function normalizePath(pathname) {
   const raw = String(pathname || '/').split('?')[0].split('#')[0] || '/';

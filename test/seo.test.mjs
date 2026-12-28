@@ -140,6 +140,9 @@ test('regulated stubs use neutral copy and planned catalog rows omit purchase fi
 });
 
 test('trailing slashes canonicalize public pages and leave everything else alone', () => {
+  assert.equal(trailingSlashLocation('/guides', '?keep=1'), '/guides/?keep=1');
+  assert.equal(trailingSlashLocation('/es/guias', ''), '/es/guias/');
+  assert.equal(trailingSlashLocation('/guides/how-to-confirm-court-acceptance', ''), '/guides/how-to-confirm-court-acceptance/');
   assert.equal(trailingSlashLocation('/faq', '?keep=1'), '/faq/?keep=1');
   assert.equal(trailingSlashLocation('/es/preguntas-frecuentes', '?x=1'), '/es/preguntas-frecuentes/?x=1');
   assert.equal(trailingSlashLocation('/courses/anger-management', '?trial=1', catalog), '/courses/anger-management/?trial=1');
@@ -343,6 +346,11 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   assert.match(sitemap, /hreflang="x-default"/);
   assert.match(sitemap, /https:\/\/courtordered\.me\/courses\/anger-management\//);
   assert.match(sitemap, /https:\/\/courtordered\.me\/es\/cursos\/manejo-de-la-ira\//);
+  assert.match(sitemap, /https:\/\/courtordered\.me\/guides\//);
+  assert.match(sitemap, /https:\/\/courtordered\.me\/es\/guias\//);
+  assert.match(sitemap, /https:\/\/courtordered\.me\/guides\/how-to-confirm-court-acceptance\//);
+  assert.match(sitemap, /https:\/\/courtordered\.me\/guides\/online-anger-management-class-guide\//);
+  assert.match(sitemap, /https:\/\/courtordered\.me\/guides\/online-theft-shoplifting-class-guide\//);
   assert.match(sitemap, new RegExp(`<lastmod>${SITEMAP_LASTMOD}</lastmod>`));
   assert.equal(SITEMAP_LASTMOD, '2026-12-28');
   assert.equal((sitemap.match(/<lastmod>/g) || []).length, (sitemap.match(/<url>/g) || []).length);

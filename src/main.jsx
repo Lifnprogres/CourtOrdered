@@ -2,6 +2,7 @@ import { isPurchasable } from './catalog-display.mjs';
 import { localizeLesson, localizeCourseTitle } from './lesson-language.mjs';
 import { checkoutCourseTitle, coursePriceCents } from './pricing.mjs';
 import { AboutPage, FaqPage, NotFoundPage, RefundPage } from './PublicPages.jsx';
+import { GuidePage, GuidesIndexPage } from './Guides.jsx';
 import { ErrorBoundary } from './StatusPages.jsx';
 import { clientTestCrashRequested } from './status-pages.mjs';
 import { documentId, localeFromPath, pageFromLocation, publicTopicPath, siblingUrl } from './public-routes.js';
@@ -478,12 +479,17 @@ function App() {
   function openPublic(path) {
     const url = new URL(path, location.origin);
     const next = pageFromLocation(url);
-    if (!next) return;
+    const route = classifyDocument(url.pathname, catalog, { catalogReady: catalogStatus === 'ready' });
+    if (!next && route.id !== 'topic' && route.id !== 'home' && route.id !== 'courses') {
+      location.assign(url.pathname + url.search + url.hash);
+      return;
+    }
     const target = url.pathname + url.search + url.hash;
-    if (location.pathname + location.search + location.hash !== target) history.pushState({ page: next }, '', target);
+    const nextPage = next || (route.id === 'courses' ? 'courses' : 'catalog');
+    if (location.pathname + location.search + location.hash !== target) history.pushState({ page: nextPage }, '', target);
     setHref(target);
     setLocale(localeFromPath(url.pathname));
-    navigate(next);
+    navigate(nextPage);
   }
 
   function changeLocale(next) {
@@ -494,7 +500,7 @@ function App() {
     const url = new URL(dest, location.origin);
     const nextPage = pageFromLocation(url);
     if (nextPage) setPage(nextPage);
-    else if (['privacy', 'terms', 'accessibility', 'forgot-password', 'reset-password', 'faq', 'about', 'refunds', 'verify', 'courses', 'not-found'].includes(page)) {
+    else if (['privacy', 'terms', 'accessibility', 'forgot-password', 'reset-password', 'faq', 'about', 'refunds', 'verify', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'not-found'].includes(page)) {
       setPage(documentId(url.pathname) === 'not-found' ? 'not-found' : 'catalog');
     }
   }
@@ -541,7 +547,7 @@ function App() {
       const next = pageFromLocation(location);
       if (next) setPage(next);
       else setPage(current => (
-        ['privacy', 'terms', 'accessibility', 'forgot-password', 'reset-password', 'faq', 'about', 'refunds', 'verify', 'courses', 'account', 'not-found'].includes(current)
+        ['privacy', 'terms', 'accessibility', 'forgot-password', 'reset-password', 'faq', 'about', 'refunds', 'verify', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'account', 'not-found'].includes(current)
           ? (documentId(location.pathname) === 'not-found' ? 'not-found' : 'catalog')
           : current
       ));
@@ -1020,6 +1026,8 @@ function App() {
     {!showNotFound && page === 'faq' && <FaqPage locale={locale} catalog={catalog} />}
     {!showNotFound && page === 'about' && <AboutPage locale={locale} />}
     {!showNotFound && page === 'refunds' && <RefundPage locale={locale} />}
+    {!showNotFound && page === 'guides' && <GuidesIndexPage locale={locale} onNavigate={openPublic} />}
+    {!showNotFound && (page === 'guide-confirm' || page === 'guide-anger' || page === 'guide-theft') && <GuidePage locale={locale} guideId={page} onNavigate={openPublic} />}
     {page === 'trial' && <GuestTrial locale={locale} onExit={browse} onRegister={() => { if (me) {browse(); return;} setIntent(null); setRegister(true); navigate('account'); }} />}
     {page === 'portal' && me && <ClientPortal lang={locale} activeTab={portalTab} setActiveTab={setPortalTab}
       enrollments={orders.map(clientOrder)} certificates={orders.filter(item => item.cert).map(item => certificateFromApi(item.cert, { caseNumber: item.caseNumber, titleEs: item.titleEs, orderId: item.id, category: item.category }))}
@@ -1243,6 +1251,7 @@ function App() {
           <span>{t('Independent education provider · Court acceptance varies · Contact your supervising authority before enrolling.')}</span>
           <nav className="footer-links" aria-label={locale === 'es' ? 'Páginas' : 'Pages'}>
             <a href={locale === 'es' ? '/es/cursos/' : '/courses/'} onClick={event => { event.preventDefault(); openCourses(); }}>{locale === 'es' ? 'Cursos' : 'Courses'}</a>
+            <a href={locale === 'es' ? '/es/guias/' : '/guides/'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/guias/' : '/guides/'); }}>{locale === 'es' ? 'Guías' : 'Guides'}</a>
             <a href={locale === 'es' ? '/es/preguntas-frecuentes/' : '/faq/'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/preguntas-frecuentes/' : '/faq/'); }}>{locale === 'es' ? 'Preguntas frecuentes' : 'FAQ'}</a>
             <a href={locale === 'es' ? '/es/acerca-de/' : '/about/'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/acerca-de/' : '/about/'); }}>{locale === 'es' ? 'Acerca de' : 'About'}</a>
             <a href={locale === 'es' ? '/es/reembolsos/' : '/refunds/'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/reembolsos/' : '/refunds/'); }}>{locale === 'es' ? 'Reembolsos' : 'Refunds'}</a>
