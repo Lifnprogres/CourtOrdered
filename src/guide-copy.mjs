@@ -140,6 +140,62 @@ const cognitiveFaqsEs = [
   ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
 ];
 
+const emotionalFaqsEn = [
+  ['How do I match the hours on my court order?', 'Select the exact number of hours listed on your court order or referral. At $1 per hour, 4 hours = $4 and 8 hours = $8.'],
+  ['How is the emotional regulation class delivered?', 'Self-paced online, anywhere, anytime, in English and Spanish. You can read or listen on your schedule.'],
+  ['Will my court accept this online emotional regulation class?', 'Court acceptance varies by court and jurisdiction. Confirm online-course eligibility and required hours with your court, probation officer, or attorney before enrolling.'],
+  ['What happens if the ordering authority rejects the certificate?', 'After completion, if the ordering authority rejects your certificate, upload the rejection letter in your client portal within 30 days of receiving the rejection for a staff-reviewed full refund.'],
+];
+
+const emotionalFaqsEs = [
+  ['¿Cómo hago coincidir las horas de mi orden judicial?', 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia. A $1 por hora, 4 horas = $4 y 8 horas = $8.'],
+  ['¿Cómo se imparte la clase de regulación emocional?', 'En línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo.'],
+  ['¿Mi tribunal aceptará esta clase de regulación emocional en línea?', 'La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad del curso en línea y las horas requeridas con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte.'],
+  ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
+];
+
+const accountabilityFaqsEn = [
+  ['How do I match the hours on my court order?', 'Select the exact number of hours listed on your court order or referral. At $1 per hour, 4 hours = $4 and 8 hours = $8.'],
+  ['How is the accountability and responsible choices class delivered?', 'Self-paced online, anywhere, anytime, in English and Spanish. You can read or listen on your schedule.'],
+  ['Will my court accept this online accountability class?', 'Court acceptance varies by court and jurisdiction. Confirm online-course eligibility and required hours with your court, probation officer, or attorney before enrolling.'],
+  ['What happens if the ordering authority rejects the certificate?', 'After completion, if the ordering authority rejects your certificate, upload the rejection letter in your client portal within 30 days of receiving the rejection for a staff-reviewed full refund.'],
+];
+
+const accountabilityFaqsEs = [
+  ['¿Cómo hago coincidir las horas de mi orden judicial?', 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia. A $1 por hora, 4 horas = $4 y 8 horas = $8.'],
+  ['¿Cómo se imparte la clase de responsabilidad personal y decisiones responsables?', 'En línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo.'],
+  ['¿Mi tribunal aceptará esta clase de responsabilidad personal y decisiones responsables en línea?', 'La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad del curso en línea y las horas requeridas con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte.'],
+  ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
+];
+
+const bullyingFaqsEn = [
+  ['How do I match the hours on my court order?', 'Select the exact number of hours listed on your court order or referral. At $1 per hour, 4 hours = $4 and 8 hours = $8.'],
+  ['How is the bullying and cyberbullying prevention class delivered?', 'Self-paced online, anywhere, anytime, in English and Spanish. You can read or listen on your schedule.'],
+  ['Will my court accept this online bullying and cyberbullying prevention class?', 'Court acceptance varies by court and jurisdiction. Confirm online-course eligibility and required hours with your court, probation officer, or attorney before enrolling.'],
+  ['What happens if the ordering authority rejects the certificate?', 'After completion, if the ordering authority rejects your certificate, upload the rejection letter in your client portal within 30 days of receiving the rejection for a staff-reviewed full refund.'],
+];
+
+const bullyingFaqsEs = [
+  ['¿Cómo hago coincidir las horas de mi orden judicial?', 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia. A $1 por hora, 4 horas = $4 y 8 horas = $8.'],
+  ['¿Cómo se imparte la clase de prevención del acoso y ciberacoso?', 'En línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo.'],
+  ['¿Mi tribunal aceptará esta clase de prevención del acoso y ciberacoso en línea?', 'La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad del curso en línea y las horas requeridas con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte.'],
+  ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
+];
+
+const vandalismFaqsEn = [
+  ['How do I match the hours on my court order?', 'Select the exact number of hours listed on your court order or referral. At $1 per hour, 4 hours = $4 and 8 hours = $8.'],
+  ['How is the vandalism and property responsibility class delivered?', 'Self-paced online, anywhere, anytime, in English and Spanish. You can read or listen on your schedule.'],
+  ['Will my court accept this online vandalism class?', 'Court acceptance varies by court and jurisdiction. Confirm online-course eligibility and required hours with your court, probation officer, or attorney before enrolling.'],
+  ['What happens if the ordering authority rejects the certificate?', 'After completion, if the ordering authority rejects your certificate, upload the rejection letter in your client portal within 30 days of receiving the rejection for a staff-reviewed full refund.'],
+];
+
+const vandalismFaqsEs = [
+  ['¿Cómo hago coincidir las horas de mi orden judicial?', 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia. A $1 por hora, 4 horas = $4 y 8 horas = $8.'],
+  ['¿Cómo se imparte la clase de vandalismo y cuidado de la propiedad?', 'En línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo.'],
+  ['¿Mi tribunal aceptará esta clase de vandalismo y cuidado de la propiedad en línea?', 'La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad del curso en línea y las horas requeridas con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte.'],
+  ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
+];
+
 export const guidesIndex = {
   en: {
     path: '/guides/',
@@ -160,6 +216,10 @@ export const guidesIndex = {
     stressCourse: 'Stress Management course',
     communicationCourse: 'Effective Communication course',
     cognitiveCourse: 'Cognitive Thinking & Decision Making course',
+    emotionalCourse: 'Emotional Regulation course',
+    accountabilityCourse: 'Accountability & Responsible Choices course',
+    bullyingCourse: 'Bullying & Cyberbullying Prevention course',
+    vandalismCourse: 'Vandalism & Property Responsibility course',
   },
   es: {
     path: '/es/guias/',
@@ -180,6 +240,10 @@ export const guidesIndex = {
     stressCourse: 'Curso de manejo del estrés',
     communicationCourse: 'Curso de comunicación eficaz',
     cognitiveCourse: 'Curso de pensamiento y toma de decisiones',
+    emotionalCourse: 'Curso de regulación emocional',
+    accountabilityCourse: 'Curso de responsabilidad personal y decisiones responsables',
+    bullyingCourse: 'Curso de prevención del acoso y ciberacoso',
+    vandalismCourse: 'Curso de vandalismo y cuidado de la propiedad',
   },
 };
 
@@ -564,6 +628,154 @@ export const guidePages = {
       faqs: cognitiveFaqsEs,
     },
   },
+  'guide-emotional': {
+    topic: 'Emotional Regulation',
+    en: {
+      path: '/guides/online-emotional-regulation-class-guide/',
+      title: 'Online Emotional Regulation Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      description: 'A practical guide to the Emotional Regulation class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      heading: 'Online Emotional Regulation Class: How Hours, Pricing & Certificates Work',
+      intro: 'A practical guide to the Emotional Regulation class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      disclaimer: 'This page is educational information from an independent provider. It is not legal advice. Court acceptance varies by court and jurisdiction. Confirm eligibility first.',
+      hoursHeading: 'Match the hours on your order',
+      hoursBody: 'Select the exact number of hours listed on your court order or referral before checking out. The price is $1 per hour for the length you choose. For example, 4 hours = $4 and 8 hours = $8.',
+      formatHeading: 'Self-paced online format',
+      formatBody: 'The Emotional Regulation class is self-paced online, anywhere, anytime, in English and Spanish. Lessons cover practical skills for noticing strong feelings, slowing the reaction, and returning to a workable next step. You can read or listen on your schedule.',
+      certificateHeading: 'Certificates and refunds',
+      certificateBody: 'After you complete the listed hours, CourtOrdered.me issues a certificate of completion. Court acceptance varies by court and jurisdiction, so confirm with your court, probation officer, or attorney before you enroll. If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.',
+      ctaHeading: 'Open the Emotional Regulation course',
+      faqHeading: 'Questions about this emotional regulation guide',
+      faqs: emotionalFaqsEn,
+    },
+    es: {
+      path: '/es/guias/clase-en-linea-de-regulacion-emocional/',
+      title: 'Clase de regulación emocional en línea: horas, precio y certificados | CourtOrdered.me',
+      description: 'Una guía práctica de la clase de regulación emocional: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      heading: 'Clase de regulación emocional en línea: horas, precio y certificados',
+      intro: 'Una guía práctica de la clase de regulación emocional: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero.',
+      hoursHeading: 'Haz coincidir las horas de tu orden',
+      hoursBody: 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar. El precio es $1 por hora según la duración que elijas. Por ejemplo, 4 horas = $4 y 8 horas = $8.',
+      formatHeading: 'Formato en línea a tu propio ritmo',
+      formatBody: 'La clase de regulación emocional es en línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Las lecciones cubren habilidades prácticas para notar emociones fuertes, frenar la reacción y volver a un siguiente paso posible. Puedes leer o escuchar a tu ritmo.',
+      certificateHeading: 'Certificados y reembolsos',
+      certificateBody: 'Cuando completas las horas indicadas, CourtOrdered.me emite un certificado de finalización. La aceptación del tribunal varía según el tribunal y la jurisdicción, así que confirma con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte. Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.',
+      ctaHeading: 'Abrir el curso de regulación emocional',
+      faqHeading: 'Preguntas sobre esta guía de regulación emocional',
+      faqs: emotionalFaqsEs,
+    },
+  },
+  'guide-accountability': {
+    topic: 'Accountability & Responsible Choices',
+    en: {
+      path: '/guides/online-accountability-class-guide/',
+      title: 'Online Accountability & Responsible Choices Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      description: 'A practical guide to the Accountability & Responsible Choices class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      heading: 'Online Accountability & Responsible Choices Class: How Hours, Pricing & Certificates Work',
+      intro: 'A practical guide to the Accountability & Responsible Choices class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      disclaimer: 'This page is educational information from an independent provider. It is not legal advice. Court acceptance varies by court and jurisdiction. Confirm eligibility first.',
+      hoursHeading: 'Match the hours on your order',
+      hoursBody: 'Select the exact number of hours listed on your court order or referral before checking out. The price is $1 per hour for the length you choose. For example, 4 hours = $4 and 8 hours = $8.',
+      formatHeading: 'Self-paced online format',
+      formatBody: 'The Accountability & Responsible Choices class is self-paced online, anywhere, anytime, in English and Spanish. Lessons cover practical skills for owning a choice, repairing harm where you can, and planning a more responsible next step. You can read or listen on your schedule.',
+      certificateHeading: 'Certificates and refunds',
+      certificateBody: 'After you complete the listed hours, CourtOrdered.me issues a certificate of completion. Court acceptance varies by court and jurisdiction, so confirm with your court, probation officer, or attorney before you enroll. If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.',
+      ctaHeading: 'Open the Accountability & Responsible Choices course',
+      faqHeading: 'Questions about this accountability guide',
+      faqs: accountabilityFaqsEn,
+    },
+    es: {
+      path: '/es/guias/clase-en-linea-de-responsabilidad-personal-y-decisiones-responsables/',
+      title: 'Clase de responsabilidad personal y decisiones responsables en línea: horas, precio y certificados | CourtOrdered.me',
+      description: 'Una guía práctica de la clase de responsabilidad personal y decisiones responsables: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      heading: 'Clase de responsabilidad personal y decisiones responsables en línea: horas, precio y certificados',
+      intro: 'Una guía práctica de la clase de responsabilidad personal y decisiones responsables: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero.',
+      hoursHeading: 'Haz coincidir las horas de tu orden',
+      hoursBody: 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar. El precio es $1 por hora según la duración que elijas. Por ejemplo, 4 horas = $4 y 8 horas = $8.',
+      formatHeading: 'Formato en línea a tu propio ritmo',
+      formatBody: 'La clase de responsabilidad personal y decisiones responsables es en línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Las lecciones cubren habilidades prácticas para asumir una decisión, reparar el daño cuando sea posible y planear un siguiente paso más responsable. Puedes leer o escuchar a tu ritmo.',
+      certificateHeading: 'Certificados y reembolsos',
+      certificateBody: 'Cuando completas las horas indicadas, CourtOrdered.me emite un certificado de finalización. La aceptación del tribunal varía según el tribunal y la jurisdicción, así que confirma con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte. Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.',
+      ctaHeading: 'Abrir el curso de responsabilidad personal y decisiones responsables',
+      faqHeading: 'Preguntas sobre esta guía de responsabilidad personal',
+      faqs: accountabilityFaqsEs,
+    },
+  },
+  'guide-bullying': {
+    topic: 'Bullying & Cyberbullying Prevention',
+    en: {
+      path: '/guides/online-bullying-cyberbullying-class-guide/',
+      title: 'Online Bullying & Cyberbullying Prevention Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      description: 'A practical guide to the Bullying & Cyberbullying Prevention class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      heading: 'Online Bullying & Cyberbullying Prevention Class: How Hours, Pricing & Certificates Work',
+      intro: 'A practical guide to the Bullying & Cyberbullying Prevention class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      disclaimer: 'This page is educational information from an independent provider. It is not legal advice. Court acceptance varies by court and jurisdiction. Confirm eligibility first.',
+      hoursHeading: 'Match the hours on your order',
+      hoursBody: 'Select the exact number of hours listed on your court order or referral before checking out. The price is $1 per hour for the length you choose. For example, 4 hours = $4 and 8 hours = $8.',
+      formatHeading: 'Self-paced online format',
+      formatBody: 'The Bullying & Cyberbullying Prevention class is self-paced online, anywhere, anytime, in English and Spanish. Lessons cover practical topics such as recognizing bullying and cyberbullying, the effect on the person targeted, and safer ways to respond or get help. You can read or listen on your schedule.',
+      certificateHeading: 'Certificates and refunds',
+      certificateBody: 'After you complete the listed hours, CourtOrdered.me issues a certificate of completion. Court acceptance varies by court and jurisdiction, so confirm with your court, probation officer, or attorney before you enroll. If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.',
+      ctaHeading: 'Open the Bullying & Cyberbullying Prevention course',
+      faqHeading: 'Questions about this bullying and cyberbullying guide',
+      faqs: bullyingFaqsEn,
+    },
+    es: {
+      path: '/es/guias/clase-en-linea-de-prevencion-del-acoso-y-ciberacoso/',
+      title: 'Clase de prevención del acoso y ciberacoso en línea: horas, precio y certificados | CourtOrdered.me',
+      description: 'Una guía práctica de la clase de prevención del acoso y ciberacoso: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      heading: 'Clase de prevención del acoso y ciberacoso en línea: horas, precio y certificados',
+      intro: 'Una guía práctica de la clase de prevención del acoso y ciberacoso: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero.',
+      hoursHeading: 'Haz coincidir las horas de tu orden',
+      hoursBody: 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar. El precio es $1 por hora según la duración que elijas. Por ejemplo, 4 horas = $4 y 8 horas = $8.',
+      formatHeading: 'Formato en línea a tu propio ritmo',
+      formatBody: 'La clase de prevención del acoso y ciberacoso es en línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Las lecciones cubren temas prácticos como reconocer el acoso y el ciberacoso, el efecto en la persona afectada y formas más seguras de responder o pedir ayuda. Puedes leer o escuchar a tu ritmo.',
+      certificateHeading: 'Certificados y reembolsos',
+      certificateBody: 'Cuando completas las horas indicadas, CourtOrdered.me emite un certificado de finalización. La aceptación del tribunal varía según el tribunal y la jurisdicción, así que confirma con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte. Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.',
+      ctaHeading: 'Abrir el curso de prevención del acoso y ciberacoso',
+      faqHeading: 'Preguntas sobre esta guía de prevención del acoso y ciberacoso',
+      faqs: bullyingFaqsEs,
+    },
+  },
+  'guide-vandalism': {
+    topic: 'Vandalism & Property Responsibility',
+    en: {
+      path: '/guides/online-vandalism-class-guide/',
+      title: 'Online Vandalism & Property Responsibility Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      description: 'A practical guide to the Vandalism & Property Responsibility class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      heading: 'Online Vandalism & Property Responsibility Class: How Hours, Pricing & Certificates Work',
+      intro: 'A practical guide to the Vandalism & Property Responsibility class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      disclaimer: 'This page is educational information from an independent provider. It is not legal advice. Court acceptance varies by court and jurisdiction. Confirm eligibility first.',
+      hoursHeading: 'Match the hours on your order',
+      hoursBody: 'Select the exact number of hours listed on your court order or referral before checking out. The price is $1 per hour for the length you choose. For example, 4 hours = $4 and 8 hours = $8.',
+      formatHeading: 'Self-paced online format',
+      formatBody: 'The Vandalism & Property Responsibility class is self-paced online, anywhere, anytime, in English and Spanish. Lessons cover practical topics such as why damaging property harms owners and communities, and how to choose repair and lawful alternatives. You can read or listen on your schedule.',
+      certificateHeading: 'Certificates and refunds',
+      certificateBody: 'After you complete the listed hours, CourtOrdered.me issues a certificate of completion. Court acceptance varies by court and jurisdiction, so confirm with your court, probation officer, or attorney before you enroll. If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.',
+      ctaHeading: 'Open the Vandalism & Property Responsibility course',
+      faqHeading: 'Questions about this vandalism guide',
+      faqs: vandalismFaqsEn,
+    },
+    es: {
+      path: '/es/guias/clase-en-linea-de-vandalismo-y-cuidado-de-la-propiedad/',
+      title: 'Clase de vandalismo y cuidado de la propiedad en línea: horas, precio y certificados | CourtOrdered.me',
+      description: 'Una guía práctica de la clase de vandalismo y cuidado de la propiedad: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      heading: 'Clase de vandalismo y cuidado de la propiedad en línea: horas, precio y certificados',
+      intro: 'Una guía práctica de la clase de vandalismo y cuidado de la propiedad: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero.',
+      hoursHeading: 'Haz coincidir las horas de tu orden',
+      hoursBody: 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar. El precio es $1 por hora según la duración que elijas. Por ejemplo, 4 horas = $4 y 8 horas = $8.',
+      formatHeading: 'Formato en línea a tu propio ritmo',
+      formatBody: 'La clase de vandalismo y cuidado de la propiedad es en línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Las lecciones cubren temas prácticos como el daño que causa deteriorar la propiedad de otras personas y comunidades, y cómo elegir la reparación y alternativas legales. Puedes leer o escuchar a tu ritmo.',
+      certificateHeading: 'Certificados y reembolsos',
+      certificateBody: 'Cuando completas las horas indicadas, CourtOrdered.me emite un certificado de finalización. La aceptación del tribunal varía según el tribunal y la jurisdicción, así que confirma con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte. Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.',
+      ctaHeading: 'Abrir el curso de vandalismo y cuidado de la propiedad',
+      faqHeading: 'Preguntas sobre esta guía de vandalismo',
+      faqs: vandalismFaqsEs,
+    },
+  },
 };
 
 export const guideIds = Object.keys(guidePages);
@@ -605,6 +817,10 @@ export function coursePaths(locale = 'en') {
     stress: es ? '/es/cursos/manejo-del-estres/' : '/courses/stress-management/',
     communication: es ? '/es/cursos/comunicacion-eficaz/' : '/courses/effective-communication/',
     cognitive: es ? '/es/cursos/pensamiento-y-toma-de-decisiones/' : '/courses/cognitive-thinking-and-decision-making/',
+    emotional: es ? '/es/cursos/regulacion-emocional/' : '/courses/emotional-regulation/',
+    accountability: es ? '/es/cursos/responsabilidad-personal-y-decisiones-responsables/' : '/courses/accountability-and-responsible-choices/',
+    bullying: es ? '/es/cursos/prevencion-del-acoso-y-ciberacoso/' : '/courses/bullying-and-cyberbullying-prevention/',
+    vandalism: es ? '/es/cursos/vandalismo-y-cuidado-de-la-propiedad/' : '/courses/vandalism-and-property-responsibility/',
     guides: es ? '/es/guias/' : '/guides/',
   };
 }
@@ -637,6 +853,18 @@ export function guidePathForTopic(topicName, locale = 'en') {
   }
   if (topicName === 'Cognitive Thinking & Decision Making') {
     return es ? guidePages['guide-cognitive'].es.path : guidePages['guide-cognitive'].en.path;
+  }
+  if (topicName === 'Emotional Regulation') {
+    return es ? guidePages['guide-emotional'].es.path : guidePages['guide-emotional'].en.path;
+  }
+  if (topicName === 'Accountability & Responsible Choices') {
+    return es ? guidePages['guide-accountability'].es.path : guidePages['guide-accountability'].en.path;
+  }
+  if (topicName === 'Bullying & Cyberbullying Prevention') {
+    return es ? guidePages['guide-bullying'].es.path : guidePages['guide-bullying'].en.path;
+  }
+  if (topicName === 'Vandalism & Property Responsibility') {
+    return es ? guidePages['guide-vandalism'].es.path : guidePages['guide-vandalism'].en.path;
   }
   return null;
 }
@@ -715,6 +943,34 @@ export function guideCtas(id, locale = 'en') {
       confirmFirst,
     ];
   }
+  if (id === 'guide-emotional') {
+    return [
+      { href: paths.emotional, label: es ? 'Ver el curso de regulación emocional' : 'View the Emotional Regulation course' },
+      { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
+      confirmFirst,
+    ];
+  }
+  if (id === 'guide-accountability') {
+    return [
+      { href: paths.accountability, label: es ? 'Ver el curso de responsabilidad personal y decisiones responsables' : 'View the Accountability & Responsible Choices course' },
+      { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
+      confirmFirst,
+    ];
+  }
+  if (id === 'guide-bullying') {
+    return [
+      { href: paths.bullying, label: es ? 'Ver el curso de prevención del acoso y ciberacoso' : 'View the Bullying & Cyberbullying Prevention course' },
+      { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
+      confirmFirst,
+    ];
+  }
+  if (id === 'guide-vandalism') {
+    return [
+      { href: paths.vandalism, label: es ? 'Ver el curso de vandalismo y cuidado de la propiedad' : 'View the Vandalism & Property Responsibility course' },
+      { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
+      confirmFirst,
+    ];
+  }
   return [
     { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
     { href: paths.anger, label: es ? 'Curso de manejo de la ira' : 'Anger Management course' },
@@ -726,6 +982,10 @@ export function guideCtas(id, locale = 'en') {
     { href: paths.stress, label: es ? 'Curso de manejo del estrés' : 'Stress Management course' },
     { href: paths.communication, label: es ? 'Curso de comunicación eficaz' : 'Effective Communication course' },
     { href: paths.cognitive, label: es ? 'Curso de pensamiento y toma de decisiones' : 'Cognitive Thinking & Decision Making course' },
+    { href: paths.emotional, label: es ? 'Curso de regulación emocional' : 'Emotional Regulation course' },
+    { href: paths.accountability, label: es ? 'Curso de responsabilidad personal y decisiones responsables' : 'Accountability & Responsible Choices course' },
+    { href: paths.bullying, label: es ? 'Curso de prevención del acoso y ciberacoso' : 'Bullying & Cyberbullying Prevention course' },
+    { href: paths.vandalism, label: es ? 'Curso de vandalismo y cuidado de la propiedad' : 'Vandalism & Property Responsibility course' },
   ];
 }
 

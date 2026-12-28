@@ -31,6 +31,14 @@ const STATIC_ROUTES = [
   { id: 'guide-communication', locale: 'es', path: '/es/guias/clase-en-linea-de-comunicacion-eficaz', canonical: '/es/guias/clase-en-linea-de-comunicacion-eficaz/' },
   { id: 'guide-cognitive', locale: 'en', path: '/guides/online-cognitive-thinking-class-guide', canonical: '/guides/online-cognitive-thinking-class-guide/' },
   { id: 'guide-cognitive', locale: 'es', path: '/es/guias/clase-en-linea-de-pensamiento-y-toma-de-decisiones', canonical: '/es/guias/clase-en-linea-de-pensamiento-y-toma-de-decisiones/' },
+  { id: 'guide-emotional', locale: 'en', path: '/guides/online-emotional-regulation-class-guide', canonical: '/guides/online-emotional-regulation-class-guide/' },
+  { id: 'guide-emotional', locale: 'es', path: '/es/guias/clase-en-linea-de-regulacion-emocional', canonical: '/es/guias/clase-en-linea-de-regulacion-emocional/' },
+  { id: 'guide-accountability', locale: 'en', path: '/guides/online-accountability-class-guide', canonical: '/guides/online-accountability-class-guide/' },
+  { id: 'guide-accountability', locale: 'es', path: '/es/guias/clase-en-linea-de-responsabilidad-personal-y-decisiones-responsables', canonical: '/es/guias/clase-en-linea-de-responsabilidad-personal-y-decisiones-responsables/' },
+  { id: 'guide-bullying', locale: 'en', path: '/guides/online-bullying-cyberbullying-class-guide', canonical: '/guides/online-bullying-cyberbullying-class-guide/' },
+  { id: 'guide-bullying', locale: 'es', path: '/es/guias/clase-en-linea-de-prevencion-del-acoso-y-ciberacoso', canonical: '/es/guias/clase-en-linea-de-prevencion-del-acoso-y-ciberacoso/' },
+  { id: 'guide-vandalism', locale: 'en', path: '/guides/online-vandalism-class-guide', canonical: '/guides/online-vandalism-class-guide/' },
+  { id: 'guide-vandalism', locale: 'es', path: '/es/guias/clase-en-linea-de-vandalismo-y-cuidado-de-la-propiedad', canonical: '/es/guias/clase-en-linea-de-vandalismo-y-cuidado-de-la-propiedad/' },
   { id: 'faq', locale: 'en', path: '/faq', canonical: '/faq/' },
   { id: 'faq', locale: 'es', path: '/es/preguntas-frecuentes', canonical: '/es/preguntas-frecuentes/' },
   { id: 'about', locale: 'en', path: '/about', canonical: '/about/' },
@@ -48,7 +56,7 @@ const STATIC_ROUTES = [
   { id: 'reset-password', locale: 'en', path: '/reset-password', canonical: '/reset-password' },
 ];
 
-const PAIRED_IDS = ['home', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'faq', 'about', 'refunds', 'privacy', 'terms', 'accessibility'];
+const PAIRED_IDS = ['home', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'guide-emotional', 'guide-accountability', 'guide-bullying', 'guide-vandalism', 'faq', 'about', 'refunds', 'privacy', 'terms', 'accessibility'];
 
 export function normalizePath(pathname) {
   const raw = String(pathname || '/').split('?')[0].split('#')[0] || '/';
