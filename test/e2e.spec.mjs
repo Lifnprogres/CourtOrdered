@@ -388,7 +388,7 @@ function ldBlocks(html) {
 
 test('crawlable pages expose semantic HTML, hreflang, and sellable-only schema', async ({ request }) => {
   const forbidden = /court-approved|accepted by all courts|guaranteed acceptance|money-back guarantee/i;
-  const pages = ['/', '/es/', '/courses/anger-management/', '/es/cursos/manejo-de-la-ira/', '/faq/', '/es/preguntas-frecuentes/', '/about/', '/refunds/', '/terms/', '/privacy/', '/guides/', '/es/guias/', '/guides/how-to-confirm-court-acceptance/', '/guides/online-anger-management-class-guide/', '/guides/online-theft-shoplifting-class-guide/'];
+  const pages = ['/', '/es/', '/courses/anger-management/', '/es/cursos/manejo-de-la-ira/', '/faq/', '/es/preguntas-frecuentes/', '/about/', '/refunds/', '/terms/', '/privacy/', '/guides/', '/es/guias/', '/guides/how-to-confirm-court-acceptance/', '/guides/online-anger-management-class-guide/', '/guides/online-theft-shoplifting-class-guide/', '/guides/online-conflict-resolution-class-guide/', '/es/guias/clase-en-linea-de-resolucion-de-conflictos/', '/guides/online-impulse-control-class-guide/', '/es/guias/clase-en-linea-de-control-de-impulsos/', '/guides/online-victim-impact-awareness-class-guide/', '/es/guias/clase-en-linea-de-concientizacion-sobre-el-impacto-en-las-victimas/'];
   const seen = new Set();
   for (const path of pages) {
     const response = await request.get(path);
@@ -456,6 +456,12 @@ test('crawlable pages expose semantic HTML, hreflang, and sellable-only schema',
   expect(xml).toContain('https://courtordered.me/guides/how-to-confirm-court-acceptance/');
   expect(xml).toContain('https://courtordered.me/guides/online-anger-management-class-guide/');
   expect(xml).toContain('https://courtordered.me/guides/online-theft-shoplifting-class-guide/');
+  expect(xml).toContain('https://courtordered.me/guides/online-conflict-resolution-class-guide/');
+  expect(xml).toContain('https://courtordered.me/es/guias/clase-en-linea-de-resolucion-de-conflictos/');
+  expect(xml).toContain('https://courtordered.me/guides/online-impulse-control-class-guide/');
+  expect(xml).toContain('https://courtordered.me/es/guias/clase-en-linea-de-control-de-impulsos/');
+  expect(xml).toContain('https://courtordered.me/guides/online-victim-impact-awareness-class-guide/');
+  expect(xml).toContain('https://courtordered.me/es/guias/clase-en-linea-de-concientizacion-sobre-el-impacto-en-las-victimas/');
   const confirmHtml = await (await request.get('/guides/how-to-confirm-court-acceptance/')).text();
   const confirmLd = ldBlocks(confirmHtml);
   expect(confirmLd.some(block => block['@type'] === 'Article')).toBe(true);
@@ -1278,9 +1284,25 @@ test('guides hub links to courses and a guide opens the matching class', async (
   await expect(page.getByRole('heading', { name: 'Guías de clases judiciales en línea' })).toBeVisible();
   await page.goto('/guides/online-theft-shoplifting-class-guide/');
   await expect(page.getByRole('link', { name: 'View the Theft & Shoplifting Awareness course' })).toHaveAttribute('href', '/courses/theft-and-shoplifting-awareness/');
+  await page.goto('/guides/');
+  await expect(page.getByRole('link', { name: 'Conflict Resolution course' })).toHaveAttribute('href', '/courses/conflict-resolution/');
+  await expect(page.getByRole('link', { name: 'Impulse Control course' })).toHaveAttribute('href', '/courses/impulse-control/');
+  await expect(page.getByRole('link', { name: 'Victim Impact Awareness course' })).toHaveAttribute('href', '/courses/victim-impact-awareness/');
+  await page.getByRole('link', { name: 'Online Conflict Resolution Class: How Hours, Pricing & Certificates Work' }).click();
+  await expect(page).toHaveURL(/\/guides\/online-conflict-resolution-class-guide\/$/);
+  await expect(page.locator('main#main-content')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'View the Conflict Resolution course' })).toHaveAttribute('href', '/courses/conflict-resolution/');
+  await page.goto('/guides/online-impulse-control-class-guide/');
+  await expect(page.getByRole('link', { name: 'View the Impulse Control course' })).toHaveAttribute('href', '/courses/impulse-control/');
+  await page.goto('/es/guias/clase-en-linea-de-concientizacion-sobre-el-impacto-en-las-victimas/');
+  await expect(page.getByRole('heading', { name: 'Clase de concientización sobre el impacto en las víctimas en línea: horas, precio y certificados' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ver el curso de concientización sobre el impacto en las víctimas' })).toHaveAttribute('href', '/es/cursos/concientizacion-sobre-el-impacto-en-las-victimas/');
   await page.goto('/courses/anger-management/');
   await expect(page.getByRole('link', { name: 'Before you enroll: read our guide' })).toHaveAttribute('href', '/guides/online-anger-management-class-guide/');
   await page.goto('/guides/how-to-confirm-court-acceptance/');
+  await page.getByRole('link', { name: 'Skip to main content' }).press('Enter');
+  await expect(page.locator('main#main-content')).toBeFocused();
+  await page.goto('/guides/online-victim-impact-awareness-class-guide/');
   await page.getByRole('link', { name: 'Skip to main content' }).press('Enter');
   await expect(page.locator('main#main-content')).toBeFocused();
 });

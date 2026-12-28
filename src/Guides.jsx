@@ -38,6 +38,9 @@ export function GuidesIndexPage({ locale = 'en', onNavigate }) {
         <GuideLink href={paths.courses} onNavigate={onNavigate}>{copy.allCourses}</GuideLink>
         <GuideLink href={paths.anger} onNavigate={onNavigate}>{copy.angerCourse}</GuideLink>
         <GuideLink href={paths.theft} onNavigate={onNavigate}>{copy.theftCourse}</GuideLink>
+        <GuideLink href={paths.conflict} onNavigate={onNavigate}>{copy.conflictCourse}</GuideLink>
+        <GuideLink href={paths.impulse} onNavigate={onNavigate}>{copy.impulseCourse}</GuideLink>
+        <GuideLink href={paths.victim} onNavigate={onNavigate}>{copy.victimCourse}</GuideLink>
       </p>
     </section>
   </main>;
