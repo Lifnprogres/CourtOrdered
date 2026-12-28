@@ -14,6 +14,7 @@ import { regulatedDisplayLabel } from './eligibility.mjs';
 import { storeText } from './store-language.js';
 import StorefrontSections from './design/storefront/StorefrontSections.jsx';
 import { isWithdrawnCourse } from './unsellable-courses.mjs';
+import { hourMatchPrompt, topicOverview } from './topic-overviews.mjs';
 
 const refundPath = locale => locale === 'es' ? '/es/terminos/#refunds' : '/terms#refunds';
 
@@ -154,11 +155,10 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
   const highHours = durations.length ? Math.max(...durations) : null;
   const selectedPlanned = selected.planned || selected.status === 'planned';
   const durationScroll = useScrollTrack();
-  const courseOverview = topic.name === 'Anger Management'
-    ? (locale === 'es'
-      ? 'Este curso cubre habilidades prácticas para reconocer desencadenantes, manejar respuestas emocionales y comunicarse mejor bajo presión. Incluye lecturas o audios breves, participación cronometrada y preguntas de conocimiento.'
-      : 'This course covers practical skills for recognizing triggers, managing emotional responses, and communicating more effectively under stress. Lessons include short readings or audio, timed engagement, and brief knowledge checks.')
-    : (selectedPlanned ? plannedBlurb(selected, locale) : (locale === 'es' ? (selected.descriptionEs || '') : selected.description));
+  const overview = topicOverview(topic.name, locale);
+  const courseOverview = overview
+    || (selectedPlanned ? plannedBlurb(selected, locale) : (locale === 'es' ? (selected.descriptionEs || '') : selected.description));
+  const matchHours = hourMatchPrompt(locale);
   return <div>
     <section className="cat-hero"><div className="cat-hero-inner"><div>
       <h1 className="cat-hero-title" id="topic-title" tabIndex={-1}>{topic.label}</h1>
@@ -168,7 +168,8 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
       <h2 id="duration-label">{t("Choose your course length")}</h2>
       <ScrollButtons canLeft={durationScroll.canLeft} canRight={durationScroll.canRight} scrollByPage={durationScroll.scrollByPage} leftLabel={t('Scroll course lengths left')} rightLabel={t('Scroll course lengths right')} />
     </div>
-    <div className="duration-track" id="duration-options" role="group" aria-labelledby="duration-label" ref={durationScroll.track}>
+    <p className="hour-match-prompt" id="hour-match-prompt">{matchHours}</p>
+    <div className="duration-track" id="duration-options" role="group" aria-labelledby="duration-label" aria-describedby="hour-match-prompt" ref={durationScroll.track}>
       {choices.map(course => {
         const hoursName = course.demo ? t("Demo") : course.hours ? `${course.hours} ${locale === 'es' ? (course.hours === 1 ? 'hora' : 'horas') : (course.hours === 1 ? 'hour' : 'hours')}` : t("Hours pending");
         const blockedName = stateBlocked(course) && courtOrderState ? blockedCourseLine(courtOrderState, locale) : '';
@@ -195,6 +196,7 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
     </div>
     {selectedBlocked && <p className="course-state-block" role="status">{blockedCourseLine(courtOrderState, locale)}</p>}
     {isPurchasable(selected) && !selectedBlocked && <div className="enroll-actions">
+      {!selected.demo && <p className="hour-match-prompt">{matchHours}</p>}
       {!selected.demo && <p>{t("Confirm that your court accepts the specific course before you enroll.")}</p>}
       {selected.demo && <button className="btn-primary" onClick={() => checkout(selected, 'demo')}>{t("Try demo")}</button>}
       {!selected.demo && <div className="payment-methods" role="group" aria-label={locale === 'es' ? 'Métodos de pago' : 'Payment methods'}>

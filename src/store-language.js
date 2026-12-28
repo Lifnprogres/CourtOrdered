@@ -45,6 +45,7 @@ const spanish = {
   "If your certificate is rejected, you can request a refund.": "Si rechazan tu certificado, puedes solicitar un reembolso.",
   "← All course topics": "← Todos los temas",
   "Choose your course length": "Elige la duración del curso",
+  "Select the exact number of hours listed on your court order or referral before checking out.": "Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar.",
   "Scroll course lengths left": "Desplazar las duraciones a la izquierda",
   "Scroll course lengths right": "Desplazar las duraciones a la derecha",
   "Demo": "Demostración",

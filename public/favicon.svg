@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="CourtOrdered.me">
+  <rect width="64" height="64" rx="12" fill="#12263a"/>
+  <g fill="none" stroke="#f1c374" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M32 12v36"/>
+    <path d="M18 20h28"/>
+    <path d="M18 20 12 34h12z"/>
+    <path d="M46 20 40 34h12z"/>
+    <path d="M24 48h16"/>
+  </g>
+</svg>

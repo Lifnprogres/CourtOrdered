@@ -178,6 +178,12 @@ test('refund wording follows the terms conditions', () => {
   assert.match(storefront, /availableTopics = ordered\.filter\(topicIsOffered\)/);
   assert.match(storefront, /recommendations = availableTopics\.filter\(topic =>\s*topic\.courses\.some\(course => course\.sellable === true && !course\.demo && !isWithdrawnCourse\(course\.id\)\)/);
   assert.match(storefront, /Scroll course lengths left/);
+  assert.match(storefront, /hourMatchPrompt/);
+  assert.match(storefront, /topicOverview/);
+  assert.match(fs.readFileSync(path.join(root, 'src/topic-overviews.mjs'), 'utf8'), /Theft & Shoplifting Awareness/);
+  assert.match(fs.readFileSync(path.join(root, 'src/public-seo.mjs'), 'utf8'), /og-share\.png/);
+  assert.match(fs.readFileSync(path.join(root, 'src/public-seo.mjs'), 'utf8'), /summary_large_image/);
+  assert.match(fs.readFileSync(path.join(root, 'src/public-seo.mjs'), 'utf8'), /SITEMAP_LASTMOD/);
   assert.match(storefront, /100% veteran-owned/);
   assert.match(storefront, /donate a portion of profits to legal defense for people in need/);
   assert.match(storefront, /refundSummaryEn/);

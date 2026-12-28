@@ -254,6 +254,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid #0d7377; outline-offs
 .trust-refund { margin: 0; color: #334155; font-size: 14px; max-width: 72ch; }
 .trust-refund a { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .duration-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hour-match-prompt { margin: 0 0 16px; padding: 12px 14px; border: 1px solid #d7e1e8; border-radius: 12px; background: #f6f8fa; color: #192637; font-size: 15px; line-height: 1.45; }
+.enroll-actions .hour-match-prompt { margin: 0; }
 .duration-track .duration-card { flex: 0 0 168px; min-height: 128px; padding: 16px; }
 .duration-track .dur-hours { font-size: 22px; line-height: 1.15; }
 .duration-track .dur-price { display: block; margin-top: 10px; font-size: 18px; font-weight: 800; color: #12263a; }
@@ -264,10 +266,30 @@ button:focus-visible, a:focus-visible { outline: 2px solid #0d7377; outline-offs
 @media (max-width: 900px) {
   .trust-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@media (max-width: 720px) {
+  .catalog-topic .duration-header .carousel-arrows { display: none; }
+  .catalog-topic .duration-track {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    overflow: visible;
+    scroll-snap-type: none;
+    padding-bottom: 8px;
+  }
+  .catalog-topic .duration-track .duration-card {
+    flex: none;
+    width: auto;
+    min-width: 0;
+    min-height: 92px;
+    padding: 14px 12px;
+    border-radius: 16px;
+  }
+  .catalog-topic .duration-track .dur-hours { font-size: 18px; }
+  .catalog-topic .duration-track .dur-price { margin-top: 6px; font-size: 16px; }
+}
 @media (max-width: 640px) {
   .carousel-arrows { display: flex; }
   .trust-grid { grid-template-columns: 1fr; }
-  .duration-track .duration-card { flex-basis: 46%; min-height: 120px; }
 }
 .enroll-actions p { margin: 0; font-size: .875rem; }
 .hero-art-card .btn-secondary { align-self: flex-start; margin-top: 1rem; }

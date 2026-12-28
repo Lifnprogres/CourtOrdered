@@ -2,6 +2,7 @@ import { regulatedDisplayLabel } from './eligibility.mjs';
 import { faqFor } from './faq-copy.mjs';
 import { aboutEn, aboutEs, acceptanceEn, acceptanceEs, refundParagraphEn, refundParagraphEs } from './public-copy.mjs';
 import { educationNotice } from './education-notices.mjs';
+import { hourMatchPrompt, topicOverview } from './topic-overviews.mjs';
 import { policyCopy } from './policy-copy.mjs';
 import { renderStatusFragment } from './status-pages.mjs';
 import {
@@ -126,14 +127,16 @@ export function pageMeta(route) {
   }
   if (route.id === 'topic' && topic) {
     const span = rangeLabel(topic);
+    const overview = topicOverview(topic.name, route.locale);
+    const overviewLead = overview ? overview.split('. ')[0] + '.' : '';
     return es
       ? {
         title: `Curso de ${topicName} en línea — $1 por hora | CourtOrdered.me`,
-        description: `Toma un curso de ${topicName} en línea a tu ritmo por $1 por hora. Elige una duración publicada (${span} horas). Confirma con tu tribunal o autoridad supervisora que lo acepta antes de inscribirte.`,
+        description: `Toma un curso de ${topicName} en línea a tu ritmo por $1 por hora. Elige una duración publicada (${span} horas). ${overviewLead} Confirma con tu tribunal o autoridad supervisora que lo acepta antes de inscribirte.`.replace(/\s+/g, ' ').trim(),
       }
       : {
         title: `${topicName} Online Course — $1/Hour, Self-Paced | CourtOrdered.me`,
-        description: `Take a self-paced ${topicName} course online at $1 per hour. Choose a listed length (${span} hours). Confirm with your court or supervising authority that it is accepted before you enroll.`,
+        description: `Take a self-paced ${topicName} course online at $1 per hour. Choose a listed length (${span} hours). ${overviewLead} Confirm with your court or supervising authority that it is accepted before you enroll.`.replace(/\s+/g, ' ').trim(),
       };
   }
   const pages = es
@@ -435,8 +438,9 @@ function renderPage(route, catalog = []) {
   if (route.id === 'topic' && route.topic) {
     const name = es ? route.topic.labelEs : route.topic.labelEn;
     const notice = educationNotice(route.topic.name, route.locale);
+    const overview = topicOverview(route.topic.name, route.locale);
     const coursesHref = es ? '/es/cursos/' : '/courses/';
-    return `${nav}<main><p><a href="${coursesHref}">${es ? '← Todos los temas' : '← All course topics'}</a></p><h1>${escapeHtml(name)}</h1><p>${escapeHtml(acceptance)}</p>${notice ? `<aside class="education-notice"><p>${escapeHtml(notice)}</p></aside>` : ''}<section>${lengthPriceTable(route.topic, route.locale)}<p>${es ? 'El precio publicado es $1 por hora. CourtOrdered.me es un proveedor educativo independiente.' : 'The listed price is $1 per hour. CourtOrdered.me is an independent education provider.'}</p></section></main>`;
+    return `${nav}<main><p><a href="${coursesHref}">${es ? '← Todos los temas' : '← All course topics'}</a></p><h1>${escapeHtml(name)}</h1><p>${escapeHtml(acceptance)}</p>${notice ? `<aside class="education-notice"><p>${escapeHtml(notice)}</p></aside>` : ''}${overview ? `<p>${escapeHtml(overview)}</p>` : ''}<p>${escapeHtml(hourMatchPrompt(route.locale))}</p><section>${lengthPriceTable(route.topic, route.locale)}<p>${es ? 'El precio publicado es $1 por hora. CourtOrdered.me es un proveedor educativo independiente.' : 'The listed price is $1 per hour. CourtOrdered.me is an independent education provider.'}</p></section></main>`;
   }
   if (route.id === 'faq') {
     const pairs = faqFor(route.locale, catalog);
@@ -487,14 +491,17 @@ function headTags(route, meta, catalog = []) {
   tags.push(`<meta property="og:title" content="${escapeHtml(meta.title)}" data-seo="og">`);
   tags.push(`<meta property="og:description" content="${escapeHtml(meta.description)}" data-seo="og">`);
   tags.push(`<meta property="og:locale" content="${route.locale === 'es' ? 'es_ES' : 'en_US'}" data-seo="og">`);
-  tags.push('<meta property="og:image" content="https://courtordered.me/icon-512.png" data-seo="og">');
-  tags.push('<meta property="og:image:alt" content="CourtOrdered.me" data-seo="og">');
-  tags.push('<meta property="og:image:width" content="512" data-seo="og">');
-  tags.push('<meta property="og:image:height" content="512" data-seo="og">');
-  tags.push('<meta name="twitter:card" content="summary" data-seo="twitter">');
+  tags.push('<link rel="icon" href="/favicon.svg" type="image/svg+xml" data-seo="icon">');
+  tags.push('<link rel="icon" href="/favicon.ico" sizes="any" data-seo="icon">');
+  tags.push('<link rel="apple-touch-icon" href="/icon-192.png" data-seo="icon">');
+  tags.push('<meta property="og:image" content="https://courtordered.me/og-share.png" data-seo="og">');
+  tags.push('<meta property="og:image:alt" content="CourtOrdered.me — Self-Paced Online Courses · $1/Hour · 100% Veteran-Owned" data-seo="og">');
+  tags.push('<meta property="og:image:width" content="1200" data-seo="og">');
+  tags.push('<meta property="og:image:height" content="630" data-seo="og">');
+  tags.push('<meta name="twitter:card" content="summary_large_image" data-seo="twitter">');
   tags.push(`<meta name="twitter:title" content="${escapeHtml(meta.title)}" data-seo="twitter">`);
   tags.push(`<meta name="twitter:description" content="${escapeHtml(meta.description)}" data-seo="twitter">`);
-  tags.push('<meta name="twitter:image" content="https://courtordered.me/icon-512.png" data-seo="twitter">');
+  tags.push('<meta name="twitter:image" content="https://courtordered.me/og-share.png" data-seo="twitter">');
   for (const block of jsonLdBlocks(route, catalog)) tags.push(jsonScript(block));
   return tags.join('');
 }
@@ -573,6 +580,8 @@ export function renderRobots() {
   return 'User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /forgot-password\nDisallow: /reset-password\nSitemap: https://courtordered.me/sitemap.xml\n';
 }
 
+export const SITEMAP_LASTMOD = '2026-12-28';
+
 export function renderSitemap(catalog = []) {
   const urls = sitemapPairs(catalog).flatMap(pair => [pair.en, pair.es].map(loc => ({ loc, pair })));
   const body = urls.map(({ loc, pair }) => {
@@ -581,7 +590,7 @@ export function renderSitemap(catalog = []) {
       `    <xhtml:link rel="alternate" hreflang="es" href="${escapeXml(absoluteUrl(pair.es))}"/>`,
       `    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(absoluteUrl(pair.en))}"/>`,
     ].join('\n');
-    return `  <url>\n    <loc>${escapeXml(absoluteUrl(loc))}</loc>\n${links}\n  </url>`;
+    return `  <url>\n    <loc>${escapeXml(absoluteUrl(loc))}</loc>\n    <lastmod>${SITEMAP_LASTMOD}</lastmod>\n${links}\n  </url>`;
   }).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${body}\n</urlset>\n`;
 }
