@@ -388,7 +388,7 @@ function ldBlocks(html) {
 
 test('crawlable pages expose semantic HTML, hreflang, and sellable-only schema', async ({ request }) => {
   const forbidden = /court-approved|accepted by all courts|guaranteed acceptance|money-back guarantee/i;
-  const pages = ['/', '/es/', '/courses/anger-management/', '/es/cursos/manejo-de-la-ira/', '/faq/', '/es/preguntas-frecuentes/', '/about/', '/refunds/', '/terms/', '/privacy/', '/guides/', '/es/guias/', '/guides/how-to-confirm-court-acceptance/', '/guides/online-anger-management-class-guide/', '/guides/online-theft-shoplifting-class-guide/', '/guides/online-conflict-resolution-class-guide/', '/es/guias/clase-en-linea-de-resolucion-de-conflictos/', '/guides/online-impulse-control-class-guide/', '/es/guias/clase-en-linea-de-control-de-impulsos/', '/guides/online-victim-impact-awareness-class-guide/', '/es/guias/clase-en-linea-de-concientizacion-sobre-el-impacto-en-las-victimas/', '/guides/online-life-skills-class-guide/', '/es/guias/clase-en-linea-de-habilidades-para-la-vida/', '/guides/online-stress-management-class-guide/', '/es/guias/clase-en-linea-de-manejo-del-estres/', '/guides/online-effective-communication-class-guide/', '/es/guias/clase-en-linea-de-comunicacion-eficaz/', '/guides/online-cognitive-thinking-class-guide/', '/es/guias/clase-en-linea-de-pensamiento-y-toma-de-decisiones/', '/guides/online-emotional-regulation-class-guide/', '/es/guias/clase-en-linea-de-regulacion-emocional/', '/guides/online-accountability-class-guide/', '/es/guias/clase-en-linea-de-responsabilidad-personal-y-decisiones-responsables/', '/guides/online-bullying-cyberbullying-class-guide/', '/es/guias/clase-en-linea-de-prevencion-del-acoso-y-ciberacoso/', '/guides/online-vandalism-class-guide/', '/es/guias/clase-en-linea-de-vandalismo-y-cuidado-de-la-propiedad/'];
+  const pages = ['/', '/es/', '/courses/anger-management/', '/es/cursos/manejo-de-la-ira/', '/faq/', '/es/preguntas-frecuentes/', '/about/', '/refunds/', '/terms/', '/privacy/', '/guides/', '/es/guias/', '/guides/how-to-confirm-court-acceptance/', '/guides/online-anger-management-class-guide/', '/guides/online-theft-shoplifting-class-guide/', '/guides/online-conflict-resolution-class-guide/', '/es/guias/clase-en-linea-de-resolucion-de-conflictos/', '/guides/online-impulse-control-class-guide/', '/es/guias/clase-en-linea-de-control-de-impulsos/', '/guides/online-victim-impact-awareness-class-guide/', '/es/guias/clase-en-linea-de-concientizacion-sobre-el-impacto-en-las-victimas/', '/guides/online-life-skills-class-guide/', '/es/guias/clase-en-linea-de-habilidades-para-la-vida/', '/guides/online-stress-management-class-guide/', '/es/guias/clase-en-linea-de-manejo-del-estres/', '/guides/online-effective-communication-class-guide/', '/es/guias/clase-en-linea-de-comunicacion-eficaz/', '/guides/online-cognitive-thinking-class-guide/', '/es/guias/clase-en-linea-de-pensamiento-y-toma-de-decisiones/', '/guides/online-emotional-regulation-class-guide/', '/es/guias/clase-en-linea-de-regulacion-emocional/', '/guides/online-accountability-class-guide/', '/es/guias/clase-en-linea-de-responsabilidad-personal-y-decisiones-responsables/', '/guides/online-bullying-cyberbullying-class-guide/', '/es/guias/clase-en-linea-de-prevencion-del-acoso-y-ciberacoso/', '/guides/online-vandalism-class-guide/', '/es/guias/clase-en-linea-de-vandalismo-y-cuidado-de-la-propiedad/', '/guides/online-gambling-awareness-class-guide/', '/es/guias/clase-en-linea-de-concientizacion-sobre-los-juegos-de-azar/', '/guides/online-social-media-digital-responsibility-class-guide/', '/es/guias/clase-en-linea-de-redes-sociales-y-responsabilidad-digital/', '/guides/online-truancy-school-attendance-class-guide/', '/es/guias/clase-en-linea-de-ausentismo-y-asistencia-escolar/'];
   const seen = new Set();
   for (const path of pages) {
     const response = await request.get(path);
@@ -478,6 +478,12 @@ test('crawlable pages expose semantic HTML, hreflang, and sellable-only schema',
   expect(xml).toContain('https://courtordered.me/es/guias/clase-en-linea-de-prevencion-del-acoso-y-ciberacoso/');
   expect(xml).toContain('https://courtordered.me/guides/online-vandalism-class-guide/');
   expect(xml).toContain('https://courtordered.me/es/guias/clase-en-linea-de-vandalismo-y-cuidado-de-la-propiedad/');
+  expect(xml).toContain('https://courtordered.me/guides/online-gambling-awareness-class-guide/');
+  expect(xml).toContain('https://courtordered.me/es/guias/clase-en-linea-de-concientizacion-sobre-los-juegos-de-azar/');
+  expect(xml).toContain('https://courtordered.me/guides/online-social-media-digital-responsibility-class-guide/');
+  expect(xml).toContain('https://courtordered.me/es/guias/clase-en-linea-de-redes-sociales-y-responsabilidad-digital/');
+  expect(xml).toContain('https://courtordered.me/guides/online-truancy-school-attendance-class-guide/');
+  expect(xml).toContain('https://courtordered.me/es/guias/clase-en-linea-de-ausentismo-y-asistencia-escolar/');
   const confirmHtml = await (await request.get('/guides/how-to-confirm-court-acceptance/')).text();
   const confirmLd = ldBlocks(confirmHtml);
   expect(confirmLd.some(block => block['@type'] === 'Article')).toBe(true);
@@ -1312,6 +1318,9 @@ test('guides hub links to courses and a guide opens the matching class', async (
   await expect(page.getByRole('link', { name: 'Accountability & Responsible Choices course' })).toHaveAttribute('href', '/courses/accountability-and-responsible-choices/');
   await expect(page.getByRole('link', { name: 'Bullying & Cyberbullying Prevention course' })).toHaveAttribute('href', '/courses/bullying-and-cyberbullying-prevention/');
   await expect(page.getByRole('link', { name: 'Vandalism & Property Responsibility course' })).toHaveAttribute('href', '/courses/vandalism-and-property-responsibility/');
+  await expect(page.getByRole('link', { name: 'Gambling Awareness course' })).toHaveAttribute('href', '/courses/gambling-awareness/');
+  await expect(page.getByRole('link', { name: 'Social Media & Digital Responsibility course' })).toHaveAttribute('href', '/courses/social-media-and-digital-responsibility/');
+  await expect(page.getByRole('link', { name: 'Truancy & School Attendance course' })).toHaveAttribute('href', '/courses/truancy-and-school-attendance/');
   await page.getByRole('link', { name: 'Online Conflict Resolution Class: How Hours, Pricing & Certificates Work' }).click();
   await expect(page).toHaveURL(/\/guides\/online-conflict-resolution-class-guide\/$/);
   await expect(page.locator('main#main-content')).toHaveCount(1);
@@ -1351,6 +1360,16 @@ test('guides hub links to courses and a guide opens the matching class', async (
   await expect(page.getByRole('heading', { name: 'Clase de vandalismo y cuidado de la propiedad en línea: horas, precio y certificados' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Ver el curso de vandalismo y cuidado de la propiedad' })).toHaveAttribute('href', '/es/cursos/vandalismo-y-cuidado-de-la-propiedad/');
   await page.goto('/guides/online-vandalism-class-guide/');
+  await page.getByRole('link', { name: 'Skip to main content' }).press('Enter');
+  await expect(page.locator('main#main-content')).toBeFocused();
+  await page.goto('/guides/online-gambling-awareness-class-guide/');
+  await expect(page.getByRole('link', { name: 'View the Gambling Awareness course' })).toHaveAttribute('href', '/courses/gambling-awareness/');
+  await page.goto('/guides/online-social-media-digital-responsibility-class-guide/');
+  await expect(page.getByRole('link', { name: 'View the Social Media & Digital Responsibility course' })).toHaveAttribute('href', '/courses/social-media-and-digital-responsibility/');
+  await page.goto('/es/guias/clase-en-linea-de-ausentismo-y-asistencia-escolar/');
+  await expect(page.getByRole('heading', { name: 'Clase de ausentismo y asistencia escolar en línea: horas, precio y certificados' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ver el curso de ausentismo y asistencia escolar' })).toHaveAttribute('href', '/es/cursos/ausentismo-y-asistencia-escolar/');
+  await page.goto('/guides/online-truancy-school-attendance-class-guide/');
   await page.getByRole('link', { name: 'Skip to main content' }).press('Enter');
   await expect(page.locator('main#main-content')).toBeFocused();
 });
