@@ -388,7 +388,7 @@ function ldBlocks(html) {
 
 test('crawlable pages expose semantic HTML, hreflang, and sellable-only schema', async ({ request }) => {
   const forbidden = /court-approved|accepted by all courts|guaranteed acceptance|money-back guarantee/i;
-  const pages = ['/', '/es/', '/courses/anger-management/', '/es/cursos/manejo-de-la-ira/', '/faq/', '/es/preguntas-frecuentes/', '/about/', '/refunds/', '/terms/', '/privacy/', '/guides/', '/es/guias/', '/guides/how-to-confirm-court-acceptance/', '/guides/online-anger-management-class-guide/', '/guides/online-theft-shoplifting-class-guide/', '/guides/online-conflict-resolution-class-guide/', '/es/guias/clase-en-linea-de-resolucion-de-conflictos/', '/guides/online-impulse-control-class-guide/', '/es/guias/clase-en-linea-de-control-de-impulsos/', '/guides/online-victim-impact-awareness-class-guide/', '/es/guias/clase-en-linea-de-concientizacion-sobre-el-impacto-en-las-victimas/'];
+  const pages = ['/', '/es/', '/courses/anger-management/', '/es/cursos/manejo-de-la-ira/', '/faq/', '/es/preguntas-frecuentes/', '/about/', '/refunds/', '/terms/', '/privacy/', '/guides/', '/es/guias/', '/guides/how-to-confirm-court-acceptance/', '/guides/online-anger-management-class-guide/', '/guides/online-theft-shoplifting-class-guide/', '/guides/online-conflict-resolution-class-guide/', '/es/guias/clase-en-linea-de-resolucion-de-conflictos/', '/guides/online-impulse-control-class-guide/', '/es/guias/clase-en-linea-de-control-de-impulsos/', '/guides/online-victim-impact-awareness-class-guide/', '/es/guias/clase-en-linea-de-concientizacion-sobre-el-impacto-en-las-victimas/', '/guides/online-life-skills-class-guide/', '/es/guias/clase-en-linea-de-habilidades-para-la-vida/', '/guides/online-stress-management-class-guide/', '/es/guias/clase-en-linea-de-manejo-del-estres/', '/guides/online-effective-communication-class-guide/', '/es/guias/clase-en-linea-de-comunicacion-eficaz/', '/guides/online-cognitive-thinking-class-guide/', '/es/guias/clase-en-linea-de-pensamiento-y-toma-de-decisiones/'];
   const seen = new Set();
   for (const path of pages) {
     const response = await request.get(path);
@@ -462,6 +462,14 @@ test('crawlable pages expose semantic HTML, hreflang, and sellable-only schema',
   expect(xml).toContain('https://courtordered.me/es/guias/clase-en-linea-de-control-de-impulsos/');
   expect(xml).toContain('https://courtordered.me/guides/online-victim-impact-awareness-class-guide/');
   expect(xml).toContain('https://courtordered.me/es/guias/clase-en-linea-de-concientizacion-sobre-el-impacto-en-las-victimas/');
+  expect(xml).toContain('https://courtordered.me/guides/online-life-skills-class-guide/');
+  expect(xml).toContain('https://courtordered.me/es/guias/clase-en-linea-de-habilidades-para-la-vida/');
+  expect(xml).toContain('https://courtordered.me/guides/online-stress-management-class-guide/');
+  expect(xml).toContain('https://courtordered.me/es/guias/clase-en-linea-de-manejo-del-estres/');
+  expect(xml).toContain('https://courtordered.me/guides/online-effective-communication-class-guide/');
+  expect(xml).toContain('https://courtordered.me/es/guias/clase-en-linea-de-comunicacion-eficaz/');
+  expect(xml).toContain('https://courtordered.me/guides/online-cognitive-thinking-class-guide/');
+  expect(xml).toContain('https://courtordered.me/es/guias/clase-en-linea-de-pensamiento-y-toma-de-decisiones/');
   const confirmHtml = await (await request.get('/guides/how-to-confirm-court-acceptance/')).text();
   const confirmLd = ldBlocks(confirmHtml);
   expect(confirmLd.some(block => block['@type'] === 'Article')).toBe(true);
@@ -1288,6 +1296,10 @@ test('guides hub links to courses and a guide opens the matching class', async (
   await expect(page.getByRole('link', { name: 'Conflict Resolution course' })).toHaveAttribute('href', '/courses/conflict-resolution/');
   await expect(page.getByRole('link', { name: 'Impulse Control course' })).toHaveAttribute('href', '/courses/impulse-control/');
   await expect(page.getByRole('link', { name: 'Victim Impact Awareness course' })).toHaveAttribute('href', '/courses/victim-impact-awareness/');
+  await expect(page.getByRole('link', { name: 'Life Skills course' })).toHaveAttribute('href', '/courses/life-skills/');
+  await expect(page.getByRole('link', { name: 'Stress Management course' })).toHaveAttribute('href', '/courses/stress-management/');
+  await expect(page.getByRole('link', { name: 'Effective Communication course' })).toHaveAttribute('href', '/courses/effective-communication/');
+  await expect(page.getByRole('link', { name: 'Cognitive Thinking & Decision Making course' })).toHaveAttribute('href', '/courses/cognitive-thinking-and-decision-making/');
   await page.getByRole('link', { name: 'Online Conflict Resolution Class: How Hours, Pricing & Certificates Work' }).click();
   await expect(page).toHaveURL(/\/guides\/online-conflict-resolution-class-guide\/$/);
   await expect(page.locator('main#main-content')).toHaveCount(1);
@@ -1303,6 +1315,18 @@ test('guides hub links to courses and a guide opens the matching class', async (
   await page.getByRole('link', { name: 'Skip to main content' }).press('Enter');
   await expect(page.locator('main#main-content')).toBeFocused();
   await page.goto('/guides/online-victim-impact-awareness-class-guide/');
+  await page.getByRole('link', { name: 'Skip to main content' }).press('Enter');
+  await expect(page.locator('main#main-content')).toBeFocused();
+  await page.goto('/guides/online-life-skills-class-guide/');
+  await expect(page.getByRole('link', { name: 'View the Life Skills course' })).toHaveAttribute('href', '/courses/life-skills/');
+  await page.goto('/guides/online-stress-management-class-guide/');
+  await expect(page.getByRole('link', { name: 'View the Stress Management course' })).toHaveAttribute('href', '/courses/stress-management/');
+  await page.goto('/guides/online-effective-communication-class-guide/');
+  await expect(page.getByRole('link', { name: 'View the Effective Communication course' })).toHaveAttribute('href', '/courses/effective-communication/');
+  await page.goto('/es/guias/clase-en-linea-de-pensamiento-y-toma-de-decisiones/');
+  await expect(page.getByRole('heading', { name: 'Clase de pensamiento y toma de decisiones en línea: horas, precio y certificados' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ver el curso de pensamiento y toma de decisiones' })).toHaveAttribute('href', '/es/cursos/pensamiento-y-toma-de-decisiones/');
+  await page.goto('/guides/online-life-skills-class-guide/');
   await page.getByRole('link', { name: 'Skip to main content' }).press('Enter');
   await expect(page.locator('main#main-content')).toBeFocused();
 });

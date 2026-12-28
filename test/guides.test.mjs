@@ -23,6 +23,10 @@ const catalog = [
   { id: 'conflict-4', title: 'Conflict Resolution', titleEs: 'Resolución de conflictos', hours: 4, category: 'Conflict Resolution', sellable: true, demo: false, priceCents: 400 },
   { id: 'impulse-4', title: 'Impulse Control', titleEs: 'Control de impulsos', hours: 4, category: 'Impulse Control', sellable: true, demo: false, priceCents: 400 },
   { id: 'victim-4', title: 'Victim Impact Awareness', titleEs: 'Concientización sobre el impacto en las víctimas', hours: 4, category: 'Victim Impact Awareness', sellable: true, demo: false, priceCents: 400 },
+  { id: 'life-4', title: 'Life Skills', titleEs: 'Habilidades para la vida', hours: 4, category: 'Life Skills', sellable: true, demo: false, priceCents: 400 },
+  { id: 'stress-4', title: 'Stress Management', titleEs: 'Manejo del estrés', hours: 4, category: 'Stress Management', sellable: true, demo: false, priceCents: 400 },
+  { id: 'communication-4', title: 'Effective Communication', titleEs: 'Comunicación eficaz', hours: 4, category: 'Effective Communication', sellable: true, demo: false, priceCents: 400 },
+  { id: 'cognitive-4', title: 'Cognitive Thinking & Decision Making', titleEs: 'Pensamiento y toma de decisiones', hours: 4, category: 'Cognitive Thinking & Decision Making', sellable: true, demo: false, priceCents: 400 },
   { id: 'course-parenting-education-4h', title: 'Parenting Education', hours: 4, category: 'Parenting Education', sellable: true, demo: false, priceCents: 400 },
   { id: 'course-dui-awareness-8h', title: 'DUI/DWI Awareness', hours: 8, category: 'DUI/DWI Awareness (Education Only)', sellable: true, demo: false, priceCents: 800 },
 ];
@@ -45,6 +49,14 @@ const guidePaths = [
   ['/es/guias/clase-en-linea-de-control-de-impulsos/', 'guide-impulse', 'es'],
   ['/guides/online-victim-impact-awareness-class-guide/', 'guide-victim', 'en'],
   ['/es/guias/clase-en-linea-de-concientizacion-sobre-el-impacto-en-las-victimas/', 'guide-victim', 'es'],
+  ['/guides/online-life-skills-class-guide/', 'guide-life', 'en'],
+  ['/es/guias/clase-en-linea-de-habilidades-para-la-vida/', 'guide-life', 'es'],
+  ['/guides/online-stress-management-class-guide/', 'guide-stress', 'en'],
+  ['/es/guias/clase-en-linea-de-manejo-del-estres/', 'guide-stress', 'es'],
+  ['/guides/online-effective-communication-class-guide/', 'guide-communication', 'en'],
+  ['/es/guias/clase-en-linea-de-comunicacion-eficaz/', 'guide-communication', 'es'],
+  ['/guides/online-cognitive-thinking-class-guide/', 'guide-cognitive', 'en'],
+  ['/es/guias/clase-en-linea-de-pensamiento-y-toma-de-decisiones/', 'guide-cognitive', 'es'],
 ];
 
 function blocks(html) {
@@ -94,6 +106,10 @@ test('guide routes prerender bilingual pages with Article and FAQPage JSON-LD', 
       assert.match(visible, /conflict-resolution|resolucion-de-conflictos/);
       assert.match(visible, /impulse-control|control-de-impulsos/);
       assert.match(visible, /victim-impact-awareness|concientizacion-sobre-el-impacto-en-las-victimas/);
+      assert.match(visible, /life-skills|habilidades-para-la-vida/);
+      assert.match(visible, /stress-management|manejo-del-estres/);
+      assert.match(visible, /effective-communication|comunicacion-eficaz/);
+      assert.match(visible, /cognitive-thinking-and-decision-making|pensamiento-y-toma-de-decisiones/);
       for (const card of guideCards(locale)) assert.match(visible, new RegExp(card.path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
       continue;
     }
@@ -150,24 +166,40 @@ test('guides appear in the sitemap and held course routes stay 404', () => {
   assert.equal(siblingUrl('/guides/online-anger-management-class-guide/', '', '', 'es', catalog), '/es/guias/clase-en-linea-de-manejo-de-la-ira/');
   assert.equal(siblingUrl('/guides/online-conflict-resolution-class-guide/', '', '', 'es', catalog), '/es/guias/clase-en-linea-de-resolucion-de-conflictos/');
   assert.equal(siblingUrl('/es/guias/clase-en-linea-de-control-de-impulsos/', '', '', 'en', catalog), '/guides/online-impulse-control-class-guide/');
+  assert.equal(siblingUrl('/guides/online-life-skills-class-guide/', '', '', 'es', catalog), '/es/guias/clase-en-linea-de-habilidades-para-la-vida/');
+  assert.equal(siblingUrl('/es/guias/clase-en-linea-de-manejo-del-estres/', '', '', 'en', catalog), '/guides/online-stress-management-class-guide/');
+  assert.equal(siblingUrl('/guides/online-effective-communication-class-guide/', '', '', 'es', catalog), '/es/guias/clase-en-linea-de-comunicacion-eficaz/');
+  assert.equal(siblingUrl('/es/guias/clase-en-linea-de-pensamiento-y-toma-de-decisiones/', '', '', 'en', catalog), '/guides/online-cognitive-thinking-class-guide/');
   assert.equal(siblingUrl('/es/guias/', '', '', 'en', catalog), '/guides/');
   assert.equal(guidePathForTopic('Anger Management', 'en'), '/guides/online-anger-management-class-guide/');
   assert.equal(guidePathForTopic('Theft & Shoplifting Awareness', 'es'), '/es/guias/clase-en-linea-de-hurto-y-robo-en-tiendas/');
   assert.equal(guidePathForTopic('Conflict Resolution', 'en'), '/guides/online-conflict-resolution-class-guide/');
   assert.equal(guidePathForTopic('Impulse Control', 'es'), '/es/guias/clase-en-linea-de-control-de-impulsos/');
   assert.equal(guidePathForTopic('Victim Impact Awareness', 'en'), '/guides/online-victim-impact-awareness-class-guide/');
-  assert.equal(guidePathForTopic('Life Skills', 'en'), null);
+  assert.equal(guidePathForTopic('Life Skills', 'en'), '/guides/online-life-skills-class-guide/');
+  assert.equal(guidePathForTopic('Stress Management', 'es'), '/es/guias/clase-en-linea-de-manejo-del-estres/');
+  assert.equal(guidePathForTopic('Effective Communication', 'en'), '/guides/online-effective-communication-class-guide/');
+  assert.equal(guidePathForTopic('Cognitive Thinking & Decision Making', 'es'), '/es/guias/clase-en-linea-de-pensamiento-y-toma-de-decisiones/');
+  assert.equal(guidePathForTopic('Financial Responsibility', 'en'), null);
   const liveCatalog = sellableOverviewTopics().flatMap((topic, index) => ([
     { id: `live-${index}-4`, title: topic, hours: 4, category: topic, sellable: true, demo: false, priceCents: 400 },
   ]));
   const liveSitemap = renderSitemap(liveCatalog);
-  assert.equal((liveSitemap.match(/<url>/g) || []).length, 70);
+  assert.equal((liveSitemap.match(/<url>/g) || []).length, 78);
   assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-conflict-resolution-class-guide\//);
   assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-resolucion-de-conflictos\//);
   assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-impulse-control-class-guide\//);
   assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-control-de-impulsos\//);
   assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-victim-impact-awareness-class-guide\//);
   assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-concientizacion-sobre-el-impacto-en-las-victimas\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-life-skills-class-guide\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-habilidades-para-la-vida\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-stress-management-class-guide\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-manejo-del-estres\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-effective-communication-class-guide\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-comunicacion-eficaz\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-cognitive-thinking-class-guide\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-pensamiento-y-toma-de-decisiones\//);
   assert.match(liveSitemap, /hreflang="en"/);
   assert.match(liveSitemap, /hreflang="es"/);
   assert.match(liveSitemap, /hreflang="x-default"/);
@@ -185,6 +217,14 @@ test('guide-backed course pages link to the matching guides', () => {
     ['/es/cursos/control-de-impulsos/', '/es/guias/clase-en-linea-de-control-de-impulsos/', 'Antes de inscribirte: lee nuestra guía'],
     ['/courses/victim-impact-awareness/', '/guides/online-victim-impact-awareness-class-guide/', 'Before you enroll: read our guide'],
     ['/es/cursos/concientizacion-sobre-el-impacto-en-las-victimas/', '/es/guias/clase-en-linea-de-concientizacion-sobre-el-impacto-en-las-victimas/', 'Antes de inscribirte: lee nuestra guía'],
+    ['/courses/life-skills/', '/guides/online-life-skills-class-guide/', 'Before you enroll: read our guide'],
+    ['/es/cursos/habilidades-para-la-vida/', '/es/guias/clase-en-linea-de-habilidades-para-la-vida/', 'Antes de inscribirte: lee nuestra guía'],
+    ['/courses/stress-management/', '/guides/online-stress-management-class-guide/', 'Before you enroll: read our guide'],
+    ['/es/cursos/manejo-del-estres/', '/es/guias/clase-en-linea-de-manejo-del-estres/', 'Antes de inscribirte: lee nuestra guía'],
+    ['/courses/effective-communication/', '/guides/online-effective-communication-class-guide/', 'Before you enroll: read our guide'],
+    ['/es/cursos/comunicacion-eficaz/', '/es/guias/clase-en-linea-de-comunicacion-eficaz/', 'Antes de inscribirte: lee nuestra guía'],
+    ['/courses/cognitive-thinking-and-decision-making/', '/guides/online-cognitive-thinking-class-guide/', 'Before you enroll: read our guide'],
+    ['/es/cursos/pensamiento-y-toma-de-decisiones/', '/es/guias/clase-en-linea-de-pensamiento-y-toma-de-decisiones/', 'Antes de inscribirte: lee nuestra guía'],
   ];
   for (const [coursePath, guidePath, label] of pages) {
     const html = visibleText(injectDocument(shell, classifyDocument(coursePath, catalog), catalog));
@@ -201,7 +241,11 @@ test('guide-backed course pages link to the matching guides', () => {
   assert.match(footer, /guide-conflict/);
   assert.match(footer, /guide-impulse/);
   assert.match(footer, /guide-victim/);
-  assert.equal(guideIds.length, 6);
+  assert.match(footer, /guide-life/);
+  assert.match(footer, /guide-stress/);
+  assert.match(footer, /guide-communication/);
+  assert.match(footer, /guide-cognitive/);
+  assert.equal(guideIds.length, 10);
   const confirmLd = jsonLdBlocks(classifyDocument('/guides/how-to-confirm-court-acceptance/', catalog), catalog);
   assert.equal(confirmLd.some(block => block['@type'] === 'Article'), true);
   assert.equal(confirmLd.some(block => block['@type'] === 'FAQPage'), true);

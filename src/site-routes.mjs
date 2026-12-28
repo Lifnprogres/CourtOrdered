@@ -23,6 +23,14 @@ const STATIC_ROUTES = [
   { id: 'guide-impulse', locale: 'es', path: '/es/guias/clase-en-linea-de-control-de-impulsos', canonical: '/es/guias/clase-en-linea-de-control-de-impulsos/' },
   { id: 'guide-victim', locale: 'en', path: '/guides/online-victim-impact-awareness-class-guide', canonical: '/guides/online-victim-impact-awareness-class-guide/' },
   { id: 'guide-victim', locale: 'es', path: '/es/guias/clase-en-linea-de-concientizacion-sobre-el-impacto-en-las-victimas', canonical: '/es/guias/clase-en-linea-de-concientizacion-sobre-el-impacto-en-las-victimas/' },
+  { id: 'guide-life', locale: 'en', path: '/guides/online-life-skills-class-guide', canonical: '/guides/online-life-skills-class-guide/' },
+  { id: 'guide-life', locale: 'es', path: '/es/guias/clase-en-linea-de-habilidades-para-la-vida', canonical: '/es/guias/clase-en-linea-de-habilidades-para-la-vida/' },
+  { id: 'guide-stress', locale: 'en', path: '/guides/online-stress-management-class-guide', canonical: '/guides/online-stress-management-class-guide/' },
+  { id: 'guide-stress', locale: 'es', path: '/es/guias/clase-en-linea-de-manejo-del-estres', canonical: '/es/guias/clase-en-linea-de-manejo-del-estres/' },
+  { id: 'guide-communication', locale: 'en', path: '/guides/online-effective-communication-class-guide', canonical: '/guides/online-effective-communication-class-guide/' },
+  { id: 'guide-communication', locale: 'es', path: '/es/guias/clase-en-linea-de-comunicacion-eficaz', canonical: '/es/guias/clase-en-linea-de-comunicacion-eficaz/' },
+  { id: 'guide-cognitive', locale: 'en', path: '/guides/online-cognitive-thinking-class-guide', canonical: '/guides/online-cognitive-thinking-class-guide/' },
+  { id: 'guide-cognitive', locale: 'es', path: '/es/guias/clase-en-linea-de-pensamiento-y-toma-de-decisiones', canonical: '/es/guias/clase-en-linea-de-pensamiento-y-toma-de-decisiones/' },
   { id: 'faq', locale: 'en', path: '/faq', canonical: '/faq/' },
   { id: 'faq', locale: 'es', path: '/es/preguntas-frecuentes', canonical: '/es/preguntas-frecuentes/' },
   { id: 'about', locale: 'en', path: '/about', canonical: '/about/' },
@@ -40,7 +48,7 @@ const STATIC_ROUTES = [
   { id: 'reset-password', locale: 'en', path: '/reset-password', canonical: '/reset-password' },
 ];
 
-const PAIRED_IDS = ['home', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'faq', 'about', 'refunds', 'privacy', 'terms', 'accessibility'];
+const PAIRED_IDS = ['home', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'faq', 'about', 'refunds', 'privacy', 'terms', 'accessibility'];
 
 export function normalizePath(pathname) {
   const raw = String(pathname || '/').split('?')[0].split('#')[0] || '/';
