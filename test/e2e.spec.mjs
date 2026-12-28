@@ -415,10 +415,15 @@ test('crawlable pages expose semantic HTML, hreflang, and sellable-only schema',
   const home = ldBlocks(await (await request.get('/')).text());
   expect(home.some(block => block['@type'] === 'EducationalOrganization' && block['@id'] === 'https://courtordered.me/#organization')).toBe(true);
   expect(home.some(block => block['@type'] === 'WebSite' && block['@id'] === 'https://courtordered.me/#website')).toBe(true);
-  const anger = ldBlocks(await (await request.get('/courses/anger-management/')).text());
-  const list = anger.find(block => block['@type'] === 'ItemList');
-  expect(list.itemListElement.map(item => item.item.hasCourseInstance.offers.price)).toEqual(['4.00', '8.00']);
-  expect(list.itemListElement.every(item => item.item['@type'] === 'Course')).toBe(true);
+  const angerHtml = await (await request.get('/courses/anger-management/')).text();
+  const anger = ldBlocks(angerHtml);
+  const course = anger.find(block => block['@type'] === 'Course');
+  expect(course.name).toBe('Anger Management');
+  expect(course.offers).toMatchObject({ '@type': 'AggregateOffer', priceCurrency: 'USD', lowPrice: '4.00', highPrice: '8.00' });
+  expect(course.hasCourseInstance.map(item => item.courseWorkload)).toEqual(['PT4H', 'PT8H']);
+  expect(anger.some(block => block['@type'] === 'FAQPage' && block.mainEntity.length === 4)).toBe(true);
+  expect(angerHtml).toContain('Questions about this course');
+  expect(angerHtml).toContain('4 hours = $4, 8 hours = $8');
   const faq = ldBlocks(await (await request.get('/faq/')).text());
   expect(faq.some(block => block['@type'] === 'FAQPage')).toBe(true);
   const robots = await request.get('/robots.txt');
@@ -567,21 +572,24 @@ test('spanish anger topic page has no leftover English course chrome', async ({ 
   expect(text).toContain('Certificado descargable con código de verificación');
   expect(text).toContain('Puedes volver a imprimir el certificado en cualquier momento');
   expect(text).toContain('Este curso cubre habilidades prácticas');
+  expect(text).toContain('Preguntas sobre este curso');
+  expect(text).toContain('4 horas = $4, 8 horas = $8');
+  expect(text).not.toMatch(/Questions about this course/);
   await expect(page.locator('.enroll-info h3')).toHaveText('Manejo de la ira');
   await expect(page.locator('.cat-hero-desc')).toHaveCount(0);
   await expect(page.locator('.enroll-actions')).toContainText('Antes de inscribirte, confirma que tu tribunal acepta el curso específico.');
   await expect(page.getByRole('region', { name: 'Detalles del curso' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Course details' })).toHaveCount(0);
-  await expect(page.locator('#topic-title')).toBeFocused();
-  await expect.poll(() => page.locator('#topic-title').evaluate(el => getComputedStyle(el).outlineStyle)).toBe('none');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Saltar al contenido principal' })).toBeFocused();
 });
 
 test('topic hash and the language toggle use the sibling URL', async ({ page }) => {
   await page.goto('/#topic=Anger%20Management');
   await expect(page).toHaveURL(/\/courses\/anger-management\/$/);
   await expect(page.locator('#topic-title')).toHaveText('Anger Management');
-  await expect(page.locator('#topic-title')).toBeFocused();
-  await expect.poll(() => page.locator('#topic-title').evaluate(el => getComputedStyle(el).outlineStyle)).toBe('none');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to main content' })).toBeFocused();
   await page.getByRole('link', { name: 'Español' }).click();
   await expect(page).toHaveURL(/\/es\/cursos\/manejo-de-la-ira\/$/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'es');
@@ -1243,10 +1251,27 @@ test('homepage recommends at least four available classes without custom covers'
 });
 
 test('the skip link reaches the main content on form pages', async ({ page }) => {
-  for (const [path, name] of [['/verify/', 'Skip to main content'], ['/es/', 'Saltar al contenido principal'], ['/no-such-page', 'Skip to main content']]) {
+  for (const [path, name] of [['/verify/', 'Skip to main content'], ['/es/', 'Saltar al contenido principal'], ['/no-such-page', 'Skip to main content'], ['/es/pagina-que-no-existe', 'Saltar al contenido principal']]) {
     await page.goto(path);
     await page.getByRole('link', { name }).press('Enter');
     await expect(page.locator('main#main-content')).toHaveCount(1);
     await expect(page.locator('main#main-content')).toBeFocused();
+  }
+});
+
+test('keyboard users can tab to the bilingual skip link and jump to main content', async ({ page }) => {
+  for (const [path, name] of [['/', 'Skip to main content'], ['/es/', 'Saltar al contenido principal'], ['/courses/anger-management/', 'Skip to main content'], ['/es/cursos/manejo-de-la-ira/', 'Saltar al contenido principal'], ['/no-such-page', 'Skip to main content'], ['/es/pagina-que-no-existe', 'Saltar al contenido principal']]) {
+    await page.goto(path);
+    const skip = page.getByRole('link', { name });
+    await expect(skip).toHaveAttribute('href', '#main-content');
+    await expect(skip).toHaveCSS('top', '-48px');
+    await page.keyboard.press('Tab');
+    await expect(skip).toBeFocused();
+    await expect(skip).toHaveCSS('top', '12px');
+    await skip.press('Enter');
+    const main = page.locator('main#main-content');
+    await expect(main).toHaveCount(1);
+    await expect(main).toHaveAttribute('tabindex', '-1');
+    await expect(main).toBeFocused();
   }
 });

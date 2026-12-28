@@ -348,7 +348,7 @@ export function AdminPortal({
           </div>
         </header>
 
-        <div className="admin-content">
+        <main id="main-content" className="admin-content" tabIndex={-1}>
           {/* 1. ADMIN DASHBOARD */}
           {section === 'dashboard' && (
             <section>
@@ -838,7 +838,7 @@ export function AdminPortal({
               )}
             </section>
           )}
-        </div>
+        </main>
       </div>
 
       {/* Create / Edit Course Modal */}

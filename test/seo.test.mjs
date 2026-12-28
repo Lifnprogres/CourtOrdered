@@ -236,20 +236,34 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   assert.match(rootHtml(angerEsHtml), new RegExp(hourMatchPromptEs.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.doesNotMatch(rootHtml(angerHtml), /1 hour|1-Hour|Official DUI/);
   const angerLd = blocks(angerHtml);
-  const list = angerLd.find(block => block['@type'] === 'ItemList');
-  assert.deepEqual(list.itemListElement.map(item => item.item.hasCourseInstance.courseWorkload), ['PT4H', 'PT8H']);
-  assert.deepEqual(list.itemListElement.map(item => item.item.hasCourseInstance.offers.price), ['4.00', '8.00']);
-  assert.equal(list.itemListElement[0].item.provider['@id'], 'https://courtordered.me/#organization');
-  assert.equal(list.itemListElement[0].item.inLanguage, 'en');
+  const courseLd = angerLd.find(block => block['@type'] === 'Course');
+  const faqLd = angerLd.find(block => block['@type'] === 'FAQPage');
+  assert.equal(courseLd.name, 'Anger Management');
+  assert.equal(courseLd.description, topicOverview('Anger Management', 'en'));
+  assert.deepEqual(courseLd.provider, { '@type': 'Organization', name: 'CourtOrdered.me', url: 'https://courtordered.me/' });
+  assert.deepEqual(courseLd.inLanguage, ['en', 'es']);
+  assert.deepEqual(courseLd.hasCourseInstance.map(item => item.courseWorkload), ['PT4H', 'PT8H']);
+  assert.equal(courseLd.hasCourseInstance.every(item => item.courseMode === 'online'), true);
+  assert.equal(courseLd.offers['@type'], 'AggregateOffer');
+  assert.equal(courseLd.offers.priceCurrency, 'USD');
+  assert.equal(courseLd.offers.lowPrice, '4.00');
+  assert.equal(courseLd.offers.highPrice, '8.00');
+  assert.equal(faqLd.mainEntity.length, 4);
+  assert.match(rootHtml(angerHtml), /Questions about this course/);
+  for (const item of faqLd.mainEntity) {
+    assert.match(rootHtml(angerHtml), new RegExp(item.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    assert.match(rootHtml(angerHtml), new RegExp(item.acceptedAnswer.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
   assert.ok(angerLd.some(block => block['@type'] === 'BreadcrumbList'));
-  assert.equal(angerLd.filter(block => block['@type'] === 'Course').length, 2);
-  assert.equal(angerLd.find(block => block['@type'] === 'Course').offers, undefined);
-  assert.equal(angerLd.find(block => block['@type'] === 'Course').hasCourseInstance.offers.priceCurrency, 'USD');
+  assert.equal(angerLd.filter(block => block['@type'] === 'Course').length, 1);
+  assert.doesNotMatch(JSON.stringify(angerLd), /legal defense|defensa legal/i);
 
   const spanish = classifyDocument('/es/cursos/manejo-de-la-ira/', catalog);
-  const spanishLd = jsonLdBlocks(spanish);
-  assert.equal(spanishLd[0].itemListElement[0].item.name, 'Manejo de la ira: reconocer, hacer una pausa y planear');
-  assert.equal(spanishLd[0].itemListElement[0].item.inLanguage, 'es');
+  const spanishLd = jsonLdBlocks(spanish, catalog);
+  assert.equal(spanishLd[0].name, 'Manejo de la ira');
+  assert.equal(spanishLd[0].description, topicOverview('Anger Management', 'es'));
+  assert.deepEqual(spanishLd[0].inLanguage, ['en', 'es']);
+  assert.match(rootHtml(angerEsHtml), /Preguntas sobre este curso/);
   assert.match(injectDocument(shell, spanish, catalog), /hreflang="en" href="https:\/\/courtordered\.me\/courses\/anger-management\/"/);
   assert.match(injectDocument(shell, anger, catalog), /hreflang="es" href="https:\/\/courtordered\.me\/es\/cursos\/manejo-de-la-ira\/"/);
 

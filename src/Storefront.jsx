@@ -15,6 +15,7 @@ import { storeText } from './store-language.js';
 import StorefrontSections from './design/storefront/StorefrontSections.jsx';
 import { isWithdrawnCourse } from './unsellable-courses.mjs';
 import { hourMatchPrompt, topicOverview } from './topic-overviews.mjs';
+import { courseFaqHeading, courseFaqPairs } from './course-faq.mjs';
 
 const refundPath = locale => locale === 'es' ? '/es/terminos/#refunds' : '/terms#refunds';
 
@@ -224,6 +225,13 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
         <li>{locale === 'es' ? refundBulletEs : refundBulletEn}</li>
       </ul>
     </section>
+    {availableCourses.length > 0 && <section className="course-faq" aria-label={courseFaqHeading(locale)}>
+      <h2>{courseFaqHeading(locale)}</h2>
+      {courseFaqPairs({ courses: availableCourses }, locale).map(([question, answer]) => <section key={question}>
+        <h3>{question}</h3>
+        <p>{answer}</p>
+      </section>)}
+    </section>}
   </div>;
 }
 
@@ -243,10 +251,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
   const indexPage = view === 'index' && !term;
 
   useEffect(() => {
-    if (selectedTopic && !term) {
-      window.scrollTo(0, 0);
-      document.getElementById('topic-title')?.focus({ preventScroll: true });
-    }
+    if (selectedTopic && !term) window.scrollTo(0, 0);
   }, [selectedTopic, term, catalog.length]);
   const groups = new Map();
   for (const course of catalog) {

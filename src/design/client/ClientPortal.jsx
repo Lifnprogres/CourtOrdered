@@ -208,7 +208,7 @@ export function ClientPortal({
   };
 
   return (
-    <div>
+    <main id="main-content" tabIndex={-1}>
       {/* Client Portal Navigation Bar (Separate from Admin) */}
       <nav className="portal-subnav no-print" aria-label="Client portal navigation">
         <div className="container">
@@ -564,6 +564,6 @@ export function ClientPortal({
           </div>
         </div>
       )}
-    </div>
+    </main>
   );
 }
