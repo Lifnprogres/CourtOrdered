@@ -27,6 +27,10 @@ const catalog = [
   { id: 'stress-4', title: 'Stress Management', titleEs: 'Manejo del estrés', hours: 4, category: 'Stress Management', sellable: true, demo: false, priceCents: 400 },
   { id: 'communication-4', title: 'Effective Communication', titleEs: 'Comunicación eficaz', hours: 4, category: 'Effective Communication', sellable: true, demo: false, priceCents: 400 },
   { id: 'cognitive-4', title: 'Cognitive Thinking & Decision Making', titleEs: 'Pensamiento y toma de decisiones', hours: 4, category: 'Cognitive Thinking & Decision Making', sellable: true, demo: false, priceCents: 400 },
+  { id: 'emotional-4', title: 'Emotional Regulation', titleEs: 'Regulación emocional', hours: 4, category: 'Emotional Regulation', sellable: true, demo: false, priceCents: 400 },
+  { id: 'accountability-4', title: 'Accountability & Responsible Choices', titleEs: 'Responsabilidad personal y decisiones responsables', hours: 4, category: 'Accountability & Responsible Choices', sellable: true, demo: false, priceCents: 400 },
+  { id: 'bullying-4', title: 'Bullying & Cyberbullying Prevention', titleEs: 'Prevención del acoso y ciberacoso', hours: 4, category: 'Bullying & Cyberbullying Prevention', sellable: true, demo: false, priceCents: 400 },
+  { id: 'vandalism-4', title: 'Vandalism & Property Responsibility', titleEs: 'Vandalismo y cuidado de la propiedad', hours: 4, category: 'Vandalism & Property Responsibility', sellable: true, demo: false, priceCents: 400 },
   { id: 'course-parenting-education-4h', title: 'Parenting Education', hours: 4, category: 'Parenting Education', sellable: true, demo: false, priceCents: 400 },
   { id: 'course-dui-awareness-8h', title: 'DUI/DWI Awareness', hours: 8, category: 'DUI/DWI Awareness (Education Only)', sellable: true, demo: false, priceCents: 800 },
 ];
@@ -57,6 +61,14 @@ const guidePaths = [
   ['/es/guias/clase-en-linea-de-comunicacion-eficaz/', 'guide-communication', 'es'],
   ['/guides/online-cognitive-thinking-class-guide/', 'guide-cognitive', 'en'],
   ['/es/guias/clase-en-linea-de-pensamiento-y-toma-de-decisiones/', 'guide-cognitive', 'es'],
+  ['/guides/online-emotional-regulation-class-guide/', 'guide-emotional', 'en'],
+  ['/es/guias/clase-en-linea-de-regulacion-emocional/', 'guide-emotional', 'es'],
+  ['/guides/online-accountability-class-guide/', 'guide-accountability', 'en'],
+  ['/es/guias/clase-en-linea-de-responsabilidad-personal-y-decisiones-responsables/', 'guide-accountability', 'es'],
+  ['/guides/online-bullying-cyberbullying-class-guide/', 'guide-bullying', 'en'],
+  ['/es/guias/clase-en-linea-de-prevencion-del-acoso-y-ciberacoso/', 'guide-bullying', 'es'],
+  ['/guides/online-vandalism-class-guide/', 'guide-vandalism', 'en'],
+  ['/es/guias/clase-en-linea-de-vandalismo-y-cuidado-de-la-propiedad/', 'guide-vandalism', 'es'],
 ];
 
 function blocks(html) {
@@ -110,6 +122,10 @@ test('guide routes prerender bilingual pages with Article and FAQPage JSON-LD', 
       assert.match(visible, /stress-management|manejo-del-estres/);
       assert.match(visible, /effective-communication|comunicacion-eficaz/);
       assert.match(visible, /cognitive-thinking-and-decision-making|pensamiento-y-toma-de-decisiones/);
+      assert.match(visible, /emotional-regulation|regulacion-emocional/);
+      assert.match(visible, /accountability-and-responsible-choices|responsabilidad-personal-y-decisiones-responsables/);
+      assert.match(visible, /bullying-and-cyberbullying-prevention|prevencion-del-acoso-y-ciberacoso/);
+      assert.match(visible, /vandalism-and-property-responsibility|vandalismo-y-cuidado-de-la-propiedad/);
       for (const card of guideCards(locale)) assert.match(visible, new RegExp(card.path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
       continue;
     }
@@ -170,6 +186,10 @@ test('guides appear in the sitemap and held course routes stay 404', () => {
   assert.equal(siblingUrl('/es/guias/clase-en-linea-de-manejo-del-estres/', '', '', 'en', catalog), '/guides/online-stress-management-class-guide/');
   assert.equal(siblingUrl('/guides/online-effective-communication-class-guide/', '', '', 'es', catalog), '/es/guias/clase-en-linea-de-comunicacion-eficaz/');
   assert.equal(siblingUrl('/es/guias/clase-en-linea-de-pensamiento-y-toma-de-decisiones/', '', '', 'en', catalog), '/guides/online-cognitive-thinking-class-guide/');
+  assert.equal(siblingUrl('/guides/online-emotional-regulation-class-guide/', '', '', 'es', catalog), '/es/guias/clase-en-linea-de-regulacion-emocional/');
+  assert.equal(siblingUrl('/es/guias/clase-en-linea-de-responsabilidad-personal-y-decisiones-responsables/', '', '', 'en', catalog), '/guides/online-accountability-class-guide/');
+  assert.equal(siblingUrl('/guides/online-bullying-cyberbullying-class-guide/', '', '', 'es', catalog), '/es/guias/clase-en-linea-de-prevencion-del-acoso-y-ciberacoso/');
+  assert.equal(siblingUrl('/es/guias/clase-en-linea-de-vandalismo-y-cuidado-de-la-propiedad/', '', '', 'en', catalog), '/guides/online-vandalism-class-guide/');
   assert.equal(siblingUrl('/es/guias/', '', '', 'en', catalog), '/guides/');
   assert.equal(guidePathForTopic('Anger Management', 'en'), '/guides/online-anger-management-class-guide/');
   assert.equal(guidePathForTopic('Theft & Shoplifting Awareness', 'es'), '/es/guias/clase-en-linea-de-hurto-y-robo-en-tiendas/');
@@ -180,12 +200,16 @@ test('guides appear in the sitemap and held course routes stay 404', () => {
   assert.equal(guidePathForTopic('Stress Management', 'es'), '/es/guias/clase-en-linea-de-manejo-del-estres/');
   assert.equal(guidePathForTopic('Effective Communication', 'en'), '/guides/online-effective-communication-class-guide/');
   assert.equal(guidePathForTopic('Cognitive Thinking & Decision Making', 'es'), '/es/guias/clase-en-linea-de-pensamiento-y-toma-de-decisiones/');
+  assert.equal(guidePathForTopic('Emotional Regulation', 'en'), '/guides/online-emotional-regulation-class-guide/');
+  assert.equal(guidePathForTopic('Accountability & Responsible Choices', 'es'), '/es/guias/clase-en-linea-de-responsabilidad-personal-y-decisiones-responsables/');
+  assert.equal(guidePathForTopic('Bullying & Cyberbullying Prevention', 'en'), '/guides/online-bullying-cyberbullying-class-guide/');
+  assert.equal(guidePathForTopic('Vandalism & Property Responsibility', 'es'), '/es/guias/clase-en-linea-de-vandalismo-y-cuidado-de-la-propiedad/');
   assert.equal(guidePathForTopic('Financial Responsibility', 'en'), null);
   const liveCatalog = sellableOverviewTopics().flatMap((topic, index) => ([
     { id: `live-${index}-4`, title: topic, hours: 4, category: topic, sellable: true, demo: false, priceCents: 400 },
   ]));
   const liveSitemap = renderSitemap(liveCatalog);
-  assert.equal((liveSitemap.match(/<url>/g) || []).length, 78);
+  assert.equal((liveSitemap.match(/<url>/g) || []).length, 86);
   assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-conflict-resolution-class-guide\//);
   assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-resolucion-de-conflictos\//);
   assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-impulse-control-class-guide\//);
@@ -200,6 +224,14 @@ test('guides appear in the sitemap and held course routes stay 404', () => {
   assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-comunicacion-eficaz\//);
   assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-cognitive-thinking-class-guide\//);
   assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-pensamiento-y-toma-de-decisiones\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-emotional-regulation-class-guide\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-regulacion-emocional\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-accountability-class-guide\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-responsabilidad-personal-y-decisiones-responsables\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-bullying-cyberbullying-class-guide\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-prevencion-del-acoso-y-ciberacoso\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-vandalism-class-guide\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-vandalismo-y-cuidado-de-la-propiedad\//);
   assert.match(liveSitemap, /hreflang="en"/);
   assert.match(liveSitemap, /hreflang="es"/);
   assert.match(liveSitemap, /hreflang="x-default"/);
@@ -225,6 +257,14 @@ test('guide-backed course pages link to the matching guides', () => {
     ['/es/cursos/comunicacion-eficaz/', '/es/guias/clase-en-linea-de-comunicacion-eficaz/', 'Antes de inscribirte: lee nuestra guía'],
     ['/courses/cognitive-thinking-and-decision-making/', '/guides/online-cognitive-thinking-class-guide/', 'Before you enroll: read our guide'],
     ['/es/cursos/pensamiento-y-toma-de-decisiones/', '/es/guias/clase-en-linea-de-pensamiento-y-toma-de-decisiones/', 'Antes de inscribirte: lee nuestra guía'],
+    ['/courses/emotional-regulation/', '/guides/online-emotional-regulation-class-guide/', 'Before you enroll: read our guide'],
+    ['/es/cursos/regulacion-emocional/', '/es/guias/clase-en-linea-de-regulacion-emocional/', 'Antes de inscribirte: lee nuestra guía'],
+    ['/courses/accountability-and-responsible-choices/', '/guides/online-accountability-class-guide/', 'Before you enroll: read our guide'],
+    ['/es/cursos/responsabilidad-personal-y-decisiones-responsables/', '/es/guias/clase-en-linea-de-responsabilidad-personal-y-decisiones-responsables/', 'Antes de inscribirte: lee nuestra guía'],
+    ['/courses/bullying-and-cyberbullying-prevention/', '/guides/online-bullying-cyberbullying-class-guide/', 'Before you enroll: read our guide'],
+    ['/es/cursos/prevencion-del-acoso-y-ciberacoso/', '/es/guias/clase-en-linea-de-prevencion-del-acoso-y-ciberacoso/', 'Antes de inscribirte: lee nuestra guía'],
+    ['/courses/vandalism-and-property-responsibility/', '/guides/online-vandalism-class-guide/', 'Before you enroll: read our guide'],
+    ['/es/cursos/vandalismo-y-cuidado-de-la-propiedad/', '/es/guias/clase-en-linea-de-vandalismo-y-cuidado-de-la-propiedad/', 'Antes de inscribirte: lee nuestra guía'],
   ];
   for (const [coursePath, guidePath, label] of pages) {
     const html = visibleText(injectDocument(shell, classifyDocument(coursePath, catalog), catalog));
@@ -245,7 +285,11 @@ test('guide-backed course pages link to the matching guides', () => {
   assert.match(footer, /guide-stress/);
   assert.match(footer, /guide-communication/);
   assert.match(footer, /guide-cognitive/);
-  assert.equal(guideIds.length, 10);
+  assert.match(footer, /guide-emotional/);
+  assert.match(footer, /guide-accountability/);
+  assert.match(footer, /guide-bullying/);
+  assert.match(footer, /guide-vandalism/);
+  assert.equal(guideIds.length, 14);
   const confirmLd = jsonLdBlocks(classifyDocument('/guides/how-to-confirm-court-acceptance/', catalog), catalog);
   assert.equal(confirmLd.some(block => block['@type'] === 'Article'), true);
   assert.equal(confirmLd.some(block => block['@type'] === 'FAQPage'), true);

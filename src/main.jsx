@@ -500,7 +500,7 @@ function App() {
     const url = new URL(dest, location.origin);
     const nextPage = pageFromLocation(url);
     if (nextPage) setPage(nextPage);
-    else if (['privacy', 'terms', 'accessibility', 'forgot-password', 'reset-password', 'faq', 'about', 'refunds', 'verify', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'not-found'].includes(page)) {
+    else if (['privacy', 'terms', 'accessibility', 'forgot-password', 'reset-password', 'faq', 'about', 'refunds', 'verify', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'guide-emotional', 'guide-accountability', 'guide-bullying', 'guide-vandalism', 'not-found'].includes(page)) {
       setPage(documentId(url.pathname) === 'not-found' ? 'not-found' : 'catalog');
     }
   }
@@ -547,7 +547,7 @@ function App() {
       const next = pageFromLocation(location);
       if (next) setPage(next);
       else setPage(current => (
-        ['privacy', 'terms', 'accessibility', 'forgot-password', 'reset-password', 'faq', 'about', 'refunds', 'verify', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'account', 'not-found'].includes(current)
+        ['privacy', 'terms', 'accessibility', 'forgot-password', 'reset-password', 'faq', 'about', 'refunds', 'verify', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'guide-emotional', 'guide-accountability', 'guide-bullying', 'guide-vandalism', 'account', 'not-found'].includes(current)
           ? (documentId(location.pathname) === 'not-found' ? 'not-found' : 'catalog')
           : current
       ));
@@ -1027,7 +1027,7 @@ function App() {
     {!showNotFound && page === 'about' && <AboutPage locale={locale} />}
     {!showNotFound && page === 'refunds' && <RefundPage locale={locale} />}
     {!showNotFound && page === 'guides' && <GuidesIndexPage locale={locale} onNavigate={openPublic} />}
-    {!showNotFound && (page === 'guide-confirm' || page === 'guide-anger' || page === 'guide-theft' || page === 'guide-conflict' || page === 'guide-impulse' || page === 'guide-victim' || page === 'guide-life' || page === 'guide-stress' || page === 'guide-communication' || page === 'guide-cognitive') && <GuidePage locale={locale} guideId={page} onNavigate={openPublic} />}
+    {!showNotFound && (page === 'guide-confirm' || page === 'guide-anger' || page === 'guide-theft' || page === 'guide-conflict' || page === 'guide-impulse' || page === 'guide-victim' || page === 'guide-life' || page === 'guide-stress' || page === 'guide-communication' || page === 'guide-cognitive' || page === 'guide-emotional' || page === 'guide-accountability' || page === 'guide-bullying' || page === 'guide-vandalism') && <GuidePage locale={locale} guideId={page} onNavigate={openPublic} />}
     {page === 'trial' && <GuestTrial locale={locale} onExit={browse} onRegister={() => { if (me) {browse(); return;} setIntent(null); setRegister(true); navigate('account'); }} />}
     {page === 'portal' && me && <ClientPortal lang={locale} activeTab={portalTab} setActiveTab={setPortalTab}
       enrollments={orders.map(clientOrder)} certificates={orders.filter(item => item.cert).map(item => certificateFromApi(item.cert, { caseNumber: item.caseNumber, titleEs: item.titleEs, orderId: item.id, category: item.category }))}
