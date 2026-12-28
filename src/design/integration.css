@@ -265,6 +265,10 @@ button:focus-visible, a:focus-visible { outline: 2px solid #0d7377; outline-offs
 .trust-refund a { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .duration-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .hour-match-prompt { margin: 0 0 16px; padding: 12px 14px; border: 1px solid #d7e1e8; border-radius: 12px; background: #f6f8fa; color: #192637; font-size: 15px; line-height: 1.45; }
+.course-faq { margin-top: 28px; padding-top: 8px; }
+.course-faq h2 { margin: 0 0 12px; font-size: 1.15rem; }
+.course-faq h3 { margin: 14px 0 6px; font-size: 1rem; }
+.course-faq p { margin: 0; color: #334155; line-height: 1.5; }
 .enroll-actions .hour-match-prompt { margin: 0; }
 .duration-track .duration-card { flex: 0 0 168px; min-height: 128px; padding: 16px; }
 .duration-track .dur-hours { font-size: 22px; line-height: 1.15; }

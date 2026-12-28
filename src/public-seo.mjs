@@ -1,4 +1,5 @@
 import { regulatedDisplayLabel } from './eligibility.mjs';
+import { courseFaqHeading, courseFaqPairs, courseLengthPrices } from './course-faq.mjs';
 import { faqFor } from './faq-copy.mjs';
 import { aboutEn, aboutEs, acceptanceEn, acceptanceEs, refundParagraphEn, refundParagraphEs } from './public-copy.mjs';
 import { educationNotice } from './education-notices.mjs';
@@ -170,32 +171,57 @@ export function pageMeta(route) {
   return { title: selected[0], description: selected[1] };
 }
 
-function courseJson(course, locale, pageUrl) {
-  const spanish = locale === 'es';
-  const name = regulatedDisplayLabel(spanish ? (course.titleEs || course.title) : course.title);
-  const priceCents = Number.isInteger(course.priceCents) ? course.priceCents : course.hours * 100;
+function topicCourseJson(topic, locale, pageUrl) {
+  const name = locale === 'es' ? topic.labelEs : topic.labelEn;
+  const lengths = courseLengthPrices(topic);
+  const prices = lengths.map(item => Number(item.price));
+  const low = prices.length ? Math.min(...prices) : 0;
+  const high = prices.length ? Math.max(...prices) : 0;
+  const instances = lengths.map(item => ({
+    '@type': 'CourseInstance',
+    courseMode: 'online',
+    courseWorkload: `PT${item.hours}H`,
+  }));
   return {
     '@type': 'Course',
     name,
-    description: spanish
-      ? `${name} es un curso en línea a tu propio ritmo. La aceptación varía.`
-      : `${name} is a self-paced online course. Court acceptance varies.`,
+    description: topicOverview(topic.name, locale),
     url: pageUrl,
-    inLanguage: spanish ? 'es' : 'en',
-    provider: { '@id': 'https://courtordered.me/#organization' },
-    courseMode: 'online',
-    hasCourseInstance: {
-      '@type': 'CourseInstance',
-      courseMode: 'online',
-      courseWorkload: `PT${course.hours}H`,
-      offers: {
+    inLanguage: ['en', 'es'],
+    provider: { '@type': 'Organization', name: 'CourtOrdered.me', url: 'https://courtordered.me/' },
+    hasCourseInstance: instances.length === 1 ? instances[0] : instances,
+    offers: prices.length === 1
+      ? {
         '@type': 'Offer',
-        price: (priceCents / 100).toFixed(2),
+        price: low.toFixed(2),
         priceCurrency: 'USD',
         availability: 'https://schema.org/InStock',
+      }
+      : {
+        '@type': 'AggregateOffer',
+        priceCurrency: 'USD',
+        lowPrice: low.toFixed(2),
+        highPrice: high.toFixed(2),
+        offerCount: lengths.length,
+        availability: 'https://schema.org/InStock',
       },
-    },
   };
+}
+
+function topicFaqJson(topic, locale) {
+  return {
+    '@type': 'FAQPage',
+    mainEntity: courseFaqPairs(topic, locale).map(([question, answer]) => ({
+      '@type': 'Question',
+      name: question,
+      acceptedAnswer: { '@type': 'Answer', text: answer },
+    })),
+  };
+}
+
+function courseFaqHtml(topic, locale) {
+  const pairs = courseFaqPairs(topic, locale);
+  return `<section class="course-faq"><h2>${escapeHtml(courseFaqHeading(locale))}</h2>${pairs.map(([question, answer]) => `<section><h3>${escapeHtml(question)}</h3><p>${escapeHtml(answer)}</p></section>`).join('')}</section>`;
 }
 
 export function jsonLdBlocks(route, catalog = []) {
@@ -255,22 +281,15 @@ export function jsonLdBlocks(route, catalog = []) {
     const pageUrl = absoluteUrl(route.canonicalPath);
     const es = route.locale === 'es';
     const courses = es ? 'https://courtordered.me/es/cursos/' : 'https://courtordered.me/courses/';
-    const coursesLd = route.topic.courses.map(course => ({
-      '@context': 'https://schema.org',
-      ...courseJson(course, route.locale, pageUrl),
-    }));
     return [
       {
         '@context': 'https://schema.org',
-        '@type': 'ItemList',
-        name: es ? route.topic.labelEs : route.topic.labelEn,
-        itemListElement: route.topic.courses.map((course, index) => ({
-          '@type': 'ListItem',
-          position: index + 1,
-          item: courseJson(course, route.locale, pageUrl),
-        })),
+        ...topicCourseJson(route.topic, route.locale, pageUrl),
       },
-      ...coursesLd,
+      {
+        '@context': 'https://schema.org',
+        ...topicFaqJson(route.topic, route.locale),
+      },
       breadcrumbList(route, [
         { name: es ? 'Cursos' : 'Courses', item: courses },
         { name: es ? route.topic.labelEs : route.topic.labelEn, item: pageUrl },
@@ -447,7 +466,7 @@ function renderPage(route, catalog = []) {
     const notice = educationNotice(route.topic.name, route.locale);
     const overview = topicOverview(route.topic.name, route.locale);
     const coursesHref = es ? '/es/cursos/' : '/courses/';
-    return `${nav}<main id="main-content" tabindex="-1"><p><a href="${coursesHref}">${es ? '← Todos los temas' : '← All course topics'}</a></p><h1>${escapeHtml(name)}</h1><p>${escapeHtml(acceptance)}</p>${notice ? `<aside class="education-notice"><p>${escapeHtml(notice)}</p></aside>` : ''}${overview ? `<p>${escapeHtml(overview)}</p>` : ''}<p>${escapeHtml(hourMatchPrompt(route.locale))}</p><section>${lengthPriceTable(route.topic, route.locale)}<p>${es ? 'El precio publicado es $1 por hora. CourtOrdered.me es un proveedor educativo independiente.' : 'The listed price is $1 per hour. CourtOrdered.me is an independent education provider.'}</p></section></main>`;
+    return `${nav}<main id="main-content" tabindex="-1"><p><a href="${coursesHref}">${es ? '← Todos los temas' : '← All course topics'}</a></p><h1>${escapeHtml(name)}</h1><p>${escapeHtml(acceptance)}</p>${notice ? `<aside class="education-notice"><p>${escapeHtml(notice)}</p></aside>` : ''}${overview ? `<p>${escapeHtml(overview)}</p>` : ''}<p>${escapeHtml(hourMatchPrompt(route.locale))}</p><section>${lengthPriceTable(route.topic, route.locale)}<p>${es ? 'El precio publicado es $1 por hora. CourtOrdered.me es un proveedor educativo independiente.' : 'The listed price is $1 per hour. CourtOrdered.me is an independent education provider.'}</p></section>${courseFaqHtml(route.topic, route.locale)}</main>`;
   }
   if (route.id === 'faq') {
     const pairs = faqFor(route.locale, catalog);
