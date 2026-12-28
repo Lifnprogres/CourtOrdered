@@ -914,10 +914,16 @@
       opacity: 0.78;
     }
 
-    @media (max-width: 640px) {
-      .duration-card {
-        flex: 0 0 68%;
-        min-height: 195px;
+    @media (max-width: 720px) {
+      .catalog-topic .duration-track {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        overflow: visible;
+        scroll-snap-type: none;
+      }
+      .catalog-topic .duration-card {
+        flex: none;
+        min-height: 92px;
       }
     }
 

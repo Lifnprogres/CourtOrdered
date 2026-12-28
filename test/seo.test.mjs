@@ -17,11 +17,14 @@ import {
   renderSitemap,
   embedCatalog,
   jsonLdBlocks,
+  SITEMAP_LASTMOD,
 } from '../src/public-seo.mjs';
+import { hourMatchPromptEn, hourMatchPromptEs, topicOverview, topicOverviews } from '../src/topic-overviews.mjs';
 import { isPurchasable, notOfferedEn, notOfferedEs, plannedPurchaseFields, publicPlannedStub } from '../src/catalog-display.mjs';
 import { textMatchesQuery } from '../src/search-text.mjs';
 import { STRICT_TRANSPORT_SECURITY } from '../src/security-headers.mjs';
 import { slugify } from '../src/site-routes.mjs';
+
 import { trailingSlashLocation } from '../src/trailing-slash.mjs';
 import { storeText as translate } from '../src/store-language.js';
 
@@ -201,10 +204,15 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
     const flat = JSON.stringify(linked);
     assert.doesNotMatch(titleOf(html) + meta(html, 'description') + flat, forbidden);
     assert.doesNotMatch(flat, /Official DUI|1-Hour Anger|Parenting Education|planned/);
-    assert.match(html, /property="og:image" content="https:\/\/courtordered\.me\/icon-512\.png"/);
+    assert.match(html, /property="og:image" content="https:\/\/courtordered\.me\/og-share\.png"/);
+    assert.match(html, /property="og:image:width" content="1200"/);
+    assert.match(html, /property="og:image:height" content="630"/);
+    assert.match(html, /name="twitter:card" content="summary_large_image"/);
     assert.match(html, /name="twitter:title"/);
     assert.match(html, /name="twitter:description"/);
-    assert.match(html, /name="twitter:image" content="https:\/\/courtordered\.me\/icon-512\.png"/);
+    assert.match(html, /name="twitter:image" content="https:\/\/courtordered\.me\/og-share\.png"/);
+    assert.match(html, /rel="icon" href="\/favicon\.svg"/);
+    assert.match(html, /rel="icon" href="\/favicon\.ico"/);
   }
 
   const anger = classifyDocument('/courses/anger-management', catalog);
@@ -214,6 +222,18 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   assert.match(meta(angerHtml, 'description'), /Choose a listed length \(4\u20138 hours\)/);
   assert.match(rootHtml(angerHtml), /<td>4 hours<\/td><td>\$4\.00<\/td>/);
   assert.match(rootHtml(angerHtml), /<td>8 hours<\/td><td>\$8\.00<\/td>/);
+  assert.match(rootHtml(angerHtml), /recognizing triggers/);
+  assert.match(rootHtml(angerHtml), /\$1 per hour/);
+  assert.match(rootHtml(angerHtml), /probation officer/);
+  assert.match(rootHtml(angerHtml), /client portal within 30 days/);
+  assert.match(rootHtml(angerHtml), new RegExp(hourMatchPromptEn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.match(meta(angerHtml, 'description'), /recognizing triggers/);
+  const angerEsHtml = injectDocument(shell, classifyDocument('/es/cursos/manejo-de-la-ira/', catalog), catalog);
+  assert.match(rootHtml(angerEsHtml), /reconocer desencadenantes/);
+  assert.match(rootHtml(angerEsHtml), /\$1 por hora/);
+  assert.match(rootHtml(angerEsHtml), /oficial de libertad condicional/);
+  assert.match(rootHtml(angerEsHtml), /portal de cliente dentro de los 30 días/);
+  assert.match(rootHtml(angerEsHtml), new RegExp(hourMatchPromptEs.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.doesNotMatch(rootHtml(angerHtml), /1 hour|1-Hour|Official DUI/);
   const angerLd = blocks(angerHtml);
   const list = angerLd.find(block => block['@type'] === 'ItemList');
@@ -309,11 +329,100 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   assert.match(sitemap, /hreflang="x-default"/);
   assert.match(sitemap, /https:\/\/courtordered\.me\/courses\/anger-management\//);
   assert.match(sitemap, /https:\/\/courtordered\.me\/es\/cursos\/manejo-de-la-ira\//);
+  assert.match(sitemap, new RegExp(`<lastmod>${SITEMAP_LASTMOD}</lastmod>`));
+  assert.equal(SITEMAP_LASTMOD, '2026-12-28');
+  assert.equal((sitemap.match(/<lastmod>/g) || []).length, (sitemap.match(/<url>/g) || []).length);
   assert.doesNotMatch(sitemap, /official-dui|parenting-education|\/verify\/|sellable":false|1-hour/);
   assert.equal(classifyDocument('/courses/parenting-education/', catalog).status, 404);
   assert.equal(renderRobots(), 'User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /forgot-password\nDisallow: /reset-password\nSitemap: https://courtordered.me/sitemap.xml\n');
   assert.match(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /<html lang="en">/);
+  assert.match(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /rel="icon" href="\/favicon\.svg"/);
+  assert.match(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /rel="icon" href="\/favicon\.ico"/);
   assert.doesNotMatch(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /translate="no"|notranslate/);
+  assert.equal(fs.existsSync(path.join(root, 'public/favicon.ico')), true);
+  assert.equal(fs.existsSync(path.join(root, 'public/favicon.svg')), true);
+  assert.equal(fs.existsSync(path.join(root, 'public/og-share.png')), true);
+});
+
+test('sellable topic overviews stay bilingual, honest, and off withdrawn topics', () => {
+  const live = [
+    'Accountability & Responsible Choices',
+    'Anger Management',
+    'Bullying & Cyberbullying Prevention',
+    'Child Abuse Prevention & Awareness',
+    'Cognitive Thinking & Decision Making',
+    'Conflict Resolution',
+    'E-Bike & E-Scooter Safety',
+    'Effective Communication',
+    'Emotional Regulation',
+    'Financial Responsibility',
+    'Gambling Awareness',
+    'Healthy Relationships & Boundaries',
+    'Impulse Control',
+    'Life Skills',
+    'Social Media & Digital Responsibility',
+    'Stress Management',
+    'Theft & Shoplifting Awareness',
+    'Truancy & School Attendance',
+    'Vandalism & Property Responsibility',
+    'Victim Impact Awareness',
+  ];
+  assert.deepEqual(Object.keys(topicOverviews).sort(), [...live].sort());
+  const withdrawn = [
+    'Parenting Education',
+    'Co-Parenting',
+    'Substance Abuse Education',
+    'Domestic Violence Awareness (Education Only)',
+    'DUI/DWI Awareness (Education Only)',
+    'Alcohol Awareness',
+    'Marijuana & THC Awareness',
+    'Vaping & Tobacco Awareness',
+    'Road Safety & Responsible Driving',
+    'High-Conflict Co-Parenting',
+    'Minor in Possession Awareness',
+  ];
+  for (const topic of live) {
+    const en = topicOverview(topic, 'en');
+    const es = topicOverview(topic, 'es');
+    assert.match(en, /\$1 per hour/);
+    assert.match(en, /self-paced/i);
+    assert.match(en, /probation officer/);
+    assert.match(en, /client portal within 30 days/);
+    assert.match(en, /Court acceptance is not guaranteed/);
+    assert.match(es, /\$1 por hora/);
+    assert.match(es, /propio ritmo/);
+    assert.match(es, /oficial de libertad condicional/);
+    assert.match(es, /portal de cliente dentro de los 30 días/);
+    assert.match(es, /aceptación del tribunal no está garantizada/);
+    assert.doesNotMatch(en + es, /guaranteed acceptance|court-approved|accepted by all courts|legal defense|defensa legal/i);
+    assert.doesNotMatch(es, /\busted\b|\bsu orden\b/i);
+    const slug = slugify(topic);
+    const html = injectDocument(shell, classifyDocument('/courses/' + slug + '/', [
+      { id: 'live-' + slug, title: topic, category: topic, hours: 4, sellable: true, demo: false, priceCents: 400 },
+    ]), [
+      { id: 'live-' + slug, title: topic, category: topic, hours: 4, sellable: true, demo: false, priceCents: 400 },
+    ]);
+    assert.match(rootHtml(html), new RegExp(en.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
+  for (const topic of withdrawn) {
+    assert.equal(topicOverview(topic, 'en'), '');
+    assert.equal(topicOverview(topic, 'es'), '');
+  }
+  const theft = [
+    { id: 'theft-4', title: 'Theft & Shoplifting Awareness', category: 'Theft & Shoplifting Awareness', hours: 4, sellable: true, demo: false, priceCents: 400 },
+  ];
+  const theftHtml = injectDocument(shell, classifyDocument('/courses/theft-and-shoplifting-awareness/', theft), theft);
+  assert.match(rootHtml(theftHtml), /why theft harms people and businesses/);
+  const theftEs = injectDocument(shell, classifyDocument('/es/cursos/concientizacion-sobre-el-hurto/', theft), theft);
+  assert.match(rootHtml(theftEs), /el daño que el hurto causa/);
+  const storefront = fs.readFileSync(path.join(root, 'src/Storefront.jsx'), 'utf8');
+  assert.match(storefront, /hourMatchPrompt/);
+  assert.match(storefront, /topicOverview/);
+  assert.match(storefront, /hour-match-prompt/);
+  assert.match(storefront, /aria-describedby="hour-match-prompt"/);
+  const css = fs.readFileSync(path.join(root, 'src/design/integration.css'), 'utf8');
+  assert.match(css, /grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(css, /catalog-topic \.duration-header \.carousel-arrows \{ display: none; \}/);
 });
 
 function startServer(port, dataFile, extra = {}) {
@@ -381,6 +490,9 @@ test('robots, sitemap, 404s, and www redirect are real HTTP responses', async ()
     fs.mkdirSync(path.dirname(index), { recursive: true });
     fs.writeFileSync(index, shell);
   }
+  for (const asset of ['favicon.ico', 'favicon.svg', 'og-share.png', 'icon-192.png', 'icon-512.png']) {
+    fs.copyFileSync(path.join(root, 'public', asset), path.join(root, 'dist', asset));
+  }
   const port = 32140;
   const server = startServer(port, dataFile);
   try {
@@ -396,7 +508,16 @@ test('robots, sitemap, 404s, and www redirect are real HTTP responses', async ()
     const xml = await sitemap.text();
     assert.match(xml, /xhtml:link/);
     assert.match(xml, /anger-management/);
-    assert.doesNotMatch(xml, /official-dui-dwi-school|certified-batterers/);
+    assert.match(xml, /<lastmod>2026-12-28<\/lastmod>/);
+    assert.doesNotMatch(xml, /official-dui-dwi-school|certified-batterers|parenting-education|dui-dwi-awareness|substance-abuse-education/);
+    const favicon = await fetch(base + '/favicon.ico');
+    assert.equal(favicon.status, 200);
+    assert.match(favicon.headers.get('content-type') || '', /image\/|octet-stream|icon/i);
+    const faviconSvg = await fetch(base + '/favicon.svg');
+    assert.equal(faviconSvg.status, 200);
+    const og = await fetch(base + '/og-share.png');
+    assert.equal(og.status, 200);
+    assert.match(og.headers.get('content-type') || '', /image\/png/);
     const missing = await fetch(base + '/nonexistent-xyz');
     assert.equal(missing.status, 404);
     assert.match(await missing.text(), /noindex/);

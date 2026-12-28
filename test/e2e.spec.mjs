@@ -437,7 +437,15 @@ test('crawlable pages expose semantic HTML, hreflang, and sellable-only schema',
   expect(xml).not.toContain('substance-abuse-education');
   const homeHtml = await (await request.get('/')).text();
   expect(homeHtml).toContain('og:image');
+  expect(homeHtml).toContain('https://courtordered.me/og-share.png');
+  expect(homeHtml).toContain('twitter:card" content="summary_large_image"');
   expect(homeHtml).toContain('twitter:title');
+  expect(homeHtml).toContain('favicon.ico');
+  const favicon = await request.get('/favicon.ico');
+  expect(favicon.status()).toBe(200);
+  const ogImage = await request.get('/og-share.png');
+  expect(ogImage.status()).toBe(200);
+  expect(xml).toContain('<lastmod>2026-12-28</lastmod>');
   const missing = await request.get('/nonexistent-xyz');
   expect(missing.status()).toBe(404);
   expect(await missing.text()).toContain('noindex');
@@ -1178,9 +1186,19 @@ test('homepage trust cues, duration arrows, and skip link work in English and Sp
     await expect(page.locator('.trust-refund')).toContainText('Staff review the request and refund approved requests in full');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     await page.goto('/courses/anger-management/');
-    await expect(page.getByRole('button', { name: 'Scroll course lengths left' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Scroll course lengths right' })).toBeVisible();
-    await expect(page.locator('.duration-track')).toHaveCSS('overflow-x', 'auto');
+    await expect(page.locator('#hour-match-prompt')).toHaveText('Select the exact number of hours listed on your court order or referral before checking out.');
+    await expect(page.getByText('Select the exact number of hours listed on your court order or referral before checking out.')).toHaveCount(2);
+    if (width <= 720) {
+      await expect(page.getByRole('button', { name: 'Scroll course lengths left' })).toBeHidden();
+      await expect(page.locator('.duration-track')).toHaveCSS('overflow-x', 'visible');
+      await expect(page.locator('.duration-card')).toHaveCount(2);
+      await expect(page.getByRole('button', { name: /4 hours/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /8 hours/ })).toBeVisible();
+    } else {
+      await expect(page.getByRole('button', { name: 'Scroll course lengths left' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Scroll course lengths right' })).toBeVisible();
+      await expect(page.locator('.duration-track')).toHaveCSS('overflow-x', 'auto');
+    }
     await page.goto('/es/');
     await expect(page.getByRole('link', { name: 'Saltar al contenido principal' })).toBeVisible();
     await expect(page.locator('.trust-strip').getByText('100% propiedad de veteranos', { exact: true })).toBeVisible();
