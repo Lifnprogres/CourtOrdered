@@ -196,6 +196,48 @@ const vandalismFaqsEs = [
   ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
 ];
 
+const gamblingFaqsEn = [
+  ['How do I match the hours on my court order?', 'Select the exact number of hours listed on your court order or referral. At $1 per hour, 4 hours = $4 and 8 hours = $8.'],
+  ['How is the gambling awareness class delivered?', 'Self-paced online, anywhere, anytime, in English and Spanish. You can read or listen on your schedule.'],
+  ['Will my court accept this online gambling awareness class?', 'Court acceptance varies by court and jurisdiction. Confirm online-course eligibility and required hours with your court, probation officer, or attorney before enrolling.'],
+  ['What happens if the ordering authority rejects the certificate?', 'After completion, if the ordering authority rejects your certificate, upload the rejection letter in your client portal within 30 days of receiving the rejection for a staff-reviewed full refund.'],
+];
+
+const gamblingFaqsEs = [
+  ['¿Cómo hago coincidir las horas de mi orden judicial?', 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia. A $1 por hora, 4 horas = $4 y 8 horas = $8.'],
+  ['¿Cómo se imparte la clase de concientización sobre los juegos de azar?', 'En línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo.'],
+  ['¿Mi tribunal aceptará esta clase de concientización sobre los juegos de azar en línea?', 'La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad del curso en línea y las horas requeridas con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte.'],
+  ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
+];
+
+const socialMediaFaqsEn = [
+  ['How do I match the hours on my court order?', 'Select the exact number of hours listed on your court order or referral. At $1 per hour, 4 hours = $4 and 8 hours = $8.'],
+  ['How is the social media and digital responsibility class delivered?', 'Self-paced online, anywhere, anytime, in English and Spanish. You can read or listen on your schedule.'],
+  ['Will my court accept this online social media class?', 'Court acceptance varies by court and jurisdiction. Confirm online-course eligibility and required hours with your court, probation officer, or attorney before enrolling.'],
+  ['What happens if the ordering authority rejects the certificate?', 'After completion, if the ordering authority rejects your certificate, upload the rejection letter in your client portal within 30 days of receiving the rejection for a staff-reviewed full refund.'],
+];
+
+const socialMediaFaqsEs = [
+  ['¿Cómo hago coincidir las horas de mi orden judicial?', 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia. A $1 por hora, 4 horas = $4 y 8 horas = $8.'],
+  ['¿Cómo se imparte la clase de redes sociales y responsabilidad digital?', 'En línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo.'],
+  ['¿Mi tribunal aceptará esta clase de redes sociales y responsabilidad digital en línea?', 'La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad del curso en línea y las horas requeridas con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte.'],
+  ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
+];
+
+const truancyFaqsEn = [
+  ['How do I match the hours on my court order?', 'Select the exact number of hours listed on your court order or referral. At $1 per hour, 4 hours = $4 and 8 hours = $8.'],
+  ['How is the truancy and school attendance class delivered?', 'Self-paced online, anywhere, anytime, in English and Spanish. You can read or listen on your schedule.'],
+  ['Will my court accept this online truancy class?', 'Court acceptance varies by court and jurisdiction. Confirm online-course eligibility and required hours with your court, probation officer, or attorney before enrolling.'],
+  ['What happens if the ordering authority rejects the certificate?', 'After completion, if the ordering authority rejects your certificate, upload the rejection letter in your client portal within 30 days of receiving the rejection for a staff-reviewed full refund.'],
+];
+
+const truancyFaqsEs = [
+  ['¿Cómo hago coincidir las horas de mi orden judicial?', 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia. A $1 por hora, 4 horas = $4 y 8 horas = $8.'],
+  ['¿Cómo se imparte la clase de ausentismo y asistencia escolar?', 'En línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo.'],
+  ['¿Mi tribunal aceptará esta clase de ausentismo y asistencia escolar en línea?', 'La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad del curso en línea y las horas requeridas con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte.'],
+  ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
+];
+
 export const guidesIndex = {
   en: {
     path: '/guides/',
@@ -220,6 +262,9 @@ export const guidesIndex = {
     accountabilityCourse: 'Accountability & Responsible Choices course',
     bullyingCourse: 'Bullying & Cyberbullying Prevention course',
     vandalismCourse: 'Vandalism & Property Responsibility course',
+    gamblingCourse: 'Gambling Awareness course',
+    socialMediaCourse: 'Social Media & Digital Responsibility course',
+    truancyCourse: 'Truancy & School Attendance course',
   },
   es: {
     path: '/es/guias/',
@@ -244,6 +289,9 @@ export const guidesIndex = {
     accountabilityCourse: 'Curso de responsabilidad personal y decisiones responsables',
     bullyingCourse: 'Curso de prevención del acoso y ciberacoso',
     vandalismCourse: 'Curso de vandalismo y cuidado de la propiedad',
+    gamblingCourse: 'Curso de concientización sobre los juegos de azar',
+    socialMediaCourse: 'Curso de redes sociales y responsabilidad digital',
+    truancyCourse: 'Curso de ausentismo y asistencia escolar',
   },
 };
 
@@ -776,6 +824,117 @@ export const guidePages = {
       faqs: vandalismFaqsEs,
     },
   },
+  'guide-gambling': {
+    topic: 'Gambling Awareness',
+    en: {
+      path: '/guides/online-gambling-awareness-class-guide/',
+      title: 'Online Gambling Awareness Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      description: 'A practical guide to the Gambling Awareness class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      heading: 'Online Gambling Awareness Class: How Hours, Pricing & Certificates Work',
+      intro: 'A practical guide to the Gambling Awareness class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      disclaimer: 'This page is educational information from an independent provider. It is not legal advice. Court acceptance varies by court and jurisdiction. Confirm eligibility first.',
+      hoursHeading: 'Match the hours on your order',
+      hoursBody: 'Select the exact number of hours listed on your court order or referral before checking out. The price is $1 per hour for the length you choose. For example, 4 hours = $4 and 8 hours = $8.',
+      formatHeading: 'Self-paced online format',
+      formatBody: 'The Gambling Awareness class is self-paced online, anywhere, anytime, in English and Spanish. Lessons cover practical topics such as how gambling can escalate, the costs beyond money, and ways to pause before the next bet. You can read or listen on your schedule.',
+      certificateHeading: 'Certificates and refunds',
+      certificateBody: 'After you complete the listed hours, CourtOrdered.me issues a certificate of completion. Court acceptance varies by court and jurisdiction, so confirm with your court, probation officer, or attorney before you enroll. If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.',
+      ctaHeading: 'Open the Gambling Awareness course',
+      faqHeading: 'Questions about this gambling awareness guide',
+      faqs: gamblingFaqsEn,
+    },
+    es: {
+      path: '/es/guias/clase-en-linea-de-concientizacion-sobre-los-juegos-de-azar/',
+      title: 'Clase de concientización sobre los juegos de azar en línea: horas, precio y certificados | CourtOrdered.me',
+      description: 'Una guía práctica de la clase de concientización sobre los juegos de azar: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      heading: 'Clase de concientización sobre los juegos de azar en línea: horas, precio y certificados',
+      intro: 'Una guía práctica de la clase de concientización sobre los juegos de azar: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero.',
+      hoursHeading: 'Haz coincidir las horas de tu orden',
+      hoursBody: 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar. El precio es $1 por hora según la duración que elijas. Por ejemplo, 4 horas = $4 y 8 horas = $8.',
+      formatHeading: 'Formato en línea a tu propio ritmo',
+      formatBody: 'La clase de concientización sobre los juegos de azar es en línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Las lecciones cubren temas prácticos como cómo pueden aumentar las apuestas, los costos más allá del dinero y formas de hacer una pausa antes de la siguiente apuesta. Puedes leer o escuchar a tu ritmo.',
+      certificateHeading: 'Certificados y reembolsos',
+      certificateBody: 'Cuando completas las horas indicadas, CourtOrdered.me emite un certificado de finalización. La aceptación del tribunal varía según el tribunal y la jurisdicción, así que confirma con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte. Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.',
+      ctaHeading: 'Abrir el curso de concientización sobre los juegos de azar',
+      faqHeading: 'Preguntas sobre esta guía de concientización sobre los juegos de azar',
+      faqs: gamblingFaqsEs,
+    },
+  },
+  'guide-social-media': {
+    topic: 'Social Media & Digital Responsibility',
+    en: {
+      path: '/guides/online-social-media-digital-responsibility-class-guide/',
+      title: 'Online Social Media & Digital Responsibility Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      description: 'A practical guide to the Social Media & Digital Responsibility class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      heading: 'Online Social Media & Digital Responsibility Class: How Hours, Pricing & Certificates Work',
+      intro: 'A practical guide to the Social Media & Digital Responsibility class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      disclaimer: 'This page is educational information from an independent provider. It is not legal advice. Court acceptance varies by court and jurisdiction. Confirm eligibility first.',
+      hoursHeading: 'Match the hours on your order',
+      hoursBody: 'Select the exact number of hours listed on your court order or referral before checking out. The price is $1 per hour for the length you choose. For example, 4 hours = $4 and 8 hours = $8.',
+      formatHeading: 'Self-paced online format',
+      formatBody: 'The Social Media & Digital Responsibility class is self-paced online, anywhere, anytime, in English and Spanish. Lessons cover practical topics such as posting with care, protecting private information, and responding to online conflict without escalating it. You can read or listen on your schedule.',
+      certificateHeading: 'Certificates and refunds',
+      certificateBody: 'After you complete the listed hours, CourtOrdered.me issues a certificate of completion. Court acceptance varies by court and jurisdiction, so confirm with your court, probation officer, or attorney before you enroll. If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.',
+      ctaHeading: 'Open the Social Media & Digital Responsibility course',
+      faqHeading: 'Questions about this social media guide',
+      faqs: socialMediaFaqsEn,
+    },
+    es: {
+      path: '/es/guias/clase-en-linea-de-redes-sociales-y-responsabilidad-digital/',
+      title: 'Clase de redes sociales y responsabilidad digital en línea: horas, precio y certificados | CourtOrdered.me',
+      description: 'Una guía práctica de la clase de redes sociales y responsabilidad digital: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      heading: 'Clase de redes sociales y responsabilidad digital en línea: horas, precio y certificados',
+      intro: 'Una guía práctica de la clase de redes sociales y responsabilidad digital: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero.',
+      hoursHeading: 'Haz coincidir las horas de tu orden',
+      hoursBody: 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar. El precio es $1 por hora según la duración que elijas. Por ejemplo, 4 horas = $4 y 8 horas = $8.',
+      formatHeading: 'Formato en línea a tu propio ritmo',
+      formatBody: 'La clase de redes sociales y responsabilidad digital es en línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Las lecciones cubren temas prácticos como publicar con cuidado, proteger información privada y responder a un conflicto en línea sin aumentarlo. Puedes leer o escuchar a tu ritmo.',
+      certificateHeading: 'Certificados y reembolsos',
+      certificateBody: 'Cuando completas las horas indicadas, CourtOrdered.me emite un certificado de finalización. La aceptación del tribunal varía según el tribunal y la jurisdicción, así que confirma con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte. Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.',
+      ctaHeading: 'Abrir el curso de redes sociales y responsabilidad digital',
+      faqHeading: 'Preguntas sobre esta guía de redes sociales y responsabilidad digital',
+      faqs: socialMediaFaqsEs,
+    },
+  },
+  'guide-truancy': {
+    topic: 'Truancy & School Attendance',
+    en: {
+      path: '/guides/online-truancy-school-attendance-class-guide/',
+      title: 'Online Truancy & School Attendance Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      description: 'A practical guide to the Truancy & School Attendance class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      heading: 'Online Truancy & School Attendance Class: How Hours, Pricing & Certificates Work',
+      intro: 'A practical guide to the Truancy & School Attendance class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      disclaimer: 'This page is educational information from an independent provider. It is not legal advice. Court acceptance varies by court and jurisdiction. Confirm eligibility first.',
+      hoursHeading: 'Match the hours on your order',
+      hoursBody: 'Select the exact number of hours listed on your court order or referral before checking out. The price is $1 per hour for the length you choose. For example, 4 hours = $4 and 8 hours = $8.',
+      formatHeading: 'Self-paced online format',
+      formatBody: 'The Truancy & School Attendance class is self-paced online, anywhere, anytime, in English and Spanish. Lessons cover practical topics such as why attendance matters, common barriers to getting to school, and simple plans for showing up. You can read or listen on your schedule.',
+      certificateHeading: 'Certificates and refunds',
+      certificateBody: 'After you complete the listed hours, CourtOrdered.me issues a certificate of completion. Court acceptance varies by court and jurisdiction, so confirm with your court, probation officer, or attorney before you enroll. If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.',
+      ctaHeading: 'Open the Truancy & School Attendance course',
+      faqHeading: 'Questions about this truancy guide',
+      faqs: truancyFaqsEn,
+    },
+    es: {
+      path: '/es/guias/clase-en-linea-de-ausentismo-y-asistencia-escolar/',
+      title: 'Clase de ausentismo y asistencia escolar en línea: horas, precio y certificados | CourtOrdered.me',
+      description: 'Una guía práctica de la clase de ausentismo y asistencia escolar: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      heading: 'Clase de ausentismo y asistencia escolar en línea: horas, precio y certificados',
+      intro: 'Una guía práctica de la clase de ausentismo y asistencia escolar: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero.',
+      hoursHeading: 'Haz coincidir las horas de tu orden',
+      hoursBody: 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar. El precio es $1 por hora según la duración que elijas. Por ejemplo, 4 horas = $4 y 8 horas = $8.',
+      formatHeading: 'Formato en línea a tu propio ritmo',
+      formatBody: 'La clase de ausentismo y asistencia escolar es en línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Las lecciones cubren temas prácticos como por qué importa la asistencia, obstáculos comunes para llegar a la escuela y planes sencillos para presentarte. Puedes leer o escuchar a tu ritmo.',
+      certificateHeading: 'Certificados y reembolsos',
+      certificateBody: 'Cuando completas las horas indicadas, CourtOrdered.me emite un certificado de finalización. La aceptación del tribunal varía según el tribunal y la jurisdicción, así que confirma con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte. Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.',
+      ctaHeading: 'Abrir el curso de ausentismo y asistencia escolar',
+      faqHeading: 'Preguntas sobre esta guía de ausentismo y asistencia escolar',
+      faqs: truancyFaqsEs,
+    },
+  },
 };
 
 export const guideIds = Object.keys(guidePages);
@@ -821,6 +980,9 @@ export function coursePaths(locale = 'en') {
     accountability: es ? '/es/cursos/responsabilidad-personal-y-decisiones-responsables/' : '/courses/accountability-and-responsible-choices/',
     bullying: es ? '/es/cursos/prevencion-del-acoso-y-ciberacoso/' : '/courses/bullying-and-cyberbullying-prevention/',
     vandalism: es ? '/es/cursos/vandalismo-y-cuidado-de-la-propiedad/' : '/courses/vandalism-and-property-responsibility/',
+    gambling: es ? '/es/cursos/concientizacion-sobre-los-juegos-de-azar/' : '/courses/gambling-awareness/',
+    socialMedia: es ? '/es/cursos/redes-sociales-y-responsabilidad-digital/' : '/courses/social-media-and-digital-responsibility/',
+    truancy: es ? '/es/cursos/ausentismo-y-asistencia-escolar/' : '/courses/truancy-and-school-attendance/',
     guides: es ? '/es/guias/' : '/guides/',
   };
 }
@@ -865,6 +1027,15 @@ export function guidePathForTopic(topicName, locale = 'en') {
   }
   if (topicName === 'Vandalism & Property Responsibility') {
     return es ? guidePages['guide-vandalism'].es.path : guidePages['guide-vandalism'].en.path;
+  }
+  if (topicName === 'Gambling Awareness') {
+    return es ? guidePages['guide-gambling'].es.path : guidePages['guide-gambling'].en.path;
+  }
+  if (topicName === 'Social Media & Digital Responsibility') {
+    return es ? guidePages['guide-social-media'].es.path : guidePages['guide-social-media'].en.path;
+  }
+  if (topicName === 'Truancy & School Attendance') {
+    return es ? guidePages['guide-truancy'].es.path : guidePages['guide-truancy'].en.path;
   }
   return null;
 }
@@ -971,6 +1142,27 @@ export function guideCtas(id, locale = 'en') {
       confirmFirst,
     ];
   }
+  if (id === 'guide-gambling') {
+    return [
+      { href: paths.gambling, label: es ? 'Ver el curso de concientización sobre los juegos de azar' : 'View the Gambling Awareness course' },
+      { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
+      confirmFirst,
+    ];
+  }
+  if (id === 'guide-social-media') {
+    return [
+      { href: paths.socialMedia, label: es ? 'Ver el curso de redes sociales y responsabilidad digital' : 'View the Social Media & Digital Responsibility course' },
+      { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
+      confirmFirst,
+    ];
+  }
+  if (id === 'guide-truancy') {
+    return [
+      { href: paths.truancy, label: es ? 'Ver el curso de ausentismo y asistencia escolar' : 'View the Truancy & School Attendance course' },
+      { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
+      confirmFirst,
+    ];
+  }
   return [
     { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
     { href: paths.anger, label: es ? 'Curso de manejo de la ira' : 'Anger Management course' },
@@ -986,6 +1178,9 @@ export function guideCtas(id, locale = 'en') {
     { href: paths.accountability, label: es ? 'Curso de responsabilidad personal y decisiones responsables' : 'Accountability & Responsible Choices course' },
     { href: paths.bullying, label: es ? 'Curso de prevención del acoso y ciberacoso' : 'Bullying & Cyberbullying Prevention course' },
     { href: paths.vandalism, label: es ? 'Curso de vandalismo y cuidado de la propiedad' : 'Vandalism & Property Responsibility course' },
+    { href: paths.gambling, label: es ? 'Curso de concientización sobre los juegos de azar' : 'Gambling Awareness course' },
+    { href: paths.socialMedia, label: es ? 'Curso de redes sociales y responsabilidad digital' : 'Social Media & Digital Responsibility course' },
+    { href: paths.truancy, label: es ? 'Curso de ausentismo y asistencia escolar' : 'Truancy & School Attendance course' },
   ];
 }
 

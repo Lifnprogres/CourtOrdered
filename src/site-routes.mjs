@@ -39,6 +39,12 @@ const STATIC_ROUTES = [
   { id: 'guide-bullying', locale: 'es', path: '/es/guias/clase-en-linea-de-prevencion-del-acoso-y-ciberacoso', canonical: '/es/guias/clase-en-linea-de-prevencion-del-acoso-y-ciberacoso/' },
   { id: 'guide-vandalism', locale: 'en', path: '/guides/online-vandalism-class-guide', canonical: '/guides/online-vandalism-class-guide/' },
   { id: 'guide-vandalism', locale: 'es', path: '/es/guias/clase-en-linea-de-vandalismo-y-cuidado-de-la-propiedad', canonical: '/es/guias/clase-en-linea-de-vandalismo-y-cuidado-de-la-propiedad/' },
+  { id: 'guide-gambling', locale: 'en', path: '/guides/online-gambling-awareness-class-guide', canonical: '/guides/online-gambling-awareness-class-guide/' },
+  { id: 'guide-gambling', locale: 'es', path: '/es/guias/clase-en-linea-de-concientizacion-sobre-los-juegos-de-azar', canonical: '/es/guias/clase-en-linea-de-concientizacion-sobre-los-juegos-de-azar/' },
+  { id: 'guide-social-media', locale: 'en', path: '/guides/online-social-media-digital-responsibility-class-guide', canonical: '/guides/online-social-media-digital-responsibility-class-guide/' },
+  { id: 'guide-social-media', locale: 'es', path: '/es/guias/clase-en-linea-de-redes-sociales-y-responsabilidad-digital', canonical: '/es/guias/clase-en-linea-de-redes-sociales-y-responsabilidad-digital/' },
+  { id: 'guide-truancy', locale: 'en', path: '/guides/online-truancy-school-attendance-class-guide', canonical: '/guides/online-truancy-school-attendance-class-guide/' },
+  { id: 'guide-truancy', locale: 'es', path: '/es/guias/clase-en-linea-de-ausentismo-y-asistencia-escolar', canonical: '/es/guias/clase-en-linea-de-ausentismo-y-asistencia-escolar/' },
   { id: 'faq', locale: 'en', path: '/faq', canonical: '/faq/' },
   { id: 'faq', locale: 'es', path: '/es/preguntas-frecuentes', canonical: '/es/preguntas-frecuentes/' },
   { id: 'about', locale: 'en', path: '/about', canonical: '/about/' },
@@ -56,7 +62,7 @@ const STATIC_ROUTES = [
   { id: 'reset-password', locale: 'en', path: '/reset-password', canonical: '/reset-password' },
 ];
 
-const PAIRED_IDS = ['home', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'guide-emotional', 'guide-accountability', 'guide-bullying', 'guide-vandalism', 'faq', 'about', 'refunds', 'privacy', 'terms', 'accessibility'];
+const PAIRED_IDS = ['home', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'guide-emotional', 'guide-accountability', 'guide-bullying', 'guide-vandalism', 'guide-gambling', 'guide-social-media', 'guide-truancy', 'faq', 'about', 'refunds', 'privacy', 'terms', 'accessibility'];
 
 export function normalizePath(pathname) {
   const raw = String(pathname || '/').split('?')[0].split('#')[0] || '/';

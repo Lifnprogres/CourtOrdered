@@ -158,6 +158,12 @@ test('trailing slashes canonicalize public pages and leave everything else alone
   assert.equal(trailingSlashLocation('/es/guias/clase-en-linea-de-prevencion-del-acoso-y-ciberacoso', ''), '/es/guias/clase-en-linea-de-prevencion-del-acoso-y-ciberacoso/');
   assert.equal(trailingSlashLocation('/guides/online-vandalism-class-guide', ''), '/guides/online-vandalism-class-guide/');
   assert.equal(trailingSlashLocation('/es/guias/clase-en-linea-de-vandalismo-y-cuidado-de-la-propiedad', ''), '/es/guias/clase-en-linea-de-vandalismo-y-cuidado-de-la-propiedad/');
+  assert.equal(trailingSlashLocation('/guides/online-gambling-awareness-class-guide', ''), '/guides/online-gambling-awareness-class-guide/');
+  assert.equal(trailingSlashLocation('/es/guias/clase-en-linea-de-concientizacion-sobre-los-juegos-de-azar', ''), '/es/guias/clase-en-linea-de-concientizacion-sobre-los-juegos-de-azar/');
+  assert.equal(trailingSlashLocation('/guides/online-social-media-digital-responsibility-class-guide', ''), '/guides/online-social-media-digital-responsibility-class-guide/');
+  assert.equal(trailingSlashLocation('/es/guias/clase-en-linea-de-redes-sociales-y-responsabilidad-digital', ''), '/es/guias/clase-en-linea-de-redes-sociales-y-responsabilidad-digital/');
+  assert.equal(trailingSlashLocation('/guides/online-truancy-school-attendance-class-guide', ''), '/guides/online-truancy-school-attendance-class-guide/');
+  assert.equal(trailingSlashLocation('/es/guias/clase-en-linea-de-ausentismo-y-asistencia-escolar', ''), '/es/guias/clase-en-linea-de-ausentismo-y-asistencia-escolar/');
   assert.equal(trailingSlashLocation('/faq', '?keep=1'), '/faq/?keep=1');
   assert.equal(trailingSlashLocation('/es/preguntas-frecuentes', '?x=1'), '/es/preguntas-frecuentes/?x=1');
   assert.equal(trailingSlashLocation('/courses/anger-management', '?trial=1', catalog), '/courses/anger-management/?trial=1');
@@ -388,6 +394,12 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   assert.match(sitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-prevencion-del-acoso-y-ciberacoso\//);
   assert.match(sitemap, /https:\/\/courtordered\.me\/guides\/online-vandalism-class-guide\//);
   assert.match(sitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-vandalismo-y-cuidado-de-la-propiedad\//);
+  assert.match(sitemap, /https:\/\/courtordered\.me\/guides\/online-gambling-awareness-class-guide\//);
+  assert.match(sitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-concientizacion-sobre-los-juegos-de-azar\//);
+  assert.match(sitemap, /https:\/\/courtordered\.me\/guides\/online-social-media-digital-responsibility-class-guide\//);
+  assert.match(sitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-redes-sociales-y-responsabilidad-digital\//);
+  assert.match(sitemap, /https:\/\/courtordered\.me\/guides\/online-truancy-school-attendance-class-guide\//);
+  assert.match(sitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-ausentismo-y-asistencia-escolar\//);
   assert.match(sitemap, new RegExp(`<lastmod>${SITEMAP_LASTMOD}</lastmod>`));
   assert.equal(SITEMAP_LASTMOD, '2026-12-28');
   assert.equal((sitemap.match(/<lastmod>/g) || []).length, (sitemap.match(/<url>/g) || []).length);
