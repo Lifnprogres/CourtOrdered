@@ -269,6 +269,25 @@ button:focus-visible, a:focus-visible { outline: 2px solid #0d7377; outline-offs
 .course-faq h2 { margin: 0 0 12px; font-size: 1.15rem; }
 .course-faq h3 { margin: 14px 0 6px; font-size: 1rem; }
 .course-faq p { margin: 0; color: #334155; line-height: 1.5; }
+.course-guide-link { margin: 10px 0 0; }
+.course-guide-link a { color: #0d7377; font-weight: 700; }
+.guide-page { padding: 28px 24px 48px; }
+@media (max-width: 640px) {
+  .guide-page { padding-left: 16px; padding-right: 16px; }
+}
+.guide-page h1 { margin-bottom: 12px; }
+.guide-page h2 { margin: 22px 0 8px; font-size: 1.2rem; }
+.guide-page p, .guide-page li { color: #334155; line-height: 1.6; }
+.guide-page .store-info-panel + .store-info-panel,
+.guide-page section + section { margin-top: 22px; }
+.guide-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; margin-top: 12px; align-items: stretch; }
+.guide-card { height: 100%; }
+.guide-card h3 { margin: 0 0 8px; font-size: 1.05rem; }
+.guide-card a, .guide-ctas a, .guide-back a { color: #0d7377; font-weight: 700; }
+.guide-ctas { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 8px; }
+.guide-checklist { margin: 10px 0 0; padding-left: 1.3rem; }
+.guide-checklist li { margin: 8px 0; }
+.guide-back { margin-bottom: 14px; }
 .enroll-actions .hour-match-prompt { margin: 0; }
 .duration-track .duration-card { flex: 0 0 168px; min-height: 128px; padding: 16px; }
 .duration-track .dur-hours { font-size: 22px; line-height: 1.15; }

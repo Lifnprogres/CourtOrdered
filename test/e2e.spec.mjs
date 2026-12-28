@@ -388,7 +388,7 @@ function ldBlocks(html) {
 
 test('crawlable pages expose semantic HTML, hreflang, and sellable-only schema', async ({ request }) => {
   const forbidden = /court-approved|accepted by all courts|guaranteed acceptance|money-back guarantee/i;
-  const pages = ['/', '/es/', '/courses/anger-management/', '/es/cursos/manejo-de-la-ira/', '/faq/', '/es/preguntas-frecuentes/', '/about/', '/refunds/', '/terms/', '/privacy/'];
+  const pages = ['/', '/es/', '/courses/anger-management/', '/es/cursos/manejo-de-la-ira/', '/faq/', '/es/preguntas-frecuentes/', '/about/', '/refunds/', '/terms/', '/privacy/', '/guides/', '/es/guias/', '/guides/how-to-confirm-court-acceptance/', '/guides/online-anger-management-class-guide/', '/guides/online-theft-shoplifting-class-guide/'];
   const seen = new Set();
   for (const path of pages) {
     const response = await request.get(path);
@@ -451,6 +451,16 @@ test('crawlable pages expose semantic HTML, hreflang, and sellable-only schema',
   const ogImage = await request.get('/og-share.png');
   expect(ogImage.status()).toBe(200);
   expect(xml).toContain('<lastmod>2026-12-28</lastmod>');
+  expect(xml).toContain('https://courtordered.me/guides/');
+  expect(xml).toContain('https://courtordered.me/es/guias/');
+  expect(xml).toContain('https://courtordered.me/guides/how-to-confirm-court-acceptance/');
+  expect(xml).toContain('https://courtordered.me/guides/online-anger-management-class-guide/');
+  expect(xml).toContain('https://courtordered.me/guides/online-theft-shoplifting-class-guide/');
+  const confirmHtml = await (await request.get('/guides/how-to-confirm-court-acceptance/')).text();
+  const confirmLd = ldBlocks(confirmHtml);
+  expect(confirmLd.some(block => block['@type'] === 'Article')).toBe(true);
+  expect(confirmLd.some(block => block['@type'] === 'FAQPage')).toBe(true);
+  expect(confirmHtml).toContain('How to Check If Your Court Accepts an Online Court-Ordered Class');
   const missing = await request.get('/nonexistent-xyz');
   expect(missing.status()).toBe(404);
   expect(await missing.text()).toContain('noindex');
@@ -1248,6 +1258,31 @@ test('homepage recommends at least four available classes without custom covers'
     }
     expect((await cards.locator('.course-card-title').allTextContents()).sort()).toEqual([...topics].sort());
   }
+});
+
+test('guides hub links to courses and a guide opens the matching class', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: 'Guides' }).click();
+  await expect(page).toHaveURL(/\/guides\/$/);
+  await expect(page.getByRole('heading', { name: 'Guides for online court-ordered classes' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'How to Check If Your Court Accepts an Online Court-Ordered Class' })).toBeVisible();
+  await page.getByRole('link', { name: 'Online Court-Ordered Anger Management Class: How Hours, Pricing & Certificates Work' }).click();
+  await expect(page).toHaveURL(/\/guides\/online-anger-management-class-guide\/$/);
+  await expect(page.locator('main#main-content')).toHaveCount(1);
+  await page.getByRole('link', { name: 'View the Anger Management course' }).click();
+  await expect(page).toHaveURL(/\/courses\/anger-management\/$/);
+  await expect(page.locator('#topic-title')).toHaveText('Anger Management');
+  await page.getByRole('link', { name: 'Before you enroll: read our guide' }).click();
+  await expect(page).toHaveURL(/\/guides\/online-anger-management-class-guide\/$/);
+  await page.goto('/es/guias/');
+  await expect(page.getByRole('heading', { name: 'Guías de clases judiciales en línea' })).toBeVisible();
+  await page.goto('/guides/online-theft-shoplifting-class-guide/');
+  await expect(page.getByRole('link', { name: 'View the Theft & Shoplifting Awareness course' })).toHaveAttribute('href', '/courses/theft-and-shoplifting-awareness/');
+  await page.goto('/courses/anger-management/');
+  await expect(page.getByRole('link', { name: 'Before you enroll: read our guide' })).toHaveAttribute('href', '/guides/online-anger-management-class-guide/');
+  await page.goto('/guides/how-to-confirm-court-acceptance/');
+  await page.getByRole('link', { name: 'Skip to main content' }).press('Enter');
+  await expect(page.locator('main#main-content')).toBeFocused();
 });
 
 test('the skip link reaches the main content on form pages', async ({ page }) => {

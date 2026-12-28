@@ -1,0 +1,78 @@
+import React from 'react';
+import { coursePaths, guideCards, guideCopy, guideCtas, guidesIndexCopy } from './guide-copy.mjs';
+
+function GuideLink({ href, children, onNavigate }) {
+  return <a href={href} onClick={event => {
+    if (!onNavigate) return;
+    event.preventDefault();
+    onNavigate(href);
+  }}>{children}</a>;
+}
+
+function CtaList({ items, onNavigate }) {
+  return <p className="guide-ctas">{items.map(item => (
+    <GuideLink key={item.href} href={item.href} onNavigate={onNavigate}>{item.label}</GuideLink>
+  ))}</p>;
+}
+
+export function GuidesIndexPage({ locale = 'en', onNavigate }) {
+  const copy = guidesIndexCopy(locale);
+  const paths = coursePaths(locale);
+  const cards = guideCards(locale);
+  return <main id="main-content" tabIndex={-1} className="container section-block guide-page">
+    <h1>{copy.heading}</h1>
+    <p>{copy.intro}</p>
+    <section>
+      <h2>{copy.directoryHeading}</h2>
+      <div className="guide-card-grid">
+        {cards.map(card => <article className="store-info-panel guide-card" key={card.id}>
+          <h3><GuideLink href={card.path} onNavigate={onNavigate}>{card.heading}</GuideLink></h3>
+          <p>{card.description}</p>
+        </article>)}
+      </div>
+    </section>
+    <section className="store-info-panel">
+      <h2>{copy.coursesHeading}</h2>
+      <p>{copy.coursesIntro}</p>
+      <p className="guide-ctas">
+        <GuideLink href={paths.courses} onNavigate={onNavigate}>{copy.allCourses}</GuideLink>
+        <GuideLink href={paths.anger} onNavigate={onNavigate}>{copy.angerCourse}</GuideLink>
+        <GuideLink href={paths.theft} onNavigate={onNavigate}>{copy.theftCourse}</GuideLink>
+      </p>
+    </section>
+  </main>;
+}
+
+export function GuidePage({ locale = 'en', guideId, onNavigate }) {
+  const copy = guideCopy(guideId, locale);
+  if (!copy) return null;
+  const ctas = guideCtas(guideId, locale);
+  return <main id="main-content" tabIndex={-1} className="container section-block guide-page">
+    <p className="guide-back"><GuideLink href={coursePaths(locale).guides} onNavigate={onNavigate}>{locale === 'es' ? '← Todas las guías' : '← All guides'}</GuideLink></p>
+    <article className="store-info-panel">
+      <h1>{copy.heading}</h1>
+      <p>{copy.intro}</p>
+      <p>{copy.disclaimer}</p>
+      {copy.checklist && <>
+        <h2>{copy.checklistHeading}</h2>
+        <p>{copy.checklistIntro}</p>
+        <ol className="guide-checklist">{copy.checklist.map(item => <li key={item}>{item}</li>)}</ol>
+      </>}
+      {copy.howHeading && <><h2>{copy.howHeading}</h2><p>{copy.howBody}</p></>}
+      {copy.hoursHeading && <><h2>{copy.hoursHeading}</h2><p>{copy.hoursBody}</p></>}
+      {copy.confirmHeading && <><h2>{copy.confirmHeading}</h2><p>{copy.confirmBody}</p></>}
+      {copy.formatHeading && <><h2>{copy.formatHeading}</h2><p>{copy.formatBody}</p></>}
+      {copy.certificateHeading && <><h2>{copy.certificateHeading}</h2><p>{copy.certificateBody}</p></>}
+      {copy.refundHeading && <><h2>{copy.refundHeading}</h2><p>{copy.refundBody}</p></>}
+      <h2>{copy.ctaHeading}</h2>
+      <CtaList items={ctas} onNavigate={onNavigate} />
+    </article>
+    <section className="course-faq" aria-label={copy.faqHeading}>
+      <h2>{copy.faqHeading}</h2>
+      {copy.faqs.map(([question, answer]) => <section key={question}>
+        <h3>{question}</h3>
+        <p>{answer}</p>
+      </section>)}
+    </section>
+  </main>;
+}

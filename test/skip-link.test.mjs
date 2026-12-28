@@ -26,7 +26,7 @@ test('skip-link copy stays bilingual and points at the main landmark', () => {
 });
 
 test('server-rendered English and Spanish pages include a skip link and main landmark', () => {
-  for (const [pathname, label] of [['/', 'Skip to main content'], ['/es/', 'Saltar al contenido principal'], ['/faq/', 'Skip to main content'], ['/es/preguntas-frecuentes/', 'Saltar al contenido principal']]) {
+  for (const [pathname, label] of [['/', 'Skip to main content'], ['/es/', 'Saltar al contenido principal'], ['/faq/', 'Skip to main content'], ['/es/preguntas-frecuentes/', 'Saltar al contenido principal'], ['/guides/', 'Skip to main content'], ['/es/guias/', 'Saltar al contenido principal'], ['/guides/how-to-confirm-court-acceptance/', 'Skip to main content']]) {
     const html = injectDocument(shell, classifyDocument(pathname, catalog), catalog);
     assert.match(html, new RegExp(`<a class="skip-link" href="#main-content">${label}</a>`), pathname);
     assert.match(html, /<main id="main-content" tabindex="-1">/, pathname);
