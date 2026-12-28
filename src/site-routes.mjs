@@ -45,6 +45,14 @@ const STATIC_ROUTES = [
   { id: 'guide-social-media', locale: 'es', path: '/es/guias/clase-en-linea-de-redes-sociales-y-responsabilidad-digital', canonical: '/es/guias/clase-en-linea-de-redes-sociales-y-responsabilidad-digital/' },
   { id: 'guide-truancy', locale: 'en', path: '/guides/online-truancy-school-attendance-class-guide', canonical: '/guides/online-truancy-school-attendance-class-guide/' },
   { id: 'guide-truancy', locale: 'es', path: '/es/guias/clase-en-linea-de-ausentismo-y-asistencia-escolar', canonical: '/es/guias/clase-en-linea-de-ausentismo-y-asistencia-escolar/' },
+  { id: 'guide-child-abuse', locale: 'en', path: '/guides/online-child-abuse-prevention-class-guide', canonical: '/guides/online-child-abuse-prevention-class-guide/' },
+  { id: 'guide-child-abuse', locale: 'es', path: '/es/guias/clase-en-linea-de-prevencion-y-concientizacion-sobre-el-maltrato-infantil', canonical: '/es/guias/clase-en-linea-de-prevencion-y-concientizacion-sobre-el-maltrato-infantil/' },
+  { id: 'guide-ebike', locale: 'en', path: '/guides/online-e-bike-e-scooter-safety-class-guide', canonical: '/guides/online-e-bike-e-scooter-safety-class-guide/' },
+  { id: 'guide-ebike', locale: 'es', path: '/es/guias/clase-en-linea-de-seguridad-en-bicicletas-y-patinetes-electricos', canonical: '/es/guias/clase-en-linea-de-seguridad-en-bicicletas-y-patinetes-electricos/' },
+  { id: 'guide-financial', locale: 'en', path: '/guides/online-financial-responsibility-class-guide', canonical: '/guides/online-financial-responsibility-class-guide/' },
+  { id: 'guide-financial', locale: 'es', path: '/es/guias/clase-en-linea-de-responsabilidad-financiera', canonical: '/es/guias/clase-en-linea-de-responsabilidad-financiera/' },
+  { id: 'guide-relationships', locale: 'en', path: '/guides/online-healthy-relationships-boundaries-class-guide', canonical: '/guides/online-healthy-relationships-boundaries-class-guide/' },
+  { id: 'guide-relationships', locale: 'es', path: '/es/guias/clase-en-linea-de-relaciones-saludables-y-limites', canonical: '/es/guias/clase-en-linea-de-relaciones-saludables-y-limites/' },
   { id: 'faq', locale: 'en', path: '/faq', canonical: '/faq/' },
   { id: 'faq', locale: 'es', path: '/es/preguntas-frecuentes', canonical: '/es/preguntas-frecuentes/' },
   { id: 'about', locale: 'en', path: '/about', canonical: '/about/' },
@@ -62,7 +70,7 @@ const STATIC_ROUTES = [
   { id: 'reset-password', locale: 'en', path: '/reset-password', canonical: '/reset-password' },
 ];
 
-const PAIRED_IDS = ['home', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'guide-emotional', 'guide-accountability', 'guide-bullying', 'guide-vandalism', 'guide-gambling', 'guide-social-media', 'guide-truancy', 'faq', 'about', 'refunds', 'privacy', 'terms', 'accessibility'];
+const PAIRED_IDS = ['home', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'guide-emotional', 'guide-accountability', 'guide-bullying', 'guide-vandalism', 'guide-gambling', 'guide-social-media', 'guide-truancy', 'guide-child-abuse', 'guide-ebike', 'guide-financial', 'guide-relationships', 'faq', 'about', 'refunds', 'privacy', 'terms', 'accessibility'];
 
 export function normalizePath(pathname) {
   const raw = String(pathname || '/').split('?')[0].split('#')[0] || '/';

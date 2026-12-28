@@ -1040,6 +1040,12 @@ app.get('*', async (req, res, next) => {
   }
 });
 mountHashedAssets(app);
+app.get('/index.html', (req, res) => {
+  const raw = String(req.originalUrl || '/index.html');
+  const queryAt = raw.indexOf('?');
+  const search = queryAt === -1 ? '' : raw.slice(queryAt);
+  res.redirect(301, '/' + search);
+});
 app.use(express.static('dist', { index: false }));
 app.get('*', (_req, res) => {
   res.status(404).set('Content-Type', 'text/plain; charset=utf-8').send('Not found');
