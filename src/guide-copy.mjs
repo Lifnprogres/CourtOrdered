@@ -238,6 +238,62 @@ const truancyFaqsEs = [
   ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
 ];
 
+const childAbuseFaqsEn = [
+  ['How do I match the hours on my court order?', 'Select the exact number of hours listed on your court order or referral. At $1 per hour, 4 hours = $4 and 8 hours = $8.'],
+  ['How is the child abuse prevention and awareness class delivered?', 'Self-paced online, anywhere, anytime, in English and Spanish. You can read or listen on your schedule. This is an educational course, not counseling, treatment, or legal advice.'],
+  ['Will my court accept this online child abuse prevention class?', 'Court acceptance varies by court and jurisdiction. Confirm online-course eligibility and required hours with your court, probation officer, or attorney before enrolling.'],
+  ['What happens if the ordering authority rejects the certificate?', 'After completion, if the ordering authority rejects your certificate, upload the rejection letter in your client portal within 30 days of receiving the rejection for a staff-reviewed full refund.'],
+];
+
+const childAbuseFaqsEs = [
+  ['¿Cómo hago coincidir las horas de mi orden judicial?', 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia. A $1 por hora, 4 horas = $4 y 8 horas = $8.'],
+  ['¿Cómo se imparte la clase de prevención y concientización sobre el maltrato infantil?', 'En línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo. Este es un curso educativo, no consejería, tratamiento ni asesoría legal.'],
+  ['¿Mi tribunal aceptará esta clase de prevención del maltrato infantil en línea?', 'La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad del curso en línea y las horas requeridas con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte.'],
+  ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
+];
+
+const ebikeFaqsEn = [
+  ['How do I match the hours on my court order?', 'Select the exact number of hours listed on your court order or referral. At $1 per hour, 2 hours = $2 and 4 hours = $4.'],
+  ['How is the e-bike and e-scooter safety class delivered?', 'Self-paced online, anywhere, anytime, in English and Spanish. You can read or listen on your schedule.'],
+  ['Will my court accept this online e-bike and e-scooter safety class?', 'Court acceptance varies by court and jurisdiction. Confirm online-course eligibility and required hours with your court, probation officer, or attorney before enrolling.'],
+  ['What happens if the ordering authority rejects the certificate?', 'After completion, if the ordering authority rejects your certificate, upload the rejection letter in your client portal within 30 days of receiving the rejection for a staff-reviewed full refund.'],
+];
+
+const ebikeFaqsEs = [
+  ['¿Cómo hago coincidir las horas de mi orden judicial?', 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia. A $1 por hora, 2 horas = $2 y 4 horas = $4.'],
+  ['¿Cómo se imparte la clase de seguridad en bicicletas y patinetes eléctricos?', 'En línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo.'],
+  ['¿Mi tribunal aceptará esta clase de seguridad en bicicletas y patinetes eléctricos en línea?', 'La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad del curso en línea y las horas requeridas con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte.'],
+  ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
+];
+
+const financialFaqsEn = [
+  ['How do I match the hours on my court order?', 'Select the exact number of hours listed on your court order or referral. At $1 per hour, 4 hours = $4 and 8 hours = $8.'],
+  ['How is the financial responsibility class delivered?', 'Self-paced online, anywhere, anytime, in English and Spanish. You can read or listen on your schedule.'],
+  ['Will my court accept this online financial responsibility class?', 'Court acceptance varies by court and jurisdiction. Confirm online-course eligibility and required hours with your court, probation officer, or attorney before enrolling.'],
+  ['What happens if the ordering authority rejects the certificate?', 'After completion, if the ordering authority rejects your certificate, upload the rejection letter in your client portal within 30 days of receiving the rejection for a staff-reviewed full refund.'],
+];
+
+const financialFaqsEs = [
+  ['¿Cómo hago coincidir las horas de mi orden judicial?', 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia. A $1 por hora, 4 horas = $4 y 8 horas = $8.'],
+  ['¿Cómo se imparte la clase de responsabilidad financiera?', 'En línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo.'],
+  ['¿Mi tribunal aceptará esta clase de responsabilidad financiera en línea?', 'La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad del curso en línea y las horas requeridas con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte.'],
+  ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
+];
+
+const relationshipsFaqsEn = [
+  ['How do I match the hours on my court order?', 'Select the exact number of hours listed on your court order or referral. At $1 per hour, 4 hours = $4 and 8 hours = $8.'],
+  ['How is the healthy relationships and boundaries class delivered?', 'Self-paced online, anywhere, anytime, in English and Spanish. You can read or listen on your schedule.'],
+  ['Will my court accept this online healthy relationships class?', 'Court acceptance varies by court and jurisdiction. Confirm online-course eligibility and required hours with your court, probation officer, or attorney before enrolling.'],
+  ['What happens if the ordering authority rejects the certificate?', 'After completion, if the ordering authority rejects your certificate, upload the rejection letter in your client portal within 30 days of receiving the rejection for a staff-reviewed full refund.'],
+];
+
+const relationshipsFaqsEs = [
+  ['¿Cómo hago coincidir las horas de mi orden judicial?', 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia. A $1 por hora, 4 horas = $4 y 8 horas = $8.'],
+  ['¿Cómo se imparte la clase de relaciones saludables y límites?', 'En línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo.'],
+  ['¿Mi tribunal aceptará esta clase de relaciones saludables y límites en línea?', 'La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad del curso en línea y las horas requeridas con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte.'],
+  ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
+];
+
 export const guidesIndex = {
   en: {
     path: '/guides/',
@@ -265,6 +321,10 @@ export const guidesIndex = {
     gamblingCourse: 'Gambling Awareness course',
     socialMediaCourse: 'Social Media & Digital Responsibility course',
     truancyCourse: 'Truancy & School Attendance course',
+    childAbuseCourse: 'Child Abuse Prevention & Awareness course',
+    ebikeCourse: 'E-Bike & E-Scooter Safety course',
+    financialCourse: 'Financial Responsibility course',
+    relationshipsCourse: 'Healthy Relationships & Boundaries course',
   },
   es: {
     path: '/es/guias/',
@@ -292,6 +352,10 @@ export const guidesIndex = {
     gamblingCourse: 'Curso de concientización sobre los juegos de azar',
     socialMediaCourse: 'Curso de redes sociales y responsabilidad digital',
     truancyCourse: 'Curso de ausentismo y asistencia escolar',
+    childAbuseCourse: 'Curso de prevención y concientización sobre el maltrato infantil',
+    ebikeCourse: 'Curso de seguridad en bicicletas y patinetes eléctricos',
+    financialCourse: 'Curso de responsabilidad financiera',
+    relationshipsCourse: 'Curso de relaciones saludables y límites',
   },
 };
 
@@ -935,6 +999,154 @@ export const guidePages = {
       faqs: truancyFaqsEs,
     },
   },
+  'guide-child-abuse': {
+    topic: 'Child Abuse Prevention & Awareness',
+    en: {
+      path: '/guides/online-child-abuse-prevention-class-guide/',
+      title: 'Online Child Abuse Prevention & Awareness Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      description: 'Match the hours on your order, study Child Abuse Prevention & Awareness online at $1 per hour, and review certificates. Court acceptance varies.',
+      heading: 'Online Child Abuse Prevention & Awareness Class: How Hours, Pricing & Certificates Work',
+      intro: 'Match the hours on your order, study Child Abuse Prevention & Awareness online at $1 per hour, and review certificates. Court acceptance varies.',
+      disclaimer: 'This page is educational information from an independent provider. It is not legal advice. Court acceptance varies by court and jurisdiction. Confirm eligibility first.',
+      hoursHeading: 'Match the hours on your order',
+      hoursBody: 'Select the exact number of hours listed on your court order or referral before checking out. The price is $1 per hour for the length you choose. For example, 4 hours = $4 and 8 hours = $8.',
+      formatHeading: 'Self-paced online format',
+      formatBody: 'The Child Abuse Prevention & Awareness class is self-paced online, anywhere, anytime, in English and Spanish. Lessons cover practical topics such as recognizing harm, protecting children, and knowing when to seek help. This is an educational course, not counseling, treatment, or legal advice. You can read or listen on your schedule.',
+      certificateHeading: 'Certificates and refunds',
+      certificateBody: 'After you complete the listed hours, CourtOrdered.me issues a certificate of completion. Court acceptance varies by court and jurisdiction, so confirm with your court, probation officer, or attorney before you enroll. If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.',
+      ctaHeading: 'Open the Child Abuse Prevention & Awareness course',
+      faqHeading: 'Questions about this child abuse prevention guide',
+      faqs: childAbuseFaqsEn,
+    },
+    es: {
+      path: '/es/guias/clase-en-linea-de-prevencion-y-concientizacion-sobre-el-maltrato-infantil/',
+      title: 'Clase de prevención y concientización sobre el maltrato infantil en línea: horas, precio y certificados | CourtOrdered.me',
+      description: 'Haz coincidir las horas de tu orden, estudia prevención del maltrato infantil en línea por $1 la hora y revisa los certificados. La aceptación varía.',
+      heading: 'Clase de prevención y concientización sobre el maltrato infantil en línea: horas, precio y certificados',
+      intro: 'Haz coincidir las horas de tu orden, estudia prevención del maltrato infantil en línea por $1 la hora y revisa los certificados. La aceptación varía.',
+      disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero.',
+      hoursHeading: 'Haz coincidir las horas de tu orden',
+      hoursBody: 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar. El precio es $1 por hora según la duración que elijas. Por ejemplo, 4 horas = $4 y 8 horas = $8.',
+      formatHeading: 'Formato en línea a tu propio ritmo',
+      formatBody: 'La clase de prevención y concientización sobre el maltrato infantil es en línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Las lecciones cubren temas prácticos como reconocer el daño, proteger a los niños y saber cuándo pedir ayuda. Este es un curso educativo, no consejería, tratamiento ni asesoría legal. Puedes leer o escuchar a tu ritmo.',
+      certificateHeading: 'Certificados y reembolsos',
+      certificateBody: 'Cuando completas las horas indicadas, CourtOrdered.me emite un certificado de finalización. La aceptación del tribunal varía según el tribunal y la jurisdicción, así que confirma con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte. Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.',
+      ctaHeading: 'Abrir el curso de prevención y concientización sobre el maltrato infantil',
+      faqHeading: 'Preguntas sobre esta guía de prevención del maltrato infantil',
+      faqs: childAbuseFaqsEs,
+    },
+  },
+  'guide-ebike': {
+    topic: 'E-Bike & E-Scooter Safety',
+    en: {
+      path: '/guides/online-e-bike-e-scooter-safety-class-guide/',
+      title: 'Online E-Bike & E-Scooter Safety Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      description: 'Match the hours on your order, study E-Bike & E-Scooter Safety online at $1 per hour, and review certificates and refunds. Court acceptance varies.',
+      heading: 'Online E-Bike & E-Scooter Safety Class: How Hours, Pricing & Certificates Work',
+      intro: 'Match the hours on your order, study E-Bike & E-Scooter Safety online at $1 per hour, and review certificates and refunds. Court acceptance varies.',
+      disclaimer: 'This page is educational information from an independent provider. It is not legal advice. Court acceptance varies by court and jurisdiction. Confirm eligibility first.',
+      hoursHeading: 'Match the hours on your order',
+      hoursBody: 'Select the exact number of hours listed on your court order or referral before checking out. The price is $1 per hour for the length you choose. For example, 2 hours = $2 and 4 hours = $4.',
+      formatHeading: 'Self-paced online format',
+      formatBody: 'The E-Bike & E-Scooter Safety class is self-paced online, anywhere, anytime, in English and Spanish. Lessons cover practical topics such as checking equipment, sharing streets and paths, and riding with attention to other people nearby. You can read or listen on your schedule.',
+      certificateHeading: 'Certificates and refunds',
+      certificateBody: 'After you complete the listed hours, CourtOrdered.me issues a certificate of completion. Court acceptance varies by court and jurisdiction, so confirm with your court, probation officer, or attorney before you enroll. If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.',
+      ctaHeading: 'Open the E-Bike & E-Scooter Safety course',
+      faqHeading: 'Questions about this e-bike and e-scooter guide',
+      faqs: ebikeFaqsEn,
+    },
+    es: {
+      path: '/es/guias/clase-en-linea-de-seguridad-en-bicicletas-y-patinetes-electricos/',
+      title: 'Clase de seguridad en bicicletas y patinetes eléctricos en línea: horas, precio y certificados | CourtOrdered.me',
+      description: 'Haz coincidir las horas, estudia seguridad en bicicletas y patinetes eléctricos en línea por $1 la hora y revisa certificados. La aceptación varía.',
+      heading: 'Clase de seguridad en bicicletas y patinetes eléctricos en línea: horas, precio y certificados',
+      intro: 'Haz coincidir las horas, estudia seguridad en bicicletas y patinetes eléctricos en línea por $1 la hora y revisa certificados. La aceptación varía.',
+      disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero.',
+      hoursHeading: 'Haz coincidir las horas de tu orden',
+      hoursBody: 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar. El precio es $1 por hora según la duración que elijas. Por ejemplo, 2 horas = $2 y 4 horas = $4.',
+      formatHeading: 'Formato en línea a tu propio ritmo',
+      formatBody: 'La clase de seguridad en bicicletas y patinetes eléctricos es en línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Las lecciones cubren temas prácticos como revisar el equipo, compartir calles y caminos, y circular con atención a las personas cercanas. Puedes leer o escuchar a tu ritmo.',
+      certificateHeading: 'Certificados y reembolsos',
+      certificateBody: 'Cuando completas las horas indicadas, CourtOrdered.me emite un certificado de finalización. La aceptación del tribunal varía según el tribunal y la jurisdicción, así que confirma con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte. Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.',
+      ctaHeading: 'Abrir el curso de seguridad en bicicletas y patinetes eléctricos',
+      faqHeading: 'Preguntas sobre esta guía de bicicletas y patinetes eléctricos',
+      faqs: ebikeFaqsEs,
+    },
+  },
+  'guide-financial': {
+    topic: 'Financial Responsibility',
+    en: {
+      path: '/guides/online-financial-responsibility-class-guide/',
+      title: 'Online Financial Responsibility Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      description: 'Match the hours on your order, study Financial Responsibility online at $1 per hour, and review certificates and refunds. Court acceptance varies.',
+      heading: 'Online Financial Responsibility Class: How Hours, Pricing & Certificates Work',
+      intro: 'Match the hours on your order, study Financial Responsibility online at $1 per hour, and review certificates and refunds. Court acceptance varies.',
+      disclaimer: 'This page is educational information from an independent provider. It is not legal advice. Court acceptance varies by court and jurisdiction. Confirm eligibility first.',
+      hoursHeading: 'Match the hours on your order',
+      hoursBody: 'Select the exact number of hours listed on your court order or referral before checking out. The price is $1 per hour for the length you choose. For example, 4 hours = $4 and 8 hours = $8.',
+      formatHeading: 'Self-paced online format',
+      formatBody: 'The Financial Responsibility class is self-paced online, anywhere, anytime, in English and Spanish. Lessons cover practical topics such as tracking money, planning for bills, and making spending choices you can explain. You can read or listen on your schedule.',
+      certificateHeading: 'Certificates and refunds',
+      certificateBody: 'After you complete the listed hours, CourtOrdered.me issues a certificate of completion. Court acceptance varies by court and jurisdiction, so confirm with your court, probation officer, or attorney before you enroll. If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.',
+      ctaHeading: 'Open the Financial Responsibility course',
+      faqHeading: 'Questions about this financial responsibility guide',
+      faqs: financialFaqsEn,
+    },
+    es: {
+      path: '/es/guias/clase-en-linea-de-responsabilidad-financiera/',
+      title: 'Clase de responsabilidad financiera en línea: horas, precio y certificados | CourtOrdered.me',
+      description: 'Haz coincidir las horas de tu orden, estudia responsabilidad financiera en línea por $1 la hora y revisa los certificados y reembolsos. La aceptación varía.',
+      heading: 'Clase de responsabilidad financiera en línea: horas, precio y certificados',
+      intro: 'Haz coincidir las horas de tu orden, estudia responsabilidad financiera en línea por $1 la hora y revisa los certificados y reembolsos. La aceptación varía.',
+      disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero.',
+      hoursHeading: 'Haz coincidir las horas de tu orden',
+      hoursBody: 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar. El precio es $1 por hora según la duración que elijas. Por ejemplo, 4 horas = $4 y 8 horas = $8.',
+      formatHeading: 'Formato en línea a tu propio ritmo',
+      formatBody: 'La clase de responsabilidad financiera es en línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Las lecciones cubren temas prácticos como llevar el control del dinero, planear los pagos y tomar decisiones de gasto que puedas explicar. Puedes leer o escuchar a tu ritmo.',
+      certificateHeading: 'Certificados y reembolsos',
+      certificateBody: 'Cuando completas las horas indicadas, CourtOrdered.me emite un certificado de finalización. La aceptación del tribunal varía según el tribunal y la jurisdicción, así que confirma con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte. Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.',
+      ctaHeading: 'Abrir el curso de responsabilidad financiera',
+      faqHeading: 'Preguntas sobre esta guía de responsabilidad financiera',
+      faqs: financialFaqsEs,
+    },
+  },
+  'guide-relationships': {
+    topic: 'Healthy Relationships & Boundaries',
+    en: {
+      path: '/guides/online-healthy-relationships-boundaries-class-guide/',
+      title: 'Online Healthy Relationships & Boundaries Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      description: 'Match the hours on your order, study Healthy Relationships & Boundaries online at $1 per hour, and review certificates. Court acceptance varies.',
+      heading: 'Online Healthy Relationships & Boundaries Class: How Hours, Pricing & Certificates Work',
+      intro: 'Match the hours on your order, study Healthy Relationships & Boundaries online at $1 per hour, and review certificates. Court acceptance varies.',
+      disclaimer: 'This page is educational information from an independent provider. It is not legal advice. Court acceptance varies by court and jurisdiction. Confirm eligibility first.',
+      hoursHeading: 'Match the hours on your order',
+      hoursBody: 'Select the exact number of hours listed on your court order or referral before checking out. The price is $1 per hour for the length you choose. For example, 4 hours = $4 and 8 hours = $8.',
+      formatHeading: 'Self-paced online format',
+      formatBody: 'The Healthy Relationships & Boundaries class is self-paced online, anywhere, anytime, in English and Spanish. Lessons cover practical skills for stating a boundary, respecting another person’s limits, and leaving a conversation that is no longer safe or respectful. You can read or listen on your schedule.',
+      certificateHeading: 'Certificates and refunds',
+      certificateBody: 'After you complete the listed hours, CourtOrdered.me issues a certificate of completion. Court acceptance varies by court and jurisdiction, so confirm with your court, probation officer, or attorney before you enroll. If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.',
+      ctaHeading: 'Open the Healthy Relationships & Boundaries course',
+      faqHeading: 'Questions about this healthy relationships guide',
+      faqs: relationshipsFaqsEn,
+    },
+    es: {
+      path: '/es/guias/clase-en-linea-de-relaciones-saludables-y-limites/',
+      title: 'Clase de relaciones saludables y límites en línea: horas, precio y certificados | CourtOrdered.me',
+      description: 'Haz coincidir las horas de tu orden, estudia relaciones saludables y límites en línea por $1 la hora y revisa los certificados. La aceptación varía.',
+      heading: 'Clase de relaciones saludables y límites en línea: horas, precio y certificados',
+      intro: 'Haz coincidir las horas de tu orden, estudia relaciones saludables y límites en línea por $1 la hora y revisa los certificados. La aceptación varía.',
+      disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero.',
+      hoursHeading: 'Haz coincidir las horas de tu orden',
+      hoursBody: 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar. El precio es $1 por hora según la duración que elijas. Por ejemplo, 4 horas = $4 y 8 horas = $8.',
+      formatHeading: 'Formato en línea a tu propio ritmo',
+      formatBody: 'La clase de relaciones saludables y límites es en línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Las lecciones cubren habilidades prácticas para expresar un límite, respetar los límites de otra persona y salir de una conversación que ya no es segura o respetuosa. Puedes leer o escuchar a tu ritmo.',
+      certificateHeading: 'Certificados y reembolsos',
+      certificateBody: 'Cuando completas las horas indicadas, CourtOrdered.me emite un certificado de finalización. La aceptación del tribunal varía según el tribunal y la jurisdicción, así que confirma con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte. Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.',
+      ctaHeading: 'Abrir el curso de relaciones saludables y límites',
+      faqHeading: 'Preguntas sobre esta guía de relaciones saludables y límites',
+      faqs: relationshipsFaqsEs,
+    },
+  },
 };
 
 export const guideIds = Object.keys(guidePages);
@@ -983,6 +1195,10 @@ export function coursePaths(locale = 'en') {
     gambling: es ? '/es/cursos/concientizacion-sobre-los-juegos-de-azar/' : '/courses/gambling-awareness/',
     socialMedia: es ? '/es/cursos/redes-sociales-y-responsabilidad-digital/' : '/courses/social-media-and-digital-responsibility/',
     truancy: es ? '/es/cursos/ausentismo-y-asistencia-escolar/' : '/courses/truancy-and-school-attendance/',
+    childAbuse: es ? '/es/cursos/prevencion-y-concientizacion-sobre-el-maltrato-infantil/' : '/courses/child-abuse-prevention-and-awareness/',
+    ebike: es ? '/es/cursos/seguridad-en-bicicletas-y-patinetes-electricos/' : '/courses/e-bike-and-e-scooter-safety/',
+    financial: es ? '/es/cursos/responsabilidad-financiera/' : '/courses/financial-responsibility/',
+    relationships: es ? '/es/cursos/relaciones-saludables-y-limites/' : '/courses/healthy-relationships-and-boundaries/',
     guides: es ? '/es/guias/' : '/guides/',
   };
 }
@@ -1036,6 +1252,18 @@ export function guidePathForTopic(topicName, locale = 'en') {
   }
   if (topicName === 'Truancy & School Attendance') {
     return es ? guidePages['guide-truancy'].es.path : guidePages['guide-truancy'].en.path;
+  }
+  if (topicName === 'Child Abuse Prevention & Awareness') {
+    return es ? guidePages['guide-child-abuse'].es.path : guidePages['guide-child-abuse'].en.path;
+  }
+  if (topicName === 'E-Bike & E-Scooter Safety') {
+    return es ? guidePages['guide-ebike'].es.path : guidePages['guide-ebike'].en.path;
+  }
+  if (topicName === 'Financial Responsibility') {
+    return es ? guidePages['guide-financial'].es.path : guidePages['guide-financial'].en.path;
+  }
+  if (topicName === 'Healthy Relationships & Boundaries') {
+    return es ? guidePages['guide-relationships'].es.path : guidePages['guide-relationships'].en.path;
   }
   return null;
 }
@@ -1163,6 +1391,34 @@ export function guideCtas(id, locale = 'en') {
       confirmFirst,
     ];
   }
+  if (id === 'guide-child-abuse') {
+    return [
+      { href: paths.childAbuse, label: es ? 'Ver el curso de prevención y concientización sobre el maltrato infantil' : 'View the Child Abuse Prevention & Awareness course' },
+      { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
+      confirmFirst,
+    ];
+  }
+  if (id === 'guide-ebike') {
+    return [
+      { href: paths.ebike, label: es ? 'Ver el curso de seguridad en bicicletas y patinetes eléctricos' : 'View the E-Bike & E-Scooter Safety course' },
+      { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
+      confirmFirst,
+    ];
+  }
+  if (id === 'guide-financial') {
+    return [
+      { href: paths.financial, label: es ? 'Ver el curso de responsabilidad financiera' : 'View the Financial Responsibility course' },
+      { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
+      confirmFirst,
+    ];
+  }
+  if (id === 'guide-relationships') {
+    return [
+      { href: paths.relationships, label: es ? 'Ver el curso de relaciones saludables y límites' : 'View the Healthy Relationships & Boundaries course' },
+      { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
+      confirmFirst,
+    ];
+  }
   return [
     { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
     { href: paths.anger, label: es ? 'Curso de manejo de la ira' : 'Anger Management course' },
@@ -1181,6 +1437,10 @@ export function guideCtas(id, locale = 'en') {
     { href: paths.gambling, label: es ? 'Curso de concientización sobre los juegos de azar' : 'Gambling Awareness course' },
     { href: paths.socialMedia, label: es ? 'Curso de redes sociales y responsabilidad digital' : 'Social Media & Digital Responsibility course' },
     { href: paths.truancy, label: es ? 'Curso de ausentismo y asistencia escolar' : 'Truancy & School Attendance course' },
+    { href: paths.childAbuse, label: es ? 'Curso de prevención y concientización sobre el maltrato infantil' : 'Child Abuse Prevention & Awareness course' },
+    { href: paths.ebike, label: es ? 'Curso de seguridad en bicicletas y patinetes eléctricos' : 'E-Bike & E-Scooter Safety course' },
+    { href: paths.financial, label: es ? 'Curso de responsabilidad financiera' : 'Financial Responsibility course' },
+    { href: paths.relationships, label: es ? 'Curso de relaciones saludables y límites' : 'Healthy Relationships & Boundaries course' },
   ];
 }
 

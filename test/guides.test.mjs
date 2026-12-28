@@ -34,6 +34,10 @@ const catalog = [
   { id: 'gambling-4', title: 'Gambling Awareness', titleEs: 'Concientización sobre los juegos de azar', hours: 4, category: 'Gambling Awareness', sellable: true, demo: false, priceCents: 400 },
   { id: 'social-media-4', title: 'Social Media & Digital Responsibility', titleEs: 'Redes sociales y responsabilidad digital', hours: 4, category: 'Social Media & Digital Responsibility', sellable: true, demo: false, priceCents: 400 },
   { id: 'truancy-4', title: 'Truancy & School Attendance', titleEs: 'Ausentismo y asistencia escolar', hours: 4, category: 'Truancy & School Attendance', sellable: true, demo: false, priceCents: 400 },
+  { id: 'child-abuse-4', title: 'Child Abuse Prevention & Awareness', titleEs: 'Prevención y concientización sobre el maltrato infantil', hours: 4, category: 'Child Abuse Prevention & Awareness', sellable: true, demo: false, priceCents: 400 },
+  { id: 'ebike-4', title: 'E-Bike & E-Scooter Safety', titleEs: 'Seguridad en bicicletas y patinetes eléctricos', hours: 4, category: 'E-Bike & E-Scooter Safety', sellable: true, demo: false, priceCents: 400 },
+  { id: 'financial-4', title: 'Financial Responsibility', titleEs: 'Responsabilidad financiera', hours: 4, category: 'Financial Responsibility', sellable: true, demo: false, priceCents: 400 },
+  { id: 'relationships-4', title: 'Healthy Relationships & Boundaries', titleEs: 'Relaciones saludables y límites', hours: 4, category: 'Healthy Relationships & Boundaries', sellable: true, demo: false, priceCents: 400 },
   { id: 'course-parenting-education-4h', title: 'Parenting Education', hours: 4, category: 'Parenting Education', sellable: true, demo: false, priceCents: 400 },
   { id: 'course-dui-awareness-8h', title: 'DUI/DWI Awareness', hours: 8, category: 'DUI/DWI Awareness (Education Only)', sellable: true, demo: false, priceCents: 800 },
 ];
@@ -78,6 +82,14 @@ const guidePaths = [
   ['/es/guias/clase-en-linea-de-redes-sociales-y-responsabilidad-digital/', 'guide-social-media', 'es'],
   ['/guides/online-truancy-school-attendance-class-guide/', 'guide-truancy', 'en'],
   ['/es/guias/clase-en-linea-de-ausentismo-y-asistencia-escolar/', 'guide-truancy', 'es'],
+  ['/guides/online-child-abuse-prevention-class-guide/', 'guide-child-abuse', 'en'],
+  ['/es/guias/clase-en-linea-de-prevencion-y-concientizacion-sobre-el-maltrato-infantil/', 'guide-child-abuse', 'es'],
+  ['/guides/online-e-bike-e-scooter-safety-class-guide/', 'guide-ebike', 'en'],
+  ['/es/guias/clase-en-linea-de-seguridad-en-bicicletas-y-patinetes-electricos/', 'guide-ebike', 'es'],
+  ['/guides/online-financial-responsibility-class-guide/', 'guide-financial', 'en'],
+  ['/es/guias/clase-en-linea-de-responsabilidad-financiera/', 'guide-financial', 'es'],
+  ['/guides/online-healthy-relationships-boundaries-class-guide/', 'guide-relationships', 'en'],
+  ['/es/guias/clase-en-linea-de-relaciones-saludables-y-limites/', 'guide-relationships', 'es'],
 ];
 
 function blocks(html) {
@@ -138,6 +150,10 @@ test('guide routes prerender bilingual pages with Article and FAQPage JSON-LD', 
       assert.match(visible, /gambling-awareness|concientizacion-sobre-los-juegos-de-azar/);
       assert.match(visible, /social-media-and-digital-responsibility|redes-sociales-y-responsabilidad-digital/);
       assert.match(visible, /truancy-and-school-attendance|ausentismo-y-asistencia-escolar/);
+      assert.match(visible, /child-abuse-prevention-and-awareness|prevencion-y-concientizacion-sobre-el-maltrato-infantil/);
+      assert.match(visible, /e-bike-and-e-scooter-safety|seguridad-en-bicicletas-y-patinetes-electricos/);
+      assert.match(visible, /financial-responsibility|responsabilidad-financiera/);
+      assert.match(visible, /healthy-relationships-and-boundaries|relaciones-saludables-y-limites/);
       for (const card of guideCards(locale)) assert.match(visible, new RegExp(card.path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
       continue;
     }
@@ -163,6 +179,9 @@ test('guide routes prerender bilingual pages with Article and FAQPage JSON-LD', 
     assert.deepEqual(faq.mainEntity.map(item => [item.name, item.acceptedAnswer.text]), copy.faqs);
     assert.match(visible, /\$1/);
     assert.match(visible, locale === 'es' ? /aceptaci[oó]n/i : /Court acceptance varies/);
+    if (['guide-child-abuse', 'guide-ebike', 'guide-financial', 'guide-relationships'].includes(id)) {
+      assert.ok(copy.description.length >= 140 && copy.description.length <= 158, pathname + ' description length ' + copy.description.length);
+    }
     assert.doesNotMatch(visibleGuideText(id, locale), held);
     assert.doesNotMatch(JSON.stringify(ld), held);
   }
@@ -205,6 +224,10 @@ test('guides appear in the sitemap and held course routes stay 404', () => {
   assert.equal(siblingUrl('/guides/online-gambling-awareness-class-guide/', '', '', 'es', catalog), '/es/guias/clase-en-linea-de-concientizacion-sobre-los-juegos-de-azar/');
   assert.equal(siblingUrl('/es/guias/clase-en-linea-de-redes-sociales-y-responsabilidad-digital/', '', '', 'en', catalog), '/guides/online-social-media-digital-responsibility-class-guide/');
   assert.equal(siblingUrl('/guides/online-truancy-school-attendance-class-guide/', '', '', 'es', catalog), '/es/guias/clase-en-linea-de-ausentismo-y-asistencia-escolar/');
+  assert.equal(siblingUrl('/guides/online-child-abuse-prevention-class-guide/', '', '', 'es', catalog), '/es/guias/clase-en-linea-de-prevencion-y-concientizacion-sobre-el-maltrato-infantil/');
+  assert.equal(siblingUrl('/es/guias/clase-en-linea-de-seguridad-en-bicicletas-y-patinetes-electricos/', '', '', 'en', catalog), '/guides/online-e-bike-e-scooter-safety-class-guide/');
+  assert.equal(siblingUrl('/guides/online-financial-responsibility-class-guide/', '', '', 'es', catalog), '/es/guias/clase-en-linea-de-responsabilidad-financiera/');
+  assert.equal(siblingUrl('/es/guias/clase-en-linea-de-relaciones-saludables-y-limites/', '', '', 'en', catalog), '/guides/online-healthy-relationships-boundaries-class-guide/');
   assert.equal(siblingUrl('/es/guias/', '', '', 'en', catalog), '/guides/');
   assert.equal(guidePathForTopic('Anger Management', 'en'), '/guides/online-anger-management-class-guide/');
   assert.equal(guidePathForTopic('Theft & Shoplifting Awareness', 'es'), '/es/guias/clase-en-linea-de-hurto-y-robo-en-tiendas/');
@@ -222,12 +245,15 @@ test('guides appear in the sitemap and held course routes stay 404', () => {
   assert.equal(guidePathForTopic('Gambling Awareness', 'en'), '/guides/online-gambling-awareness-class-guide/');
   assert.equal(guidePathForTopic('Social Media & Digital Responsibility', 'es'), '/es/guias/clase-en-linea-de-redes-sociales-y-responsabilidad-digital/');
   assert.equal(guidePathForTopic('Truancy & School Attendance', 'en'), '/guides/online-truancy-school-attendance-class-guide/');
-  assert.equal(guidePathForTopic('Financial Responsibility', 'en'), null);
+  assert.equal(guidePathForTopic('Child Abuse Prevention & Awareness', 'en'), '/guides/online-child-abuse-prevention-class-guide/');
+  assert.equal(guidePathForTopic('E-Bike & E-Scooter Safety', 'es'), '/es/guias/clase-en-linea-de-seguridad-en-bicicletas-y-patinetes-electricos/');
+  assert.equal(guidePathForTopic('Financial Responsibility', 'en'), '/guides/online-financial-responsibility-class-guide/');
+  assert.equal(guidePathForTopic('Healthy Relationships & Boundaries', 'es'), '/es/guias/clase-en-linea-de-relaciones-saludables-y-limites/');
   const liveCatalog = sellableOverviewTopics().flatMap((topic, index) => ([
     { id: `live-${index}-4`, title: topic, hours: 4, category: topic, sellable: true, demo: false, priceCents: 400 },
   ]));
   const liveSitemap = renderSitemap(liveCatalog);
-  assert.equal((liveSitemap.match(/<url>/g) || []).length, 92);
+  assert.equal((liveSitemap.match(/<url>/g) || []).length, 100);
   assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-conflict-resolution-class-guide\//);
   assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-resolucion-de-conflictos\//);
   assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-impulse-control-class-guide\//);
@@ -256,6 +282,14 @@ test('guides appear in the sitemap and held course routes stay 404', () => {
   assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-redes-sociales-y-responsabilidad-digital\//);
   assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-truancy-school-attendance-class-guide\//);
   assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-ausentismo-y-asistencia-escolar\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-child-abuse-prevention-class-guide\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-prevencion-y-concientizacion-sobre-el-maltrato-infantil\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-e-bike-e-scooter-safety-class-guide\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-seguridad-en-bicicletas-y-patinetes-electricos\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-financial-responsibility-class-guide\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-responsabilidad-financiera\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-healthy-relationships-boundaries-class-guide\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-relaciones-saludables-y-limites\//);
   assert.match(liveSitemap, /hreflang="en"/);
   assert.match(liveSitemap, /hreflang="es"/);
   assert.match(liveSitemap, /hreflang="x-default"/);
@@ -295,6 +329,14 @@ test('guide-backed course pages link to the matching guides', () => {
     ['/es/cursos/redes-sociales-y-responsabilidad-digital/', '/es/guias/clase-en-linea-de-redes-sociales-y-responsabilidad-digital/', 'Antes de inscribirte: lee nuestra guía'],
     ['/courses/truancy-and-school-attendance/', '/guides/online-truancy-school-attendance-class-guide/', 'Before you enroll: read our guide'],
     ['/es/cursos/ausentismo-y-asistencia-escolar/', '/es/guias/clase-en-linea-de-ausentismo-y-asistencia-escolar/', 'Antes de inscribirte: lee nuestra guía'],
+    ['/courses/child-abuse-prevention-and-awareness/', '/guides/online-child-abuse-prevention-class-guide/', 'Before you enroll: read our guide'],
+    ['/es/cursos/prevencion-y-concientizacion-sobre-el-maltrato-infantil/', '/es/guias/clase-en-linea-de-prevencion-y-concientizacion-sobre-el-maltrato-infantil/', 'Antes de inscribirte: lee nuestra guía'],
+    ['/courses/e-bike-and-e-scooter-safety/', '/guides/online-e-bike-e-scooter-safety-class-guide/', 'Before you enroll: read our guide'],
+    ['/es/cursos/seguridad-en-bicicletas-y-patinetes-electricos/', '/es/guias/clase-en-linea-de-seguridad-en-bicicletas-y-patinetes-electricos/', 'Antes de inscribirte: lee nuestra guía'],
+    ['/courses/financial-responsibility/', '/guides/online-financial-responsibility-class-guide/', 'Before you enroll: read our guide'],
+    ['/es/cursos/responsabilidad-financiera/', '/es/guias/clase-en-linea-de-responsabilidad-financiera/', 'Antes de inscribirte: lee nuestra guía'],
+    ['/courses/healthy-relationships-and-boundaries/', '/guides/online-healthy-relationships-boundaries-class-guide/', 'Before you enroll: read our guide'],
+    ['/es/cursos/relaciones-saludables-y-limites/', '/es/guias/clase-en-linea-de-relaciones-saludables-y-limites/', 'Antes de inscribirte: lee nuestra guía'],
   ];
   for (const [coursePath, guidePath, label] of pages) {
     const html = visibleText(injectDocument(shell, classifyDocument(coursePath, catalog), catalog));
@@ -322,7 +364,11 @@ test('guide-backed course pages link to the matching guides', () => {
   assert.match(footer, /guide-gambling/);
   assert.match(footer, /guide-social-media/);
   assert.match(footer, /guide-truancy/);
-  assert.equal(guideIds.length, 17);
+  assert.match(footer, /guide-child-abuse/);
+  assert.match(footer, /guide-ebike/);
+  assert.match(footer, /guide-financial/);
+  assert.match(footer, /guide-relationships/);
+  assert.equal(guideIds.length, 21);
   const confirmLd = jsonLdBlocks(classifyDocument('/guides/how-to-confirm-court-acceptance/', catalog), catalog);
   assert.equal(confirmLd.some(block => block['@type'] === 'Article'), true);
   assert.equal(confirmLd.some(block => block['@type'] === 'FAQPage'), true);
