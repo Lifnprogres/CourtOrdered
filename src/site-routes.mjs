@@ -17,6 +17,12 @@ const STATIC_ROUTES = [
   { id: 'guide-anger', locale: 'es', path: '/es/guias/clase-en-linea-de-manejo-de-la-ira', canonical: '/es/guias/clase-en-linea-de-manejo-de-la-ira/' },
   { id: 'guide-theft', locale: 'en', path: '/guides/online-theft-shoplifting-class-guide', canonical: '/guides/online-theft-shoplifting-class-guide/' },
   { id: 'guide-theft', locale: 'es', path: '/es/guias/clase-en-linea-de-hurto-y-robo-en-tiendas', canonical: '/es/guias/clase-en-linea-de-hurto-y-robo-en-tiendas/' },
+  { id: 'guide-conflict', locale: 'en', path: '/guides/online-conflict-resolution-class-guide', canonical: '/guides/online-conflict-resolution-class-guide/' },
+  { id: 'guide-conflict', locale: 'es', path: '/es/guias/clase-en-linea-de-resolucion-de-conflictos', canonical: '/es/guias/clase-en-linea-de-resolucion-de-conflictos/' },
+  { id: 'guide-impulse', locale: 'en', path: '/guides/online-impulse-control-class-guide', canonical: '/guides/online-impulse-control-class-guide/' },
+  { id: 'guide-impulse', locale: 'es', path: '/es/guias/clase-en-linea-de-control-de-impulsos', canonical: '/es/guias/clase-en-linea-de-control-de-impulsos/' },
+  { id: 'guide-victim', locale: 'en', path: '/guides/online-victim-impact-awareness-class-guide', canonical: '/guides/online-victim-impact-awareness-class-guide/' },
+  { id: 'guide-victim', locale: 'es', path: '/es/guias/clase-en-linea-de-concientizacion-sobre-el-impacto-en-las-victimas', canonical: '/es/guias/clase-en-linea-de-concientizacion-sobre-el-impacto-en-las-victimas/' },
   { id: 'faq', locale: 'en', path: '/faq', canonical: '/faq/' },
   { id: 'faq', locale: 'es', path: '/es/preguntas-frecuentes', canonical: '/es/preguntas-frecuentes/' },
   { id: 'about', locale: 'en', path: '/about', canonical: '/about/' },
@@ -34,7 +40,7 @@ const STATIC_ROUTES = [
   { id: 'reset-password', locale: 'en', path: '/reset-password', canonical: '/reset-password' },
 ];
 
-const PAIRED_IDS = ['home', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'faq', 'about', 'refunds', 'privacy', 'terms', 'accessibility'];
+const PAIRED_IDS = ['home', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'faq', 'about', 'refunds', 'privacy', 'terms', 'accessibility'];
 
 export function normalizePath(pathname) {
   const raw = String(pathname || '/').split('?')[0].split('#')[0] || '/';

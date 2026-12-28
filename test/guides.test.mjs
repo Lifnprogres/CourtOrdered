@@ -12,6 +12,7 @@ import {
 } from '../src/guide-copy.mjs';
 import { classifyDocument, injectDocument, jsonLdBlocks, pageMeta, renderSitemap, SITEMAP_LASTMOD } from '../src/public-seo.mjs';
 import { pairFor, siblingUrl } from '../src/site-routes.mjs';
+import { sellableOverviewTopics } from '../src/topic-overviews.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const shell = '<!doctype html><html lang="en"><head><title>CourtOrdered.me</title></head><body><div id="root"></div></body></html>';
@@ -19,6 +20,9 @@ const catalog = [
   { id: 'anger-4', title: 'Anger Management', titleEs: 'Manejo de la ira: reconocer, hacer una pausa y planear', hours: 4, category: 'Anger Management', sellable: true, demo: false, priceCents: 400 },
   { id: 'anger-8', title: 'Anger Management', titleEs: 'Manejo de la ira: reconocer, hacer una pausa y planear', hours: 8, category: 'Anger Management', sellable: true, demo: false, priceCents: 800 },
   { id: 'theft-4', title: 'Theft & Shoplifting Awareness', titleEs: 'Concientización sobre el hurto', hours: 4, category: 'Theft & Shoplifting Awareness', sellable: true, demo: false, priceCents: 400 },
+  { id: 'conflict-4', title: 'Conflict Resolution', titleEs: 'Resolución de conflictos', hours: 4, category: 'Conflict Resolution', sellable: true, demo: false, priceCents: 400 },
+  { id: 'impulse-4', title: 'Impulse Control', titleEs: 'Control de impulsos', hours: 4, category: 'Impulse Control', sellable: true, demo: false, priceCents: 400 },
+  { id: 'victim-4', title: 'Victim Impact Awareness', titleEs: 'Concientización sobre el impacto en las víctimas', hours: 4, category: 'Victim Impact Awareness', sellable: true, demo: false, priceCents: 400 },
   { id: 'course-parenting-education-4h', title: 'Parenting Education', hours: 4, category: 'Parenting Education', sellable: true, demo: false, priceCents: 400 },
   { id: 'course-dui-awareness-8h', title: 'DUI/DWI Awareness', hours: 8, category: 'DUI/DWI Awareness (Education Only)', sellable: true, demo: false, priceCents: 800 },
 ];
@@ -35,6 +39,12 @@ const guidePaths = [
   ['/es/guias/clase-en-linea-de-manejo-de-la-ira/', 'guide-anger', 'es'],
   ['/guides/online-theft-shoplifting-class-guide/', 'guide-theft', 'en'],
   ['/es/guias/clase-en-linea-de-hurto-y-robo-en-tiendas/', 'guide-theft', 'es'],
+  ['/guides/online-conflict-resolution-class-guide/', 'guide-conflict', 'en'],
+  ['/es/guias/clase-en-linea-de-resolucion-de-conflictos/', 'guide-conflict', 'es'],
+  ['/guides/online-impulse-control-class-guide/', 'guide-impulse', 'en'],
+  ['/es/guias/clase-en-linea-de-control-de-impulsos/', 'guide-impulse', 'es'],
+  ['/guides/online-victim-impact-awareness-class-guide/', 'guide-victim', 'en'],
+  ['/es/guias/clase-en-linea-de-concientizacion-sobre-el-impacto-en-las-victimas/', 'guide-victim', 'es'],
 ];
 
 function blocks(html) {
@@ -81,6 +91,9 @@ test('guide routes prerender bilingual pages with Article and FAQPage JSON-LD', 
       assert.match(visible, new RegExp(copy.heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
       assert.match(visible, /\/courses\/anger-management\/|\/es\/cursos\/manejo-de-la-ira\//);
       assert.match(visible, /theft-and-shoplifting-awareness|concientizacion-sobre-el-hurto/);
+      assert.match(visible, /conflict-resolution|resolucion-de-conflictos/);
+      assert.match(visible, /impulse-control|control-de-impulsos/);
+      assert.match(visible, /victim-impact-awareness|concientizacion-sobre-el-impacto-en-las-victimas/);
       for (const card of guideCards(locale)) assert.match(visible, new RegExp(card.path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
       continue;
     }
@@ -88,8 +101,10 @@ test('guide routes prerender bilingual pages with Article and FAQPage JSON-LD', 
     const ld = blocks(html);
     const article = ld.find(block => block['@type'] === 'Article');
     const faq = ld.find(block => block['@type'] === 'FAQPage');
+    const crumbs = ld.find(block => block['@type'] === 'BreadcrumbList');
     assert.ok(article, pathname);
     assert.ok(faq, pathname);
+    assert.ok(crumbs, pathname);
     assert.equal(article.headline, copy.heading);
     assert.equal(article.description, copy.description);
     assert.equal(article.inLanguage, locale);
@@ -133,21 +148,49 @@ test('guides appear in the sitemap and held course routes stay 404', () => {
     assert.equal(classifyDocument(path, catalog).status, 404, path);
   }
   assert.equal(siblingUrl('/guides/online-anger-management-class-guide/', '', '', 'es', catalog), '/es/guias/clase-en-linea-de-manejo-de-la-ira/');
+  assert.equal(siblingUrl('/guides/online-conflict-resolution-class-guide/', '', '', 'es', catalog), '/es/guias/clase-en-linea-de-resolucion-de-conflictos/');
+  assert.equal(siblingUrl('/es/guias/clase-en-linea-de-control-de-impulsos/', '', '', 'en', catalog), '/guides/online-impulse-control-class-guide/');
   assert.equal(siblingUrl('/es/guias/', '', '', 'en', catalog), '/guides/');
   assert.equal(guidePathForTopic('Anger Management', 'en'), '/guides/online-anger-management-class-guide/');
   assert.equal(guidePathForTopic('Theft & Shoplifting Awareness', 'es'), '/es/guias/clase-en-linea-de-hurto-y-robo-en-tiendas/');
+  assert.equal(guidePathForTopic('Conflict Resolution', 'en'), '/guides/online-conflict-resolution-class-guide/');
+  assert.equal(guidePathForTopic('Impulse Control', 'es'), '/es/guias/clase-en-linea-de-control-de-impulsos/');
+  assert.equal(guidePathForTopic('Victim Impact Awareness', 'en'), '/guides/online-victim-impact-awareness-class-guide/');
   assert.equal(guidePathForTopic('Life Skills', 'en'), null);
+  const liveCatalog = sellableOverviewTopics().flatMap((topic, index) => ([
+    { id: `live-${index}-4`, title: topic, hours: 4, category: topic, sellable: true, demo: false, priceCents: 400 },
+  ]));
+  const liveSitemap = renderSitemap(liveCatalog);
+  assert.equal((liveSitemap.match(/<url>/g) || []).length, 70);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-conflict-resolution-class-guide\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-resolucion-de-conflictos\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-impulse-control-class-guide\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-control-de-impulsos\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-victim-impact-awareness-class-guide\//);
+  assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-concientizacion-sobre-el-impacto-en-las-victimas\//);
+  assert.match(liveSitemap, /hreflang="en"/);
+  assert.match(liveSitemap, /hreflang="es"/);
+  assert.match(liveSitemap, /hreflang="x-default"/);
 });
 
-test('anger and theft course pages link to the matching guides', () => {
-  const anger = visibleText(injectDocument(shell, classifyDocument('/courses/anger-management/', catalog), catalog));
-  const theft = visibleText(injectDocument(shell, classifyDocument('/courses/theft-and-shoplifting-awareness/', catalog), catalog));
-  const angerEs = visibleText(injectDocument(shell, classifyDocument('/es/cursos/manejo-de-la-ira/', catalog), catalog));
-  assert.match(anger, /href="\/guides\/online-anger-management-class-guide\/"/);
-  assert.match(anger, /Before you enroll: read our guide/);
-  assert.match(theft, /href="\/guides\/online-theft-shoplifting-class-guide\/"/);
-  assert.match(angerEs, /href="\/es\/guias\/clase-en-linea-de-manejo-de-la-ira\/"/);
-  assert.match(angerEs, /Antes de inscribirte: lee nuestra guía/);
+test('guide-backed course pages link to the matching guides', () => {
+  const pages = [
+    ['/courses/anger-management/', '/guides/online-anger-management-class-guide/', 'Before you enroll: read our guide'],
+    ['/es/cursos/manejo-de-la-ira/', '/es/guias/clase-en-linea-de-manejo-de-la-ira/', 'Antes de inscribirte: lee nuestra guía'],
+    ['/courses/theft-and-shoplifting-awareness/', '/guides/online-theft-shoplifting-class-guide/', 'Before you enroll: read our guide'],
+    ['/es/cursos/concientizacion-sobre-el-hurto/', '/es/guias/clase-en-linea-de-hurto-y-robo-en-tiendas/', 'Antes de inscribirte: lee nuestra guía'],
+    ['/courses/conflict-resolution/', '/guides/online-conflict-resolution-class-guide/', 'Before you enroll: read our guide'],
+    ['/es/cursos/resolucion-de-conflictos/', '/es/guias/clase-en-linea-de-resolucion-de-conflictos/', 'Antes de inscribirte: lee nuestra guía'],
+    ['/courses/impulse-control/', '/guides/online-impulse-control-class-guide/', 'Before you enroll: read our guide'],
+    ['/es/cursos/control-de-impulsos/', '/es/guias/clase-en-linea-de-control-de-impulsos/', 'Antes de inscribirte: lee nuestra guía'],
+    ['/courses/victim-impact-awareness/', '/guides/online-victim-impact-awareness-class-guide/', 'Before you enroll: read our guide'],
+    ['/es/cursos/concientizacion-sobre-el-impacto-en-las-victimas/', '/es/guias/clase-en-linea-de-concientizacion-sobre-el-impacto-en-las-victimas/', 'Antes de inscribirte: lee nuestra guía'],
+  ];
+  for (const [coursePath, guidePath, label] of pages) {
+    const html = visibleText(injectDocument(shell, classifyDocument(coursePath, catalog), catalog));
+    assert.match(html, new RegExp(`href="${guidePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`), coursePath);
+    assert.match(html, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), coursePath);
+  }
   const home = injectDocument(shell, classifyDocument('/', catalog), catalog);
   assert.match(home, /href="\/guides\/"/);
   const storefront = fs.readFileSync(path.join(root, 'src/Storefront.jsx'), 'utf8');
@@ -155,8 +198,12 @@ test('anger and theft course pages link to the matching guides', () => {
   assert.match(storefront, /guidePathForTopic/);
   assert.match(footer, /\/guides\//);
   assert.match(footer, /\/es\/guias\//);
-  assert.equal(guideIds.length, 3);
+  assert.match(footer, /guide-conflict/);
+  assert.match(footer, /guide-impulse/);
+  assert.match(footer, /guide-victim/);
+  assert.equal(guideIds.length, 6);
   const confirmLd = jsonLdBlocks(classifyDocument('/guides/how-to-confirm-court-acceptance/', catalog), catalog);
   assert.equal(confirmLd.some(block => block['@type'] === 'Article'), true);
   assert.equal(confirmLd.some(block => block['@type'] === 'FAQPage'), true);
+  assert.equal(confirmLd.some(block => block['@type'] === 'BreadcrumbList'), true);
 });

@@ -544,7 +544,7 @@ function renderPage(route, catalog = []) {
     const copy = guidesIndexCopy(route.locale);
     const paths = coursePaths(route.locale);
     const cards = guideCards(route.locale).map(card => `<article><h3><a href="${card.path}">${escapeHtml(card.heading)}</a></h3><p>${escapeHtml(card.description)}</p></article>`).join('');
-    return `${nav}<main id="main-content" tabindex="-1"><h1>${escapeHtml(copy.heading)}</h1><p>${escapeHtml(copy.intro)}</p><section><h2>${escapeHtml(copy.directoryHeading)}</h2>${cards}</section><section><h2>${escapeHtml(copy.coursesHeading)}</h2><p>${escapeHtml(copy.coursesIntro)}</p><p><a href="${paths.courses}">${escapeHtml(copy.allCourses)}</a> · <a href="${paths.anger}">${escapeHtml(copy.angerCourse)}</a> · <a href="${paths.theft}">${escapeHtml(copy.theftCourse)}</a></p></section></main>`;
+    return `${nav}<main id="main-content" tabindex="-1"><h1>${escapeHtml(copy.heading)}</h1><p>${escapeHtml(copy.intro)}</p><section><h2>${escapeHtml(copy.directoryHeading)}</h2>${cards}</section><section><h2>${escapeHtml(copy.coursesHeading)}</h2><p>${escapeHtml(copy.coursesIntro)}</p><p><a href="${paths.courses}">${escapeHtml(copy.allCourses)}</a> · <a href="${paths.anger}">${escapeHtml(copy.angerCourse)}</a> · <a href="${paths.theft}">${escapeHtml(copy.theftCourse)}</a> · <a href="${paths.conflict}">${escapeHtml(copy.conflictCourse)}</a> · <a href="${paths.impulse}">${escapeHtml(copy.impulseCourse)}</a> · <a href="${paths.victim}">${escapeHtml(copy.victimCourse)}</a></p></section></main>`;
   }
   if (guideCopy(route.id, route.locale)) {
     const copy = guideCopy(route.id, route.locale);

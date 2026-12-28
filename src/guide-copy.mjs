@@ -42,6 +42,48 @@ const theftFaqsEs = [
   ['¿Cuál es el reembolso de 30 días con carta de rechazo?', 'Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.'],
 ];
 
+const conflictFaqsEn = [
+  ['How do I match the hours on my court order?', 'Select the exact number of hours listed on your court order or referral. At $1 per hour, 4 hours = $4 and 8 hours = $8.'],
+  ['How is the conflict resolution class delivered?', 'Self-paced online, anywhere, anytime, in English and Spanish. You can read or listen on your schedule.'],
+  ['Will my court accept this online conflict resolution class?', 'Court acceptance varies by court and jurisdiction. Confirm online-course eligibility and required hours with your court, probation officer, or attorney before enrolling.'],
+  ['What happens if the ordering authority rejects the certificate?', 'After completion, if the ordering authority rejects your certificate, upload the rejection letter in your client portal within 30 days of receiving the rejection for a staff-reviewed full refund.'],
+];
+
+const conflictFaqsEs = [
+  ['¿Cómo hago coincidir las horas de mi orden judicial?', 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia. A $1 por hora, 4 horas = $4 y 8 horas = $8.'],
+  ['¿Cómo se imparte la clase de resolución de conflictos?', 'En línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo.'],
+  ['¿Mi tribunal aceptará esta clase de resolución de conflictos en línea?', 'La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad del curso en línea y las horas requeridas con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte.'],
+  ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
+];
+
+const impulseFaqsEn = [
+  ['How do I match the hours on my court order?', 'Select the exact number of hours listed on your court order or referral. At $1 per hour, 4 hours = $4 and 8 hours = $8.'],
+  ['How is the impulse control class delivered?', 'Self-paced online, anywhere, anytime, in English and Spanish. You can read or listen on your schedule.'],
+  ['Will my court accept this online impulse control class?', 'Court acceptance varies by court and jurisdiction. Confirm online-course eligibility and required hours with your court, probation officer, or attorney before enrolling.'],
+  ['What happens if the ordering authority rejects the certificate?', 'After completion, if the ordering authority rejects your certificate, upload the rejection letter in your client portal within 30 days of receiving the rejection for a staff-reviewed full refund.'],
+];
+
+const impulseFaqsEs = [
+  ['¿Cómo hago coincidir las horas de mi orden judicial?', 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia. A $1 por hora, 4 horas = $4 y 8 horas = $8.'],
+  ['¿Cómo se imparte la clase de control de impulsos?', 'En línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo.'],
+  ['¿Mi tribunal aceptará esta clase de control de impulsos en línea?', 'La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad del curso en línea y las horas requeridas con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte.'],
+  ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
+];
+
+const victimFaqsEn = [
+  ['How do I match the hours on my court order?', 'Select the exact number of hours listed on your court order or referral. At $1 per hour, 4 hours = $4 and 8 hours = $8.'],
+  ['How is the victim impact awareness class delivered?', 'Self-paced online, anywhere, anytime, in English and Spanish. You can read or listen on your schedule. This is an educational course, not a victim impact panel.'],
+  ['Will my court accept this online victim impact awareness class?', 'Court acceptance varies by court and jurisdiction. Confirm online-course eligibility and required hours with your court, probation officer, or attorney before enrolling.'],
+  ['What happens if the ordering authority rejects the certificate?', 'After completion, if the ordering authority rejects your certificate, upload the rejection letter in your client portal within 30 days of receiving the rejection for a staff-reviewed full refund.'],
+];
+
+const victimFaqsEs = [
+  ['¿Cómo hago coincidir las horas de mi orden judicial?', 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia. A $1 por hora, 4 horas = $4 y 8 horas = $8.'],
+  ['¿Cómo se imparte la clase de concientización sobre el impacto en las víctimas?', 'En línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo. Este es un curso educativo, no un panel de impacto en las víctimas.'],
+  ['¿Mi tribunal aceptará esta clase de concientización sobre el impacto en las víctimas en línea?', 'La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad del curso en línea y las horas requeridas con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte.'],
+  ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
+];
+
 export const guidesIndex = {
   en: {
     path: '/guides/',
@@ -55,6 +97,9 @@ export const guidesIndex = {
     allCourses: 'See all course topics',
     angerCourse: 'Anger Management course',
     theftCourse: 'Theft & Shoplifting Awareness course',
+    conflictCourse: 'Conflict Resolution course',
+    impulseCourse: 'Impulse Control course',
+    victimCourse: 'Victim Impact Awareness course',
   },
   es: {
     path: '/es/guias/',
@@ -68,6 +113,9 @@ export const guidesIndex = {
     allCourses: 'Ver todos los temas de cursos',
     angerCourse: 'Curso de manejo de la ira',
     theftCourse: 'Curso de concientización sobre el hurto',
+    conflictCourse: 'Curso de resolución de conflictos',
+    impulseCourse: 'Curso de control de impulsos',
+    victimCourse: 'Curso de concientización sobre el impacto en las víctimas',
   },
 };
 
@@ -193,6 +241,117 @@ export const guidePages = {
       faqs: theftFaqsEs,
     },
   },
+  'guide-conflict': {
+    topic: 'Conflict Resolution',
+    en: {
+      path: '/guides/online-conflict-resolution-class-guide/',
+      title: 'Online Conflict Resolution Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      description: 'A practical guide to the Conflict Resolution class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      heading: 'Online Conflict Resolution Class: How Hours, Pricing & Certificates Work',
+      intro: 'A practical guide to the Conflict Resolution class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      disclaimer: 'This page is educational information from an independent provider. It is not legal advice. Court acceptance varies by court and jurisdiction. Confirm eligibility first.',
+      hoursHeading: 'Match the hours on your order',
+      hoursBody: 'Select the exact number of hours listed on your court order or referral before checking out. The price is $1 per hour for the length you choose. For example, 4 hours = $4 and 8 hours = $8.',
+      formatHeading: 'Self-paced online format',
+      formatBody: 'The Conflict Resolution class is self-paced online, anywhere, anytime, in English and Spanish. Lessons cover practical skills for naming a disagreement, listening before responding, and choosing a calmer next step. You can read or listen on your schedule.',
+      certificateHeading: 'Certificates and refunds',
+      certificateBody: 'After you complete the listed hours, CourtOrdered.me issues a certificate of completion. Court acceptance varies by court and jurisdiction, so confirm with your court, probation officer, or attorney before you enroll. If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.',
+      ctaHeading: 'Open the Conflict Resolution course',
+      faqHeading: 'Questions about this conflict resolution guide',
+      faqs: conflictFaqsEn,
+    },
+    es: {
+      path: '/es/guias/clase-en-linea-de-resolucion-de-conflictos/',
+      title: 'Clase de resolución de conflictos en línea: horas, precio y certificados | CourtOrdered.me',
+      description: 'Una guía práctica de la clase de resolución de conflictos: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      heading: 'Clase de resolución de conflictos en línea: horas, precio y certificados',
+      intro: 'Una guía práctica de la clase de resolución de conflictos: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero.',
+      hoursHeading: 'Haz coincidir las horas de tu orden',
+      hoursBody: 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar. El precio es $1 por hora según la duración que elijas. Por ejemplo, 4 horas = $4 y 8 horas = $8.',
+      formatHeading: 'Formato en línea a tu propio ritmo',
+      formatBody: 'La clase de resolución de conflictos es en línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Las lecciones cubren habilidades prácticas para nombrar un desacuerdo, escuchar antes de responder y elegir un siguiente paso más calmado. Puedes leer o escuchar a tu ritmo.',
+      certificateHeading: 'Certificados y reembolsos',
+      certificateBody: 'Cuando completas las horas indicadas, CourtOrdered.me emite un certificado de finalización. La aceptación del tribunal varía según el tribunal y la jurisdicción, así que confirma con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte. Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.',
+      ctaHeading: 'Abrir el curso de resolución de conflictos',
+      faqHeading: 'Preguntas sobre esta guía de resolución de conflictos',
+      faqs: conflictFaqsEs,
+    },
+  },
+  'guide-impulse': {
+    topic: 'Impulse Control',
+    en: {
+      path: '/guides/online-impulse-control-class-guide/',
+      title: 'Online Impulse Control Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      description: 'A practical guide to the Impulse Control class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      heading: 'Online Impulse Control Class: How Hours, Pricing & Certificates Work',
+      intro: 'A practical guide to the Impulse Control class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      disclaimer: 'This page is educational information from an independent provider. It is not legal advice. Court acceptance varies by court and jurisdiction. Confirm eligibility first.',
+      hoursHeading: 'Match the hours on your order',
+      hoursBody: 'Select the exact number of hours listed on your court order or referral before checking out. The price is $1 per hour for the length you choose. For example, 4 hours = $4 and 8 hours = $8.',
+      formatHeading: 'Self-paced online format',
+      formatBody: 'The Impulse Control class is self-paced online, anywhere, anytime, in English and Spanish. Lessons cover practical skills for noticing an urge, pausing, and choosing a response that fits the situation. You can read or listen on your schedule.',
+      certificateHeading: 'Certificates and refunds',
+      certificateBody: 'After you complete the listed hours, CourtOrdered.me issues a certificate of completion. Court acceptance varies by court and jurisdiction, so confirm with your court, probation officer, or attorney before you enroll. If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.',
+      ctaHeading: 'Open the Impulse Control course',
+      faqHeading: 'Questions about this impulse control guide',
+      faqs: impulseFaqsEn,
+    },
+    es: {
+      path: '/es/guias/clase-en-linea-de-control-de-impulsos/',
+      title: 'Clase de control de impulsos en línea: horas, precio y certificados | CourtOrdered.me',
+      description: 'Una guía práctica de la clase de control de impulsos: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      heading: 'Clase de control de impulsos en línea: horas, precio y certificados',
+      intro: 'Una guía práctica de la clase de control de impulsos: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero.',
+      hoursHeading: 'Haz coincidir las horas de tu orden',
+      hoursBody: 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar. El precio es $1 por hora según la duración que elijas. Por ejemplo, 4 horas = $4 y 8 horas = $8.',
+      formatHeading: 'Formato en línea a tu propio ritmo',
+      formatBody: 'La clase de control de impulsos es en línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Las lecciones cubren habilidades prácticas para notar un impulso, hacer una pausa y elegir una respuesta adecuada a la situación. Puedes leer o escuchar a tu ritmo.',
+      certificateHeading: 'Certificados y reembolsos',
+      certificateBody: 'Cuando completas las horas indicadas, CourtOrdered.me emite un certificado de finalización. La aceptación del tribunal varía según el tribunal y la jurisdicción, así que confirma con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte. Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.',
+      ctaHeading: 'Abrir el curso de control de impulsos',
+      faqHeading: 'Preguntas sobre esta guía de control de impulsos',
+      faqs: impulseFaqsEs,
+    },
+  },
+  'guide-victim': {
+    topic: 'Victim Impact Awareness',
+    en: {
+      path: '/guides/online-victim-impact-awareness-class-guide/',
+      title: 'Online Victim Impact Awareness Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      description: 'Match the exact hour count on your court order, study a self-paced educational class in English or Spanish, and review how certificates and the 30-day rejection-letter refund work. Court acceptance varies by court and jurisdiction.',
+      heading: 'Online Victim Impact Awareness Class: How Hours, Pricing & Certificates Work',
+      intro: 'Match the exact hour count on your court order, study a self-paced educational class in English or Spanish, and review how certificates and the 30-day rejection-letter refund work. Court acceptance varies by court and jurisdiction.',
+      disclaimer: 'This page is educational information from an independent provider. It is not legal advice. This class is not a victim impact panel. Court acceptance varies by court and jurisdiction. Confirm eligibility first.',
+      hoursHeading: 'Match the hours on your order',
+      hoursBody: 'Select the exact number of hours listed on your court order or referral before checking out. The price is $1 per hour for the length you choose. For example, 4 hours = $4 and 8 hours = $8.',
+      formatHeading: 'Self-paced online format',
+      formatBody: 'The Victim Impact Awareness class is a self-paced educational course about how harmful choices can affect other people, families, and communities. It is not a victim impact panel. Lessons are online, anywhere, anytime, in English and Spanish. You can read or listen on your schedule.',
+      certificateHeading: 'Certificates and refunds',
+      certificateBody: 'After you complete the listed hours, CourtOrdered.me issues a certificate of completion. Court acceptance varies by court and jurisdiction, so confirm with your court, probation officer, or attorney before you enroll. If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.',
+      ctaHeading: 'Open the Victim Impact Awareness course',
+      faqHeading: 'Questions about this victim impact awareness guide',
+      faqs: victimFaqsEn,
+    },
+    es: {
+      path: '/es/guias/clase-en-linea-de-concientizacion-sobre-el-impacto-en-las-victimas/',
+      title: 'Clase de concientización sobre el impacto en las víctimas en línea: horas, precio y certificados | CourtOrdered.me',
+      description: 'Haz coincidir las horas exactas de tu orden judicial, estudia una clase educativa a tu ritmo en inglés o español y revisa cómo funcionan los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      heading: 'Clase de concientización sobre el impacto en las víctimas en línea: horas, precio y certificados',
+      intro: 'Haz coincidir las horas exactas de tu orden judicial, estudia una clase educativa a tu ritmo en inglés o español y revisa cómo funcionan los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. Esta clase no es un panel de impacto en las víctimas. La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero.',
+      hoursHeading: 'Haz coincidir las horas de tu orden',
+      hoursBody: 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar. El precio es $1 por hora según la duración que elijas. Por ejemplo, 4 horas = $4 y 8 horas = $8.',
+      formatHeading: 'Formato en línea a tu propio ritmo',
+      formatBody: 'La clase de concientización sobre el impacto en las víctimas es un curso educativo a tu propio ritmo sobre cómo las decisiones dañinas pueden afectar a otras personas, familias y comunidades. No es un panel de impacto en las víctimas. Las lecciones son en línea, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo.',
+      certificateHeading: 'Certificados y reembolsos',
+      certificateBody: 'Cuando completas las horas indicadas, CourtOrdered.me emite un certificado de finalización. La aceptación del tribunal varía según el tribunal y la jurisdicción, así que confirma con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte. Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.',
+      ctaHeading: 'Abrir el curso de concientización sobre el impacto en las víctimas',
+      faqHeading: 'Preguntas sobre esta guía de concientización sobre el impacto en las víctimas',
+      faqs: victimFaqsEs,
+    },
+  },
 };
 
 export const guideIds = Object.keys(guidePages);
@@ -227,6 +386,9 @@ export function coursePaths(locale = 'en') {
     courses: es ? '/es/cursos/' : '/courses/',
     anger: es ? '/es/cursos/manejo-de-la-ira/' : '/courses/anger-management/',
     theft: es ? '/es/cursos/concientizacion-sobre-el-hurto/' : '/courses/theft-and-shoplifting-awareness/',
+    conflict: es ? '/es/cursos/resolucion-de-conflictos/' : '/courses/conflict-resolution/',
+    impulse: es ? '/es/cursos/control-de-impulsos/' : '/courses/impulse-control/',
+    victim: es ? '/es/cursos/concientizacion-sobre-el-impacto-en-las-victimas/' : '/courses/victim-impact-awareness/',
     guides: es ? '/es/guias/' : '/guides/',
   };
 }
@@ -238,6 +400,15 @@ export function guidePathForTopic(topicName, locale = 'en') {
   }
   if (topicName === 'Theft & Shoplifting Awareness') {
     return es ? guidePages['guide-theft'].es.path : guidePages['guide-theft'].en.path;
+  }
+  if (topicName === 'Conflict Resolution') {
+    return es ? guidePages['guide-conflict'].es.path : guidePages['guide-conflict'].en.path;
+  }
+  if (topicName === 'Impulse Control') {
+    return es ? guidePages['guide-impulse'].es.path : guidePages['guide-impulse'].en.path;
+  }
+  if (topicName === 'Victim Impact Awareness') {
+    return es ? guidePages['guide-victim'].es.path : guidePages['guide-victim'].en.path;
   }
   return null;
 }
@@ -267,10 +438,34 @@ export function guideCtas(id, locale = 'en') {
       confirmFirst,
     ];
   }
+  if (id === 'guide-conflict') {
+    return [
+      { href: paths.conflict, label: es ? 'Ver el curso de resolución de conflictos' : 'View the Conflict Resolution course' },
+      { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
+      confirmFirst,
+    ];
+  }
+  if (id === 'guide-impulse') {
+    return [
+      { href: paths.impulse, label: es ? 'Ver el curso de control de impulsos' : 'View the Impulse Control course' },
+      { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
+      confirmFirst,
+    ];
+  }
+  if (id === 'guide-victim') {
+    return [
+      { href: paths.victim, label: es ? 'Ver el curso de concientización sobre el impacto en las víctimas' : 'View the Victim Impact Awareness course' },
+      { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
+      confirmFirst,
+    ];
+  }
   return [
     { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
     { href: paths.anger, label: es ? 'Curso de manejo de la ira' : 'Anger Management course' },
     { href: paths.theft, label: es ? 'Curso de concientización sobre el hurto' : 'Theft & Shoplifting Awareness course' },
+    { href: paths.conflict, label: es ? 'Curso de resolución de conflictos' : 'Conflict Resolution course' },
+    { href: paths.impulse, label: es ? 'Curso de control de impulsos' : 'Impulse Control course' },
+    { href: paths.victim, label: es ? 'Curso de concientización sobre el impacto en las víctimas' : 'Victim Impact Awareness course' },
   ];
 }
 
