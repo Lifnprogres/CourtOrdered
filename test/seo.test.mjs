@@ -146,6 +146,10 @@ test('trailing slashes canonicalize public pages and leave everything else alone
   assert.equal(trailingSlashLocation('/guides/online-conflict-resolution-class-guide', ''), '/guides/online-conflict-resolution-class-guide/');
   assert.equal(trailingSlashLocation('/es/guias/clase-en-linea-de-control-de-impulsos', ''), '/es/guias/clase-en-linea-de-control-de-impulsos/');
   assert.equal(trailingSlashLocation('/guides/online-victim-impact-awareness-class-guide', ''), '/guides/online-victim-impact-awareness-class-guide/');
+  assert.equal(trailingSlashLocation('/guides/online-life-skills-class-guide', ''), '/guides/online-life-skills-class-guide/');
+  assert.equal(trailingSlashLocation('/es/guias/clase-en-linea-de-manejo-del-estres', ''), '/es/guias/clase-en-linea-de-manejo-del-estres/');
+  assert.equal(trailingSlashLocation('/guides/online-effective-communication-class-guide', ''), '/guides/online-effective-communication-class-guide/');
+  assert.equal(trailingSlashLocation('/es/guias/clase-en-linea-de-pensamiento-y-toma-de-decisiones', ''), '/es/guias/clase-en-linea-de-pensamiento-y-toma-de-decisiones/');
   assert.equal(trailingSlashLocation('/faq', '?keep=1'), '/faq/?keep=1');
   assert.equal(trailingSlashLocation('/es/preguntas-frecuentes', '?x=1'), '/es/preguntas-frecuentes/?x=1');
   assert.equal(trailingSlashLocation('/courses/anger-management', '?trial=1', catalog), '/courses/anger-management/?trial=1');
@@ -360,6 +364,14 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   assert.match(sitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-control-de-impulsos\//);
   assert.match(sitemap, /https:\/\/courtordered\.me\/guides\/online-victim-impact-awareness-class-guide\//);
   assert.match(sitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-concientizacion-sobre-el-impacto-en-las-victimas\//);
+  assert.match(sitemap, /https:\/\/courtordered\.me\/guides\/online-life-skills-class-guide\//);
+  assert.match(sitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-habilidades-para-la-vida\//);
+  assert.match(sitemap, /https:\/\/courtordered\.me\/guides\/online-stress-management-class-guide\//);
+  assert.match(sitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-manejo-del-estres\//);
+  assert.match(sitemap, /https:\/\/courtordered\.me\/guides\/online-effective-communication-class-guide\//);
+  assert.match(sitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-comunicacion-eficaz\//);
+  assert.match(sitemap, /https:\/\/courtordered\.me\/guides\/online-cognitive-thinking-class-guide\//);
+  assert.match(sitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-pensamiento-y-toma-de-decisiones\//);
   assert.match(sitemap, new RegExp(`<lastmod>${SITEMAP_LASTMOD}</lastmod>`));
   assert.equal(SITEMAP_LASTMOD, '2026-12-28');
   assert.equal((sitemap.match(/<lastmod>/g) || []).length, (sitemap.match(/<url>/g) || []).length);

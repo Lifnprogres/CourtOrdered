@@ -84,6 +84,62 @@ const victimFaqsEs = [
   ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
 ];
 
+const lifeFaqsEn = [
+  ['How do I match the hours on my court order?', 'Select the exact number of hours listed on your court order or referral. At $1 per hour, 4 hours = $4 and 8 hours = $8.'],
+  ['How is the life skills class delivered?', 'Self-paced online, anywhere, anytime, in English and Spanish. You can read or listen on your schedule.'],
+  ['Will my court accept this online life skills class?', 'Court acceptance varies by court and jurisdiction. Confirm online-course eligibility and required hours with your court, probation officer, or attorney before enrolling.'],
+  ['What happens if the ordering authority rejects the certificate?', 'After completion, if the ordering authority rejects your certificate, upload the rejection letter in your client portal within 30 days of receiving the rejection for a staff-reviewed full refund.'],
+];
+
+const lifeFaqsEs = [
+  ['¿Cómo hago coincidir las horas de mi orden judicial?', 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia. A $1 por hora, 4 horas = $4 y 8 horas = $8.'],
+  ['¿Cómo se imparte la clase de habilidades para la vida?', 'En línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo.'],
+  ['¿Mi tribunal aceptará esta clase de habilidades para la vida en línea?', 'La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad del curso en línea y las horas requeridas con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte.'],
+  ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
+];
+
+const stressFaqsEn = [
+  ['How do I match the hours on my court order?', 'Select the exact number of hours listed on your court order or referral. At $1 per hour, 4 hours = $4 and 8 hours = $8.'],
+  ['How is the stress management class delivered?', 'Self-paced online, anywhere, anytime, in English and Spanish. You can read or listen on your schedule.'],
+  ['Will my court accept this online stress management class?', 'Court acceptance varies by court and jurisdiction. Confirm online-course eligibility and required hours with your court, probation officer, or attorney before enrolling.'],
+  ['What happens if the ordering authority rejects the certificate?', 'After completion, if the ordering authority rejects your certificate, upload the rejection letter in your client portal within 30 days of receiving the rejection for a staff-reviewed full refund.'],
+];
+
+const stressFaqsEs = [
+  ['¿Cómo hago coincidir las horas de mi orden judicial?', 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia. A $1 por hora, 4 horas = $4 y 8 horas = $8.'],
+  ['¿Cómo se imparte la clase de manejo del estrés?', 'En línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo.'],
+  ['¿Mi tribunal aceptará esta clase de manejo del estrés en línea?', 'La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad del curso en línea y las horas requeridas con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte.'],
+  ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
+];
+
+const communicationFaqsEn = [
+  ['How do I match the hours on my court order?', 'Select the exact number of hours listed on your court order or referral. At $1 per hour, 4 hours = $4 and 8 hours = $8.'],
+  ['How is the effective communication class delivered?', 'Self-paced online, anywhere, anytime, in English and Spanish. You can read or listen on your schedule.'],
+  ['Will my court accept this online effective communication class?', 'Court acceptance varies by court and jurisdiction. Confirm online-course eligibility and required hours with your court, probation officer, or attorney before enrolling.'],
+  ['What happens if the ordering authority rejects the certificate?', 'After completion, if the ordering authority rejects your certificate, upload the rejection letter in your client portal within 30 days of receiving the rejection for a staff-reviewed full refund.'],
+];
+
+const communicationFaqsEs = [
+  ['¿Cómo hago coincidir las horas de mi orden judicial?', 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia. A $1 por hora, 4 horas = $4 y 8 horas = $8.'],
+  ['¿Cómo se imparte la clase de comunicación eficaz?', 'En línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo.'],
+  ['¿Mi tribunal aceptará esta clase de comunicación eficaz en línea?', 'La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad del curso en línea y las horas requeridas con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte.'],
+  ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
+];
+
+const cognitiveFaqsEn = [
+  ['How do I match the hours on my court order?', 'Select the exact number of hours listed on your court order or referral. At $1 per hour, 4 hours = $4 and 8 hours = $8.'],
+  ['How is the cognitive thinking and decision making class delivered?', 'Self-paced online, anywhere, anytime, in English and Spanish. You can read or listen on your schedule.'],
+  ['Will my court accept this online cognitive thinking class?', 'Court acceptance varies by court and jurisdiction. Confirm online-course eligibility and required hours with your court, probation officer, or attorney before enrolling.'],
+  ['What happens if the ordering authority rejects the certificate?', 'After completion, if the ordering authority rejects your certificate, upload the rejection letter in your client portal within 30 days of receiving the rejection for a staff-reviewed full refund.'],
+];
+
+const cognitiveFaqsEs = [
+  ['¿Cómo hago coincidir las horas de mi orden judicial?', 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia. A $1 por hora, 4 horas = $4 y 8 horas = $8.'],
+  ['¿Cómo se imparte la clase de pensamiento y toma de decisiones?', 'En línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo.'],
+  ['¿Mi tribunal aceptará esta clase de pensamiento y toma de decisiones en línea?', 'La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad del curso en línea y las horas requeridas con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte.'],
+  ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
+];
+
 export const guidesIndex = {
   en: {
     path: '/guides/',
@@ -100,6 +156,10 @@ export const guidesIndex = {
     conflictCourse: 'Conflict Resolution course',
     impulseCourse: 'Impulse Control course',
     victimCourse: 'Victim Impact Awareness course',
+    lifeCourse: 'Life Skills course',
+    stressCourse: 'Stress Management course',
+    communicationCourse: 'Effective Communication course',
+    cognitiveCourse: 'Cognitive Thinking & Decision Making course',
   },
   es: {
     path: '/es/guias/',
@@ -116,6 +176,10 @@ export const guidesIndex = {
     conflictCourse: 'Curso de resolución de conflictos',
     impulseCourse: 'Curso de control de impulsos',
     victimCourse: 'Curso de concientización sobre el impacto en las víctimas',
+    lifeCourse: 'Curso de habilidades para la vida',
+    stressCourse: 'Curso de manejo del estrés',
+    communicationCourse: 'Curso de comunicación eficaz',
+    cognitiveCourse: 'Curso de pensamiento y toma de decisiones',
   },
 };
 
@@ -352,6 +416,154 @@ export const guidePages = {
       faqs: victimFaqsEs,
     },
   },
+  'guide-life': {
+    topic: 'Life Skills',
+    en: {
+      path: '/guides/online-life-skills-class-guide/',
+      title: 'Online Life Skills Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      description: 'A practical guide to the Life Skills class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      heading: 'Online Life Skills Class: How Hours, Pricing & Certificates Work',
+      intro: 'A practical guide to the Life Skills class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      disclaimer: 'This page is educational information from an independent provider. It is not legal advice. Court acceptance varies by court and jurisdiction. Confirm eligibility first.',
+      hoursHeading: 'Match the hours on your order',
+      hoursBody: 'Select the exact number of hours listed on your court order or referral before checking out. The price is $1 per hour for the length you choose. For example, 4 hours = $4 and 8 hours = $8.',
+      formatHeading: 'Self-paced online format',
+      formatBody: 'The Life Skills class is self-paced online, anywhere, anytime, in English and Spanish. Lessons cover practical everyday skills such as planning, following through, communicating needs, and handling common responsibilities. You can read or listen on your schedule.',
+      certificateHeading: 'Certificates and refunds',
+      certificateBody: 'After you complete the listed hours, CourtOrdered.me issues a certificate of completion. Court acceptance varies by court and jurisdiction, so confirm with your court, probation officer, or attorney before you enroll. If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.',
+      ctaHeading: 'Open the Life Skills course',
+      faqHeading: 'Questions about this life skills guide',
+      faqs: lifeFaqsEn,
+    },
+    es: {
+      path: '/es/guias/clase-en-linea-de-habilidades-para-la-vida/',
+      title: 'Clase de habilidades para la vida en línea: horas, precio y certificados | CourtOrdered.me',
+      description: 'Una guía práctica de la clase de habilidades para la vida: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      heading: 'Clase de habilidades para la vida en línea: horas, precio y certificados',
+      intro: 'Una guía práctica de la clase de habilidades para la vida: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero.',
+      hoursHeading: 'Haz coincidir las horas de tu orden',
+      hoursBody: 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar. El precio es $1 por hora según la duración que elijas. Por ejemplo, 4 horas = $4 y 8 horas = $8.',
+      formatHeading: 'Formato en línea a tu propio ritmo',
+      formatBody: 'La clase de habilidades para la vida es en línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Las lecciones cubren habilidades prácticas del día a día, como planear, cumplir lo acordado, comunicar necesidades y atender responsabilidades comunes. Puedes leer o escuchar a tu ritmo.',
+      certificateHeading: 'Certificados y reembolsos',
+      certificateBody: 'Cuando completas las horas indicadas, CourtOrdered.me emite un certificado de finalización. La aceptación del tribunal varía según el tribunal y la jurisdicción, así que confirma con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte. Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.',
+      ctaHeading: 'Abrir el curso de habilidades para la vida',
+      faqHeading: 'Preguntas sobre esta guía de habilidades para la vida',
+      faqs: lifeFaqsEs,
+    },
+  },
+  'guide-stress': {
+    topic: 'Stress Management',
+    en: {
+      path: '/guides/online-stress-management-class-guide/',
+      title: 'Online Stress Management Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      description: 'A practical guide to the Stress Management class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      heading: 'Online Stress Management Class: How Hours, Pricing & Certificates Work',
+      intro: 'A practical guide to the Stress Management class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      disclaimer: 'This page is educational information from an independent provider. It is not legal advice. Court acceptance varies by court and jurisdiction. Confirm eligibility first.',
+      hoursHeading: 'Match the hours on your order',
+      hoursBody: 'Select the exact number of hours listed on your court order or referral before checking out. The price is $1 per hour for the length you choose. For example, 4 hours = $4 and 8 hours = $8.',
+      formatHeading: 'Self-paced online format',
+      formatBody: 'The Stress Management class is self-paced online, anywhere, anytime, in English and Spanish. Lessons cover practical skills for spotting stress signals, using a short reset, and returning to the task in front of you. You can read or listen on your schedule.',
+      certificateHeading: 'Certificates and refunds',
+      certificateBody: 'After you complete the listed hours, CourtOrdered.me issues a certificate of completion. Court acceptance varies by court and jurisdiction, so confirm with your court, probation officer, or attorney before you enroll. If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.',
+      ctaHeading: 'Open the Stress Management course',
+      faqHeading: 'Questions about this stress management guide',
+      faqs: stressFaqsEn,
+    },
+    es: {
+      path: '/es/guias/clase-en-linea-de-manejo-del-estres/',
+      title: 'Clase de manejo del estrés en línea: horas, precio y certificados | CourtOrdered.me',
+      description: 'Una guía práctica de la clase de manejo del estrés: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      heading: 'Clase de manejo del estrés en línea: horas, precio y certificados',
+      intro: 'Una guía práctica de la clase de manejo del estrés: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero.',
+      hoursHeading: 'Haz coincidir las horas de tu orden',
+      hoursBody: 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar. El precio es $1 por hora según la duración que elijas. Por ejemplo, 4 horas = $4 y 8 horas = $8.',
+      formatHeading: 'Formato en línea a tu propio ritmo',
+      formatBody: 'La clase de manejo del estrés es en línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Las lecciones cubren habilidades prácticas para reconocer señales de estrés, usar una pausa breve y volver a la tarea que tienes delante. Puedes leer o escuchar a tu ritmo.',
+      certificateHeading: 'Certificados y reembolsos',
+      certificateBody: 'Cuando completas las horas indicadas, CourtOrdered.me emite un certificado de finalización. La aceptación del tribunal varía según el tribunal y la jurisdicción, así que confirma con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte. Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.',
+      ctaHeading: 'Abrir el curso de manejo del estrés',
+      faqHeading: 'Preguntas sobre esta guía de manejo del estrés',
+      faqs: stressFaqsEs,
+    },
+  },
+  'guide-communication': {
+    topic: 'Effective Communication',
+    en: {
+      path: '/guides/online-effective-communication-class-guide/',
+      title: 'Online Effective Communication Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      description: 'A practical guide to the Effective Communication class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      heading: 'Online Effective Communication Class: How Hours, Pricing & Certificates Work',
+      intro: 'A practical guide to the Effective Communication class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      disclaimer: 'This page is educational information from an independent provider. It is not legal advice. Court acceptance varies by court and jurisdiction. Confirm eligibility first.',
+      hoursHeading: 'Match the hours on your order',
+      hoursBody: 'Select the exact number of hours listed on your court order or referral before checking out. The price is $1 per hour for the length you choose. For example, 4 hours = $4 and 8 hours = $8.',
+      formatHeading: 'Self-paced online format',
+      formatBody: 'The Effective Communication class is self-paced online, anywhere, anytime, in English and Spanish. Lessons cover practical skills for speaking clearly, listening, and checking that the other person understood. You can read or listen on your schedule.',
+      certificateHeading: 'Certificates and refunds',
+      certificateBody: 'After you complete the listed hours, CourtOrdered.me issues a certificate of completion. Court acceptance varies by court and jurisdiction, so confirm with your court, probation officer, or attorney before you enroll. If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.',
+      ctaHeading: 'Open the Effective Communication course',
+      faqHeading: 'Questions about this effective communication guide',
+      faqs: communicationFaqsEn,
+    },
+    es: {
+      path: '/es/guias/clase-en-linea-de-comunicacion-eficaz/',
+      title: 'Clase de comunicación eficaz en línea: horas, precio y certificados | CourtOrdered.me',
+      description: 'Una guía práctica de la clase de comunicación eficaz: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      heading: 'Clase de comunicación eficaz en línea: horas, precio y certificados',
+      intro: 'Una guía práctica de la clase de comunicación eficaz: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero.',
+      hoursHeading: 'Haz coincidir las horas de tu orden',
+      hoursBody: 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar. El precio es $1 por hora según la duración que elijas. Por ejemplo, 4 horas = $4 y 8 horas = $8.',
+      formatHeading: 'Formato en línea a tu propio ritmo',
+      formatBody: 'La clase de comunicación eficaz es en línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Las lecciones cubren habilidades prácticas para hablar con claridad, escuchar y comprobar que la otra persona entendió. Puedes leer o escuchar a tu ritmo.',
+      certificateHeading: 'Certificados y reembolsos',
+      certificateBody: 'Cuando completas las horas indicadas, CourtOrdered.me emite un certificado de finalización. La aceptación del tribunal varía según el tribunal y la jurisdicción, así que confirma con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte. Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.',
+      ctaHeading: 'Abrir el curso de comunicación eficaz',
+      faqHeading: 'Preguntas sobre esta guía de comunicación eficaz',
+      faqs: communicationFaqsEs,
+    },
+  },
+  'guide-cognitive': {
+    topic: 'Cognitive Thinking & Decision Making',
+    en: {
+      path: '/guides/online-cognitive-thinking-class-guide/',
+      title: 'Online Cognitive Thinking & Decision Making Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      description: 'A practical guide to the Cognitive Thinking & Decision Making class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      heading: 'Online Cognitive Thinking & Decision Making Class: How Hours, Pricing & Certificates Work',
+      intro: 'A practical guide to the Cognitive Thinking & Decision Making class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
+      disclaimer: 'This page is educational information from an independent provider. It is not legal advice. Court acceptance varies by court and jurisdiction. Confirm eligibility first.',
+      hoursHeading: 'Match the hours on your order',
+      hoursBody: 'Select the exact number of hours listed on your court order or referral before checking out. The price is $1 per hour for the length you choose. For example, 4 hours = $4 and 8 hours = $8.',
+      formatHeading: 'Self-paced online format',
+      formatBody: 'The Cognitive Thinking & Decision Making class is self-paced online, anywhere, anytime, in English and Spanish. Lessons cover practical skills for gathering facts, weighing options, and choosing a next step you can explain. You can read or listen on your schedule.',
+      certificateHeading: 'Certificates and refunds',
+      certificateBody: 'After you complete the listed hours, CourtOrdered.me issues a certificate of completion. Court acceptance varies by court and jurisdiction, so confirm with your court, probation officer, or attorney before you enroll. If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.',
+      ctaHeading: 'Open the Cognitive Thinking & Decision Making course',
+      faqHeading: 'Questions about this cognitive thinking guide',
+      faqs: cognitiveFaqsEn,
+    },
+    es: {
+      path: '/es/guias/clase-en-linea-de-pensamiento-y-toma-de-decisiones/',
+      title: 'Clase de pensamiento y toma de decisiones en línea: horas, precio y certificados | CourtOrdered.me',
+      description: 'Una guía práctica de la clase de pensamiento y toma de decisiones: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      heading: 'Clase de pensamiento y toma de decisiones en línea: horas, precio y certificados',
+      intro: 'Una guía práctica de la clase de pensamiento y toma de decisiones: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
+      disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero.',
+      hoursHeading: 'Haz coincidir las horas de tu orden',
+      hoursBody: 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar. El precio es $1 por hora según la duración que elijas. Por ejemplo, 4 horas = $4 y 8 horas = $8.',
+      formatHeading: 'Formato en línea a tu propio ritmo',
+      formatBody: 'La clase de pensamiento y toma de decisiones es en línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Las lecciones cubren habilidades prácticas para reunir datos, comparar opciones y elegir un siguiente paso que puedas explicar. Puedes leer o escuchar a tu ritmo.',
+      certificateHeading: 'Certificados y reembolsos',
+      certificateBody: 'Cuando completas las horas indicadas, CourtOrdered.me emite un certificado de finalización. La aceptación del tribunal varía según el tribunal y la jurisdicción, así que confirma con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte. Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.',
+      ctaHeading: 'Abrir el curso de pensamiento y toma de decisiones',
+      faqHeading: 'Preguntas sobre esta guía de pensamiento y toma de decisiones',
+      faqs: cognitiveFaqsEs,
+    },
+  },
 };
 
 export const guideIds = Object.keys(guidePages);
@@ -389,6 +601,10 @@ export function coursePaths(locale = 'en') {
     conflict: es ? '/es/cursos/resolucion-de-conflictos/' : '/courses/conflict-resolution/',
     impulse: es ? '/es/cursos/control-de-impulsos/' : '/courses/impulse-control/',
     victim: es ? '/es/cursos/concientizacion-sobre-el-impacto-en-las-victimas/' : '/courses/victim-impact-awareness/',
+    life: es ? '/es/cursos/habilidades-para-la-vida/' : '/courses/life-skills/',
+    stress: es ? '/es/cursos/manejo-del-estres/' : '/courses/stress-management/',
+    communication: es ? '/es/cursos/comunicacion-eficaz/' : '/courses/effective-communication/',
+    cognitive: es ? '/es/cursos/pensamiento-y-toma-de-decisiones/' : '/courses/cognitive-thinking-and-decision-making/',
     guides: es ? '/es/guias/' : '/guides/',
   };
 }
@@ -409,6 +625,18 @@ export function guidePathForTopic(topicName, locale = 'en') {
   }
   if (topicName === 'Victim Impact Awareness') {
     return es ? guidePages['guide-victim'].es.path : guidePages['guide-victim'].en.path;
+  }
+  if (topicName === 'Life Skills') {
+    return es ? guidePages['guide-life'].es.path : guidePages['guide-life'].en.path;
+  }
+  if (topicName === 'Stress Management') {
+    return es ? guidePages['guide-stress'].es.path : guidePages['guide-stress'].en.path;
+  }
+  if (topicName === 'Effective Communication') {
+    return es ? guidePages['guide-communication'].es.path : guidePages['guide-communication'].en.path;
+  }
+  if (topicName === 'Cognitive Thinking & Decision Making') {
+    return es ? guidePages['guide-cognitive'].es.path : guidePages['guide-cognitive'].en.path;
   }
   return null;
 }
@@ -459,6 +687,34 @@ export function guideCtas(id, locale = 'en') {
       confirmFirst,
     ];
   }
+  if (id === 'guide-life') {
+    return [
+      { href: paths.life, label: es ? 'Ver el curso de habilidades para la vida' : 'View the Life Skills course' },
+      { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
+      confirmFirst,
+    ];
+  }
+  if (id === 'guide-stress') {
+    return [
+      { href: paths.stress, label: es ? 'Ver el curso de manejo del estrés' : 'View the Stress Management course' },
+      { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
+      confirmFirst,
+    ];
+  }
+  if (id === 'guide-communication') {
+    return [
+      { href: paths.communication, label: es ? 'Ver el curso de comunicación eficaz' : 'View the Effective Communication course' },
+      { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
+      confirmFirst,
+    ];
+  }
+  if (id === 'guide-cognitive') {
+    return [
+      { href: paths.cognitive, label: es ? 'Ver el curso de pensamiento y toma de decisiones' : 'View the Cognitive Thinking & Decision Making course' },
+      { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
+      confirmFirst,
+    ];
+  }
   return [
     { href: paths.courses, label: es ? 'Ver todos los cursos' : 'Browse all courses' },
     { href: paths.anger, label: es ? 'Curso de manejo de la ira' : 'Anger Management course' },
@@ -466,6 +722,10 @@ export function guideCtas(id, locale = 'en') {
     { href: paths.conflict, label: es ? 'Curso de resolución de conflictos' : 'Conflict Resolution course' },
     { href: paths.impulse, label: es ? 'Curso de control de impulsos' : 'Impulse Control course' },
     { href: paths.victim, label: es ? 'Curso de concientización sobre el impacto en las víctimas' : 'Victim Impact Awareness course' },
+    { href: paths.life, label: es ? 'Curso de habilidades para la vida' : 'Life Skills course' },
+    { href: paths.stress, label: es ? 'Curso de manejo del estrés' : 'Stress Management course' },
+    { href: paths.communication, label: es ? 'Curso de comunicación eficaz' : 'Effective Communication course' },
+    { href: paths.cognitive, label: es ? 'Curso de pensamiento y toma de decisiones' : 'Cognitive Thinking & Decision Making course' },
   ];
 }
 
