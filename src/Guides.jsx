@@ -1,9 +1,19 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { coursePaths, guideCards, guideCopy, guideCtas, guidesIndexCopy } from './guide-copy.mjs';
+import { openedInsideSite } from './inside-visit.mjs';
+
+function useHeadingFocus(pageId) {
+  const heading = useRef(null);
+  useEffect(() => {
+    if (openedInsideSite()) heading.current?.focus({ preventScroll: true });
+  }, [pageId]);
+  return heading;
+}
 
 function GuideLink({ href, children, onNavigate }) {
   return <a href={href} onClick={event => {
-    if (!onNavigate) return;
+    // Ctrl, Cmd, Shift and Alt clicks keep the browser's own behavior, such as opening a new tab.
+    if (!onNavigate || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     onNavigate(href);
   }}>{children}</a>;
@@ -19,8 +29,9 @@ export function GuidesIndexPage({ locale = 'en', onNavigate }) {
   const copy = guidesIndexCopy(locale);
   const paths = coursePaths(locale);
   const cards = guideCards(locale);
+  const heading = useHeadingFocus('guides');
   return <main id="main-content" tabIndex={-1} className="container section-block guide-page">
-    <h1>{copy.heading}</h1>
+    <h1 ref={heading} tabIndex={-1}>{copy.heading}</h1>
     <p>{copy.intro}</p>
     <section>
       <h2>{copy.directoryHeading}</h2>
@@ -62,13 +73,14 @@ export function GuidesIndexPage({ locale = 'en', onNavigate }) {
 }
 
 export function GuidePage({ locale = 'en', guideId, onNavigate }) {
+  const heading = useHeadingFocus(guideId);
   const copy = guideCopy(guideId, locale);
   if (!copy) return null;
   const ctas = guideCtas(guideId, locale);
   return <main id="main-content" tabIndex={-1} className="container section-block guide-page">
     <p className="guide-back"><GuideLink href={coursePaths(locale).guides} onNavigate={onNavigate}>{locale === 'es' ? '← Todas las guías' : '← All guides'}</GuideLink></p>
     <article className="store-info-panel">
-      <h1>{copy.heading}</h1>
+      <h1 ref={heading} tabIndex={-1}>{copy.heading}</h1>
       <p>{copy.intro}</p>
       <p>{copy.disclaimer}</p>
       {copy.checklist && <>

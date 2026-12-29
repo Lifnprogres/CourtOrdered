@@ -416,7 +416,7 @@ function jsonScript(value) {
   return `<script type="application/ld+json" data-seo="jsonld">${json}</script>`;
 }
 
-function publicLinks(locale, topics) {
+function publicLinks(locale, topics, pair) {
   const es = locale === 'es';
   const pages = es
     ? [
@@ -449,7 +449,9 @@ function publicLinks(locale, topics) {
     const label = es ? topic.labelEs : topic.labelEn;
     return `<a href="${href}">${escapeHtml(label)}</a>`;
   }).join('');
-  const other = es ? '<a href="/" lang="en">English</a>' : '<a href="/es/" lang="es">Español</a>';
+  const other = es
+    ? `<a href="${escapeHtml(pair?.en || '/')}" lang="en" hreflang="en">English</a>`
+    : `<a href="${escapeHtml(pair?.es || '/es/')}" lang="es" hreflang="es">Español</a>`;
   return `<nav aria-label="${es ? 'Principal' : 'Primary'}">${pageLinks}${topicLinks}${other}</nav>`;
 }
 
@@ -497,7 +499,7 @@ function renderPage(route, catalog = []) {
   const topics = sellableTopics(catalog);
   const acceptance = es ? acceptanceEs : acceptanceEn;
   const nav = route.status === 200 && route.id !== 'forgot-password' && route.id !== 'reset-password'
-    ? publicLinks(route.locale, topics)
+    ? publicLinks(route.locale, topics, route.pair)
     : '';
   if (route.id === 'not-found') {
     return renderStatusFragment({ kind: 'not-found', locale: route.locale, path: route.requestPath });
