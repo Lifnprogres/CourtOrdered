@@ -1,5 +1,6 @@
 .design-reset, .design-cover-button { border: 0; background: transparent; text-align: left; color: inherit; padding: 0; }
 .design-cover-button { display: block; }
+a.category-tile, a.design-cover-button { text-decoration: none; color: inherit; }
 .design-cover-button .cover-art-title, .design-cover-button .cover-art-hours, .design-cover-button .course-card-title, .design-cover-button .course-card-meta, .cat-name, .cat-count { display: block; }
 .cat-icon-box { flex: 0 0 auto; }
 .cat-icon-box > span { display: flex; }

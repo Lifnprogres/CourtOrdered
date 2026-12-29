@@ -14,6 +14,7 @@ import { regulatedDisplayLabel } from './eligibility.mjs';
 import { storeText } from './store-language.js';
 import StorefrontSections from './design/storefront/StorefrontSections.jsx';
 import { isWithdrawnCourse } from './unsellable-courses.mjs';
+import { slugify } from './site-routes.mjs';
 import { hourMatchPrompt, topicOverview } from './topic-overviews.mjs';
 import { courseFaqHeading, courseFaqPairs } from './course-faq.mjs';
 import { openedInsideSite } from './inside-visit.mjs';
@@ -55,9 +56,21 @@ function durationLabel(topic, locale) {
   return `${span} ${high === 1 ? 'hour' : 'hours'} · ${ready.length ? 'Available' : 'Coming soon'}`;
 }
 
+function topicHref(topic, locale) {
+  if (!topicIsOffered(topic)) return null;
+  return locale === 'es' ? `/es/cursos/${slugify(storeText('es', topic.name))}/` : `/courses/${slugify(topic.name)}/`;
+}
+
+function followTopicLink(event, open, name) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+  event.preventDefault();
+  open(name);
+}
+
 function TopicTile({ topic, open, locale, notice }) {
   const art = Object.hasOwn(icons, topic.name) ? icons[topic.name] : null;
-  return <button className="category-tile" onClick={() => open(topic.name)}>
+  const href = topicHref(topic, locale);
+  const body = <>
     <span className="category-tile-left">
       <span className="cat-icon-box" aria-hidden="true" style={art ? { background: art.background, color: art.color } : { background: '#e6f4f4', color: '#0d7377' }}>
         {art ? <span dangerouslySetInnerHTML={{ __html: art.svg }} /> : <BookIcon />}
@@ -65,7 +78,9 @@ function TopicTile({ topic, open, locale, notice }) {
       <span><span className="cat-name">{topic.label}</span><span className="cat-count">{durationLabel(topic, locale)}</span>{notice && <span className="cat-count">{locale === 'es' ? 'Solo educación. No es tratamiento ni asesoría legal.' : 'Education only. Not treatment or legal advice.'}</span>}</span>
     </span>
     <svg className="cat-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
-  </button>;
+  </>;
+  if (!href) return <button className="category-tile" onClick={() => open(topic.name)}>{body}</button>;
+  return <a className="category-tile" href={href} onClick={event => followTopicLink(event, open, topic.name)}>{body}</a>;
 }
 
 function PaymentMark({ method }) {
@@ -361,7 +376,8 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
         const [from, to, badge, badgeEs] = Object.hasOwn(covers, topic.name)
           ? covers[topic.name]
           : ['#075c62', '#10334a', 'Available', 'Disponible'];
-        return <button key={topic.name} className="course-card design-cover-button" onClick={() => openTopic(topic.name)}>
+        const href = topicHref(topic, locale);
+        const card = <>
           <span className="course-cover" style={{ background: `linear-gradient(145deg, ${from}, ${to})` }}>
             <span className="cover-badge">{locale === 'es' ? badgeEs : badge}</span>
             <span><span className="cover-art-title">{topic.label}</span><span className="cover-art-hours">{durationLabel(topic, locale)}</span></span>
@@ -369,7 +385,9 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
           <span className="course-card-title">{topic.label}</span>
           <span className="course-card-meta">{t("Read or listen")}</span>
           {educationNotice(topic.name, locale) && <span className="course-card-meta">{locale === 'es' ? 'Solo educación. No es tratamiento ni asesoría legal.' : 'Education only. Not treatment or legal advice.'}</span>}
-        </button>;
+        </>;
+        if (!href) return <button key={topic.name} className="course-card design-cover-button" onClick={() => openTopic(topic.name)}>{card}</button>;
+        return <a key={topic.name} className="course-card design-cover-button" href={href} onClick={event => followTopicLink(event, openTopic, topic.name)}>{card}</a>;
       })}</div>
     </div></section>}
     {!term && !indexPage && <StorefrontSections locale={locale} catalog={catalog} onOpenPortal={onOpenPortal} onApplyForHelp={onApplyForHelp} onRequestCustomHours={onRequestCustomHours} />}

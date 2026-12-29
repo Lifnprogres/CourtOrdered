@@ -245,6 +245,8 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
     assert.match(html, /name="twitter:image" content="https:\/\/courtordered\.me\/og-share\.png"/);
     assert.match(html, /rel="icon" href="\/favicon\.svg"/);
     assert.match(html, /rel="icon" href="\/favicon\.ico"/);
+    assert.match(html, /rel="describedby" href="https:\/\/courtordered\.me\/llms\.txt"/);
+    assert.match(html, /name="robots" content="index,follow"/);
   }
 
   const anger = classifyDocument('/courses/anger-management', catalog);
@@ -280,6 +282,8 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   assert.equal(courseLd.offers.priceCurrency, 'USD');
   assert.equal(courseLd.offers.lowPrice, '4.00');
   assert.equal(courseLd.offers.highPrice, '8.00');
+  assert.equal(courseLd.offers.url, 'https://courtordered.me/courses/anger-management/');
+  assert.equal(courseLd['@id'], 'https://courtordered.me/courses/anger-management/#course');
   assert.equal(faqLd.mainEntity.length, 4);
   assert.match(rootHtml(angerHtml), /Questions about this course/);
   for (const item of faqLd.mainEntity) {
@@ -320,9 +324,15 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   assert.equal(org.parentOrganization.url, 'https://wedevelup.com/');
   assert.equal(org.logo, 'https://courtordered.me/icon-512.png');
   assert.match(org.description, /100% veteran-owned/);
+  assert.match(org.description, /Develup Consulting LLC/);
+  assert.equal(org.contactPoint.email, 'support@courtordered.me');
   assert.equal(home.find(block => block['@type'] === 'WebSite')['@id'], 'https://courtordered.me/#website');
   assert.equal(home.find(block => block['@type'] === 'WebSite').inLanguage, 'en');
+  assert.equal(home.find(block => block['@type'] === 'ItemList').itemListElement.some(item => /anger-management/.test(item.url)), true);
   assert.equal(JSON.stringify(home).includes('aggregateRating'), false);
+  const aboutLd = blocks(injectDocument(shell, classifyDocument('/about/', catalog), catalog));
+  assert.equal(aboutLd.some(block => block['@type'] === 'EducationalOrganization'), true);
+  assert.equal(aboutLd.some(block => block['@type'] === 'BreadcrumbList'), true);
   const coursesLd = blocks(injectDocument(shell, classifyDocument('/courses/', catalog), catalog));
   assert.equal(coursesLd.find(block => block['@type'] === 'ItemList').itemListElement.some(item => /parenting-education/i.test(item.url)), false);
   assert.ok(coursesLd.some(block => block['@type'] === 'BreadcrumbList'));
@@ -421,7 +431,18 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   assert.equal((sitemap.match(/<lastmod>/g) || []).length, (sitemap.match(/<url>/g) || []).length);
   assert.doesNotMatch(sitemap, /official-dui|parenting-education|\/verify\/|sellable":false|1-hour/);
   assert.equal(classifyDocument('/courses/parenting-education/', catalog).status, 404);
-  assert.equal(renderRobots(), 'User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /forgot-password\nDisallow: /reset-password\nSitemap: https://courtordered.me/sitemap.xml\n');
+  const robots = renderRobots();
+  assert.match(robots, /^User-agent: \*\nAllow: \/\n/);
+  for (const agent of ['Googlebot', 'Bingbot', 'GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'anthropic-ai', 'PerplexityBot', 'Google-Extended', 'Applebot-Extended']) {
+    assert.match(robots, new RegExp(`User-agent: ${agent}\\nAllow: /`));
+  }
+  assert.match(robots, /Disallow: \/api\n/);
+  assert.match(robots, /Disallow: \/api\/\n/);
+  assert.match(robots, /Disallow: \/forgot-password\n/);
+  assert.match(robots, /Disallow: \/reset-password\n/);
+  assert.match(robots, /Disallow: \/\*\?\*order=\n/);
+  assert.match(robots, /Sitemap: https:\/\/courtordered\.me\/sitemap\.xml\n$/);
+  assert.equal((robots.match(/Sitemap:/g) || []).length, 1);
   assert.match(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /<html lang="en">/);
   assert.match(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /rel="icon" href="\/favicon\.svg"/);
   assert.match(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /rel="icon" href="\/favicon\.ico"/);
@@ -589,6 +610,17 @@ test('robots, sitemap, 404s, and www redirect are real HTTP responses', async ()
     assert.equal(robots.status, 200);
     assert.match(robots.headers.get('content-type') || '', /^text\/plain; charset=utf-8/i);
     assert.equal(await robots.text(), renderRobots());
+    const llms = await fetch(base + '/llms.txt');
+    assert.equal(llms.status, 200);
+    assert.match(llms.headers.get('content-type') || '', /^text\/plain; charset=utf-8/i);
+    const llmsText = await llms.text();
+    assert.match(llmsText, /^# CourtOrdered\.me/m);
+    assert.match(llmsText, /child company of Develup Consulting LLC/);
+    assert.match(llmsText, /https:\/\/courtordered\.me\/courses\/anger-management\//);
+    assert.doesNotMatch(llmsText, /parenting-education|dui-dwi-awareness|substance-abuse-education/);
+    const llmsFull = await fetch(base + '/llms-full.txt');
+    assert.equal(llmsFull.status, 200);
+    assert.match(await llmsFull.text(), /Will my court accept this certificate\?/);
     const sitemap = await fetch(base + '/sitemap.xml');
     assert.equal(sitemap.status, 200);
     assert.match(sitemap.headers.get('content-type') || '', /^application\/xml; charset=utf-8/i);
@@ -776,6 +808,9 @@ test('a catalog outage returns 503 instead of empty SEO pages', async () => {
     assert.equal(reset.status, 200);
     const robots = await fetch(base + '/robots.txt');
     assert.equal(robots.status, 200);
+    const llms = await fetch(base + '/llms.txt');
+    assert.equal(llms.status, 200);
+    assert.match(await llms.text(), /Court acceptance is not guaranteed/);
   } finally {
     server.stop();
   }
@@ -811,6 +846,8 @@ test('trailing-slash redirects work during maintenance without looping or skippi
     assert.equal(catalogApi.headers.get('location'), null);
     const robots = await fetch(base + '/robots.txt', { redirect: 'manual' });
     assert.equal(robots.status, 200);
+    const llms = await fetch(base + '/llms.txt', { redirect: 'manual' });
+    assert.equal(llms.status, 200);
     const sitemap = await fetch(base + '/sitemap.xml', { redirect: 'manual' });
     assert.equal(sitemap.status, 200);
     const missing = await fetch(base + '/nonexistent-xyz', { redirect: 'manual' });

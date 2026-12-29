@@ -38,7 +38,7 @@ async function signInWhenReady(page, email) {
 
 async function openAnger(page) {
   await page.goto('/');
-  await page.getByRole('button', { name: /Anger Management/ }).first().click();
+  await page.getByRole('link', { name: /Anger Management/ }).first().click();
   await expect(page.locator('#topic-title')).toHaveText('Anger Management');
 }
 
@@ -122,15 +122,15 @@ test('homepage hours follow the 4-hour course and hide test courses', async ({ p
 
 test('bilingual search matches Estres and the full Spanish anger title', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: /Anger Management/ }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: /Anger Management/ }).first()).toBeVisible();
   await page.locator('input[aria-label="Search courses"]').first().fill('Estres');
   await expect(page.getByRole('button', { name: /Stress Management/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Anger Management/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Anger Management/ })).toHaveCount(0);
   await page.locator('input[aria-label="Search courses"]').first().fill(angerTitleEs);
-  await expect(page.getByRole('button', { name: /Anger Management/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Anger Management/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Stress Management/ })).toHaveCount(0);
   await page.locator('input[aria-label="Search courses"]').first().fill('Manejo del enojo');
-  await expect(page.getByRole('button', { name: /Anger Management/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Anger Management/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Stress Management/ })).toHaveCount(0);
   await page.locator('input[aria-label="Search courses"]').first().fill('DUI / DWI education');
   await expect(page.getByRole('button', { name: /DUI \/ DWI education/ })).toBeVisible();
@@ -1157,7 +1157,7 @@ test('checkout asks for the issuing state, and a blocked state hides payment', a
   await page.locator('input[name="email"]').fill('state-texas@example.com');
   await page.locator('input[name="password"]').fill(password);
   await page.locator('form.card').getByRole('button', { name: 'Sign in' }).click();
-  await page.getByRole('button', { name: /Anger Management/ }).first().click();
+  await page.getByRole('link', { name: /Anger Management/ }).first().click();
   await expect(page.getByText("This course isn't available for orders from Texas.")).toBeVisible();
   await expect(page.getByRole('button', { name: /4 hours/ })).toHaveAccessibleName(/This course isn't available for orders from Texas/);
   await expect(page.getByRole('button', { name: 'Card, Apple Pay or Google Pay' })).toHaveCount(0);
@@ -1439,7 +1439,7 @@ test('opening a course inside the site moves focus to its heading, a direct visi
     ['/es/cursos/', '/es/cursos/manejo-de-la-ira/', 'Manejo de la ira'],
   ]) {
     await page.goto(index);
-    await page.locator('main').getByRole('button', { name: new RegExp(name) }).first().focus();
+    await page.locator('main').getByRole('link', { name: new RegExp(name) }).first().focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(topic);
     await expect(page.locator('#topic-title')).toBeFocused();
