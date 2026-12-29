@@ -434,7 +434,7 @@ export function jsonLdBlocks(route, catalog = []) {
   }
   if (route.id === 'verify' && route.canonicalPath) {
     return [breadcrumbList(route, [
-      { name: 'Verify a certificate', item: absoluteUrl(route.canonicalPath) },
+      { name: route.locale === 'es' ? 'Verificar un certificado' : 'Verify a certificate', item: absoluteUrl(route.canonicalPath) },
     ])];
   }
   return [];
@@ -471,7 +471,7 @@ function publicLinks(locale, topics, pair) {
       ['/es/preguntas-frecuentes/', 'Preguntas frecuentes'],
       ['/es/acerca-de/', 'Acerca de'],
       ['/es/reembolsos/', 'Reembolsos'],
-      ['/verify/', 'Verificar'],
+      ['/es/verificar/', 'Verificar'],
       ['/es/privacidad/', 'Privacidad'],
       ['/es/terminos/', 'Términos'],
       ['/es/accesibilidad/', 'Accesibilidad'],

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { classifyDocument, injectDocument, renderSitemap } from '../src/public-seo.mjs';
+import { classifyDocument, injectDocument, jsonLdBlocks, renderSitemap } from '../src/public-seo.mjs';
 
 const shell = '<!doctype html><html lang="en"><head><title>CourtOrdered.me</title></head><body><div id="root"></div></body></html>';
 const catalog = [
@@ -29,6 +29,8 @@ test('the served language link opens the same page in the other language', () =>
   }
 });
 
-test('a page without a twin keeps the home page as its language link', () => {
-  assert.equal(languageLink('/verify/')[1], '/es/');
+test('the certificate lookup links to itself in the other language', () => {
+  assert.equal(languageLink('/verify/')[1], '/es/verificar/');
+  assert.equal(languageLink('/es/verificar/')[1], '/verify/');
+  assert.match(JSON.stringify(jsonLdBlocks(classifyDocument('/es/verificar/', catalog), catalog)), /Verificar un certificado/);
 });

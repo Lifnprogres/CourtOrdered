@@ -162,7 +162,7 @@ function Header({ locale, setLocale, enHref, esHref, query, onSearch, me, google
       </div>
     </div>
     <div className="container mobile-search-row">{search}</div>
-    <div className="container verify-link"><a className="link-action" href="/verify/" onClick={event => { event.preventDefault(); onVerify(); }}>{t('Verify')}</a></div>
+    <div className="container verify-link"><a className="link-action" href={siblingUrl('/verify/', '', '', locale)} onClick={event => { event.preventDefault(); onVerify(); }}>{t('Verify')}</a></div>
   </header>;
 }
 
@@ -502,6 +502,7 @@ function App() {
     const url = new URL(dest, location.origin);
     const nextPage = pageFromLocation(url);
     if (nextPage) setPage(nextPage);
+    else if (page === 'verify' && url.searchParams.has('verify')) return;
     else if (['privacy', 'terms', 'accessibility', 'forgot-password', 'reset-password', 'faq', 'about', 'refunds', 'verify', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'guide-emotional', 'guide-accountability', 'guide-bullying', 'guide-vandalism', 'guide-gambling', 'guide-social-media', 'guide-truancy', 'guide-child-abuse', 'guide-ebike', 'guide-financial', 'guide-relationships', 'not-found'].includes(page)) {
       setPage(documentId(url.pathname) === 'not-found' ? 'not-found' : 'catalog');
     }
@@ -549,7 +550,7 @@ function App() {
       const next = pageFromLocation(location);
       if (next) setPage(next);
       else setPage(current => (
-        ['privacy', 'terms', 'accessibility', 'forgot-password', 'reset-password', 'faq', 'about', 'refunds', 'verify', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'guide-emotional', 'guide-accountability', 'guide-bullying', 'guide-vandalism', 'guide-gambling', 'guide-social-media', 'guide-truancy', 'guide-child-abuse', 'guide-ebike', 'guide-financial', 'guide-relationships', 'account', 'not-found'].includes(current)
+        !(current === 'verify' && new URLSearchParams(location.search).has('verify')) && ['privacy', 'terms', 'accessibility', 'forgot-password', 'reset-password', 'faq', 'about', 'refunds', 'verify', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'guide-emotional', 'guide-accountability', 'guide-bullying', 'guide-vandalism', 'guide-gambling', 'guide-social-media', 'guide-truancy', 'guide-child-abuse', 'guide-ebike', 'guide-financial', 'guide-relationships', 'account', 'not-found'].includes(current)
           ? (documentId(location.pathname) === 'not-found' ? 'not-found' : 'catalog')
           : current
       ));
@@ -1013,7 +1014,7 @@ function App() {
       }}
       openPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })}
       openAdmin={() => run(async () => { await refreshAdmin(); navigate('admin'); })}
-      onVerify={() => openPublic('/verify/')} onSignIn={() => openSignIn()}
+      onVerify={() => openPublic(siblingUrl('/verify/', '', '', locale))} onSignIn={() => openSignIn()}
       onSignOut={() => run(async () => { await api('logout', {}); clearStoredCheckout(); setMe(null); setOrders([]); setOrder(null); setThreads([]); setStaffThreads([]); setStaff(null); setPending(null); browse(); })} />}
     {loadingPortal && <p className="container" role="status">{t('Loading your account…')}</p>}
     {message && <div className="design-error no-print" role="alert">{t(message)} {retry && <button className="btn-secondary" onClick={() => run(retry, true)}>{t('Try again')}</button>}</div>}
