@@ -2,6 +2,7 @@ import { isPurchasable } from './catalog-display.mjs';
 import { localizeLesson, localizeCourseTitle } from './lesson-language.mjs';
 import { checkoutCourseTitle, coursePriceCents } from './pricing.mjs';
 import { AboutPage, FaqPage, NotFoundPage, RefundPage } from './PublicPages.jsx';
+import { PartnerPage } from './PartnerPage.jsx';
 import { GuidePage, GuidesIndexPage } from './Guides.jsx';
 import { ErrorBoundary } from './StatusPages.jsx';
 import { clientTestCrashRequested } from './status-pages.mjs';
@@ -503,7 +504,7 @@ function App() {
     const nextPage = pageFromLocation(url);
     if (nextPage) setPage(nextPage);
     else if (page === 'verify' && url.searchParams.has('verify')) return;
-    else if (['privacy', 'terms', 'accessibility', 'forgot-password', 'reset-password', 'faq', 'about', 'refunds', 'verify', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'guide-emotional', 'guide-accountability', 'guide-bullying', 'guide-vandalism', 'guide-gambling', 'guide-social-media', 'guide-truancy', 'guide-child-abuse', 'guide-ebike', 'guide-financial', 'guide-relationships', 'not-found'].includes(page)) {
+    else if (['privacy', 'terms', 'accessibility', 'forgot-password', 'reset-password', 'faq', 'about', 'partners', 'refunds', 'verify', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'guide-emotional', 'guide-accountability', 'guide-bullying', 'guide-vandalism', 'guide-gambling', 'guide-social-media', 'guide-truancy', 'guide-child-abuse', 'guide-ebike', 'guide-financial', 'guide-relationships', 'not-found'].includes(page)) {
       setPage(documentId(url.pathname) === 'not-found' ? 'not-found' : 'catalog');
     }
   }
@@ -550,7 +551,7 @@ function App() {
       const next = pageFromLocation(location);
       if (next) setPage(next);
       else setPage(current => (
-        !(current === 'verify' && new URLSearchParams(location.search).has('verify')) && ['privacy', 'terms', 'accessibility', 'forgot-password', 'reset-password', 'faq', 'about', 'refunds', 'verify', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'guide-emotional', 'guide-accountability', 'guide-bullying', 'guide-vandalism', 'guide-gambling', 'guide-social-media', 'guide-truancy', 'guide-child-abuse', 'guide-ebike', 'guide-financial', 'guide-relationships', 'account', 'not-found'].includes(current)
+        !(current === 'verify' && new URLSearchParams(location.search).has('verify')) && ['privacy', 'terms', 'accessibility', 'forgot-password', 'reset-password', 'faq', 'about', 'partners', 'refunds', 'verify', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'guide-emotional', 'guide-accountability', 'guide-bullying', 'guide-vandalism', 'guide-gambling', 'guide-social-media', 'guide-truancy', 'guide-child-abuse', 'guide-ebike', 'guide-financial', 'guide-relationships', 'account', 'not-found'].includes(current)
           ? (documentId(location.pathname) === 'not-found' ? 'not-found' : 'catalog')
           : current
       ));
@@ -1028,6 +1029,7 @@ function App() {
     {showNotFound && <NotFoundPage locale={locale} />}
     {!showNotFound && page === 'faq' && <FaqPage locale={locale} catalog={catalog} />}
     {!showNotFound && page === 'about' && <AboutPage locale={locale} />}
+    {!showNotFound && page === 'partners' && <PartnerPage locale={locale} catalog={catalog} />}
     {!showNotFound && page === 'refunds' && <RefundPage locale={locale} />}
     {!showNotFound && page === 'guides' && <GuidesIndexPage locale={locale} onNavigate={openPublic} />}
     {!showNotFound && (page === 'guide-confirm' || page === 'guide-anger' || page === 'guide-theft' || page === 'guide-conflict' || page === 'guide-impulse' || page === 'guide-victim' || page === 'guide-life' || page === 'guide-stress' || page === 'guide-communication' || page === 'guide-cognitive' || page === 'guide-emotional' || page === 'guide-accountability' || page === 'guide-bullying' || page === 'guide-vandalism' || page === 'guide-gambling' || page === 'guide-social-media' || page === 'guide-truancy' || page === 'guide-child-abuse' || page === 'guide-ebike' || page === 'guide-financial' || page === 'guide-relationships') && <GuidePage locale={locale} guideId={page} onNavigate={openPublic} />}
@@ -1257,6 +1259,7 @@ function App() {
             <a href={locale === 'es' ? '/es/guias/' : '/guides/'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/guias/' : '/guides/'); }}>{locale === 'es' ? 'Guías' : 'Guides'}</a>
             <a href={locale === 'es' ? '/es/preguntas-frecuentes/' : '/faq/'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/preguntas-frecuentes/' : '/faq/'); }}>{locale === 'es' ? 'Preguntas frecuentes' : 'FAQ'}</a>
             <a href={locale === 'es' ? '/es/acerca-de/' : '/about/'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/acerca-de/' : '/about/'); }}>{locale === 'es' ? 'Acerca de' : 'About'}</a>
+            <a href={locale === 'es' ? '/es/aliados/' : '/partners/'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/aliados/' : '/partners/'); }}>{locale === 'es' ? 'Para oficinas y programas' : 'For offices and programs'}</a>
             <a href={locale === 'es' ? '/es/reembolsos/' : '/refunds/'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/reembolsos/' : '/refunds/'); }}>{locale === 'es' ? 'Reembolsos' : 'Refunds'}</a>
             <a href={locale === 'es' ? '/es/privacidad/' : '/privacy'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/privacidad/' : '/privacy'); }}>{locale === 'es' ? 'Privacidad' : 'Privacy'}</a>
             <a href={locale === 'es' ? '/es/terminos/' : '/terms'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/terminos/' : '/terms'); }}>{locale === 'es' ? 'Términos' : 'Terms'}</a>
