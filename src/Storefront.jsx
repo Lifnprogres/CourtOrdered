@@ -16,6 +16,7 @@ import StorefrontSections from './design/storefront/StorefrontSections.jsx';
 import { isWithdrawnCourse } from './unsellable-courses.mjs';
 import { hourMatchPrompt, topicOverview } from './topic-overviews.mjs';
 import { courseFaqHeading, courseFaqPairs } from './course-faq.mjs';
+import { openedInsideSite } from './inside-visit.mjs';
 import { guideLinkLabel, guidePathForTopic } from './guide-copy.mjs';
 
 const refundPath = locale => locale === 'es' ? '/es/terminos/#refunds' : '/terms#refunds';
@@ -253,7 +254,11 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
   const indexPage = view === 'index' && !term;
 
   useEffect(() => {
-    if (selectedTopic && !term) window.scrollTo(0, 0);
+    const inside = openedInsideSite();
+    if (!selectedTopic || term) return;
+    window.scrollTo(0, 0);
+    // A direct visit starts at the top so Tab reaches the skip link. A course opened inside the site moves focus to its heading.
+    if (inside) document.getElementById('topic-title')?.focus({ preventScroll: true });
   }, [selectedTopic, term, catalog.length]);
   const groups = new Map();
   for (const course of catalog) {

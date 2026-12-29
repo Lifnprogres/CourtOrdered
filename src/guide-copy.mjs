@@ -127,14 +127,14 @@ const communicationFaqsEs = [
 ];
 
 const cognitiveFaqsEn = [
-  ['How do I match the hours on my court order?', 'Select the exact number of hours listed on your court order or referral. At $1 per hour, 4 hours = $4 and 8 hours = $8.'],
+  ['How do I match the hours on my court order?', 'Select the exact number of hours listed on your court order or referral. At $1 per hour, 8 hours = $8 and 12 hours = $12.'],
   ['How is the cognitive thinking and decision making class delivered?', 'Self-paced online, anywhere, anytime, in English and Spanish. You can read or listen on your schedule.'],
   ['Will my court accept this online cognitive thinking class?', 'Court acceptance varies by court and jurisdiction. Confirm online-course eligibility and required hours with your court, probation officer, or attorney before enrolling.'],
   ['What happens if the ordering authority rejects the certificate?', 'After completion, if the ordering authority rejects your certificate, upload the rejection letter in your client portal within 30 days of receiving the rejection for a staff-reviewed full refund.'],
 ];
 
 const cognitiveFaqsEs = [
-  ['¿Cómo hago coincidir las horas de mi orden judicial?', 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia. A $1 por hora, 4 horas = $4 y 8 horas = $8.'],
+  ['¿Cómo hago coincidir las horas de mi orden judicial?', 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia. A $1 por hora, 8 horas = $8 y 12 horas = $12.'],
   ['¿Cómo se imparte la clase de pensamiento y toma de decisiones?', 'En línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Puedes leer o escuchar a tu ritmo.'],
   ['¿Mi tribunal aceptará esta clase de pensamiento y toma de decisiones en línea?', 'La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad del curso en línea y las horas requeridas con tu tribunal, oficial de libertad condicional o abogado antes de inscribirte.'],
   ['¿Qué pasa si la autoridad que ordenó el curso rechaza el certificado?', 'Después de completar el curso, si la autoridad que lo ordenó rechaza tu certificado, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo para un reembolso completo revisado por el equipo.'],
@@ -713,7 +713,7 @@ export const guidePages = {
       intro: 'A practical guide to the Cognitive Thinking & Decision Making class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
       disclaimer: 'This page is educational information from an independent provider. It is not legal advice. Court acceptance varies by court and jurisdiction. Confirm eligibility first.',
       hoursHeading: 'Match the hours on your order',
-      hoursBody: 'Select the exact number of hours listed on your court order or referral before checking out. The price is $1 per hour for the length you choose. For example, 4 hours = $4 and 8 hours = $8.',
+      hoursBody: 'Select the exact number of hours listed on your court order or referral before checking out. The price is $1 per hour for the length you choose. For example, 8 hours = $8 and 12 hours = $12.',
       formatHeading: 'Self-paced online format',
       formatBody: 'The Cognitive Thinking & Decision Making class is self-paced online, anywhere, anytime, in English and Spanish. Lessons cover practical skills for gathering facts, weighing options, and choosing a next step you can explain. You can read or listen on your schedule.',
       certificateHeading: 'Certificates and refunds',
@@ -730,7 +730,7 @@ export const guidePages = {
       intro: 'Una guía práctica de la clase de pensamiento y toma de decisiones: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
       disclaimer: 'Esta página es información educativa de un proveedor independiente. No es asesoría legal. La aceptación del tribunal varía según el tribunal y la jurisdicción. Confirma la elegibilidad primero.',
       hoursHeading: 'Haz coincidir las horas de tu orden',
-      hoursBody: 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar. El precio es $1 por hora según la duración que elijas. Por ejemplo, 4 horas = $4 y 8 horas = $8.',
+      hoursBody: 'Selecciona exactamente la cantidad de horas indicada en tu orden judicial o referencia antes de pagar. El precio es $1 por hora según la duración que elijas. Por ejemplo, 8 horas = $8 y 12 horas = $12.',
       formatHeading: 'Formato en línea a tu propio ritmo',
       formatBody: 'La clase de pensamiento y toma de decisiones es en línea, a tu propio ritmo, en cualquier lugar y en cualquier momento, en inglés y español. Las lecciones cubren habilidades prácticas para reunir datos, comparar opciones y elegir un siguiente paso que puedas explicar. Puedes leer o escuchar a tu ritmo.',
       certificateHeading: 'Certificados y reembolsos',

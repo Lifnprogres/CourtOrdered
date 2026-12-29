@@ -274,7 +274,9 @@ function Lesson({ order, onSubmit, busy, trial = false, locale, recordedPlayback
   const quizLocked = order.elapsed < order.required;
   const answersReady = questions.every((_, i) => Number.isInteger(choices[i]));
   const progress = Math.min(99, Math.floor(100 * (order.index + order.elapsed / (order.required || 1)) / order.course.lessons.length));
-  return <main id="main-content" tabIndex={-1}><div className="container"><div className="lesson-shell">
+  // The free trial page already supplies the main landmark.
+  const Shell = trial ? React.Fragment : 'main';
+  return <Shell {...(trial ? {} : { id: 'main-content', tabIndex: -1 })}><div className="container"><div className="lesson-shell">
     <div className="lesson-top-bar">
       <div className="lesson-progress-row"><span className="lesson-course-label">{localizeCourseTitle(order.course.title, locale, order.course.titleEs)} · {t('Lesson')} {order.index + 1} {t('of')} {order.course.lessons.length}</span><span className="lesson-pct">{progress}% {t('Course Complete')}</span></div>
       <progress className="course-progress" max={100} value={progress} aria-label={t('Course completion')} />
@@ -308,7 +310,7 @@ function Lesson({ order, onSubmit, busy, trial = false, locale, recordedPlayback
       <button type="submit" className="btn-primary" disabled={busy || !answersReady || quizLocked}>{t("Save & Continue")}</button>
     </form>
     {!trial && !order.course.demo && !quizLocked && <CourseFeedback orderId={order.id} locale={locale} lessonIndex={order.index} />}
-  </div></div></main>;
+  </div></div></Shell>;
 }
 
 function CheckoutReminder({ course, method, locale }) {
