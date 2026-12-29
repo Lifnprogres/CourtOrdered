@@ -66,11 +66,14 @@ const STATIC_ROUTES = [
   { id: 'accessibility', locale: 'en', path: '/accessibility', canonical: '/accessibility/' },
   { id: 'accessibility', locale: 'es', path: '/es/accesibilidad', canonical: '/es/accesibilidad/' },
   { id: 'verify', locale: 'en', path: '/verify', canonical: '/verify/' },
+  { id: 'verify', locale: 'es', path: '/es/verificar', canonical: '/es/verificar/' },
   { id: 'forgot-password', locale: 'en', path: '/forgot-password', canonical: '/forgot-password' },
   { id: 'reset-password', locale: 'en', path: '/reset-password', canonical: '/reset-password' },
 ];
 
-const PAIRED_IDS = ['home', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'guide-emotional', 'guide-accountability', 'guide-bullying', 'guide-vandalism', 'guide-gambling', 'guide-social-media', 'guide-truancy', 'guide-child-abuse', 'guide-ebike', 'guide-financial', 'guide-relationships', 'faq', 'about', 'refunds', 'privacy', 'terms', 'accessibility'];
+const PAIRED_IDS = ['home', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'guide-emotional', 'guide-accountability', 'guide-bullying', 'guide-vandalism', 'guide-gambling', 'guide-social-media', 'guide-truancy', 'guide-child-abuse', 'guide-ebike', 'guide-financial', 'guide-relationships', 'faq', 'about', 'refunds', 'privacy', 'terms', 'accessibility', 'verify'];
+// The certificate lookup has a page in each language but stays out of the sitemap.
+const UNLISTED_IDS = ['verify'];
 
 export function normalizePath(pathname) {
   const raw = String(pathname || '/').split('?')[0].split('#')[0] || '/';
@@ -206,7 +209,7 @@ export function siblingUrl(pathname, search = '', hash = '', locale, catalog = [
 }
 
 export function sitemapPairs(catalog = []) {
-  const pairs = PAIRED_IDS.map(id => pairFor(id));
+  const pairs = PAIRED_IDS.filter(id => !UNLISTED_IDS.includes(id)).map(id => pairFor(id));
   for (const topic of sellableTopics(catalog)) {
     pairs.push({ en: `/courses/${topic.slug}/`, es: `/es/cursos/${topic.slugEs}/` });
   }

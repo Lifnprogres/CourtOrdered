@@ -375,8 +375,16 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   assert.equal(classifyDocument('/reset-password/', catalog).robots, 'noindex,nofollow');
   const verify = classifyDocument('/verify/', catalog);
   assert.equal(verify.status, 200);
-  assert.equal(verify.pair, null);
-  assert.doesNotMatch(injectDocument(shell, verify, catalog), /rel="alternate" hreflang/);
+  assert.deepEqual(verify.pair, { en: '/verify/', es: '/es/verificar/' });
+  const verifyEs = classifyDocument('/es/verificar/', catalog);
+  assert.equal(verifyEs.status, 200);
+  assert.equal(verifyEs.locale, 'es');
+  const verifyEsHtml = injectDocument(shell, verifyEs, catalog);
+  assert.match(verifyEsHtml, /<html lang="es">/);
+  assert.match(verifyEsHtml, /<h1>Verificar un certificado<\/h1>/);
+  assert.match(verifyEsHtml, /<link rel="canonical" href="https:\/\/courtordered\.me\/es\/verificar\/"/);
+  assert.match(injectDocument(shell, classifyDocument('/es/', catalog), catalog), /<a href="\/es\/verificar\/">Verificar<\/a>/);
+  assert.match(injectDocument(shell, classifyDocument('/', catalog), catalog), /<a href="\/verify\/">Verify<\/a>/);
 
   const sitemap = renderSitemap(catalog);
   assert.match(sitemap, /xmlns:xhtml="http:\/\/www\.w3\.org\/1999\/xhtml"/);
@@ -429,7 +437,7 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   assert.match(sitemap, new RegExp(`<lastmod>${SITEMAP_LASTMOD}</lastmod>`));
   assert.equal(SITEMAP_LASTMOD, '2026-12-28');
   assert.equal((sitemap.match(/<lastmod>/g) || []).length, (sitemap.match(/<url>/g) || []).length);
-  assert.doesNotMatch(sitemap, /official-dui|parenting-education|\/verify\/|sellable":false|1-hour/);
+  assert.doesNotMatch(sitemap, /official-dui|parenting-education|\/verify\/|\/verificar\/|sellable":false|1-hour/);
   assert.equal(classifyDocument('/courses/parenting-education/', catalog).status, 404);
   const robots = renderRobots();
   assert.match(robots, /^User-agent: \*\nAllow: \/\n/);

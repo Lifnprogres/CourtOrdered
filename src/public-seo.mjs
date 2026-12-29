@@ -471,7 +471,7 @@ function publicLinks(locale, topics, pair) {
       ['/es/preguntas-frecuentes/', 'Preguntas frecuentes'],
       ['/es/acerca-de/', 'Acerca de'],
       ['/es/reembolsos/', 'Reembolsos'],
-      ['/verify/', 'Verificar'],
+      ['/es/verificar/', 'Verificar'],
       ['/es/privacidad/', 'Privacidad'],
       ['/es/terminos/', 'Términos'],
       ['/es/accesibilidad/', 'Accesibilidad'],

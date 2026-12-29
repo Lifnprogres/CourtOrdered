@@ -29,6 +29,7 @@ test('the served language link opens the same page in the other language', () =>
   }
 });
 
-test('a page without a twin keeps the home page as its language link', () => {
-  assert.equal(languageLink('/verify/')[1], '/es/');
+test('the certificate lookup links to itself in the other language', () => {
+  assert.equal(languageLink('/verify/')[1], '/es/verificar/');
+  assert.equal(languageLink('/es/verificar/')[1], '/verify/');
 });
