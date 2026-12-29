@@ -29,8 +29,10 @@ export function refundFileKind(file) {
 export function validateRejectionDate(value, now = new Date()) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ''))) return refundErrors.date;
   const received = Date.parse(String(value) + 'T00:00:00Z');
+  // JavaScript turns February 29, 2027 into March 1. A date that is not on the calendar is refused.
+  if (!Number.isFinite(received) || new Date(received).toISOString().slice(0, 10) !== String(value)) return refundErrors.date;
   const today = Date.parse(now.toISOString().slice(0, 10) + 'T00:00:00Z');
-  if (!Number.isFinite(received) || received > today || today - received > 30 * 86400000) return refundErrors.window;
+  if (received > today || today - received > 30 * 86400000) return refundErrors.window;
   return '';
 }
 
