@@ -289,6 +289,7 @@ const spanish = {
   "Zelle request sent": "Solicitud de Zelle enviada",
   "Mark Zelle request sent": "Marcar la solicitud de Zelle como enviada",
   "Save {percent}% with Zelle": "Ahorra un {percent}% con Zelle",
+  "Client portal navigation": "Navegación del portal del cliente",
   "Card, Apple Pay or Google Pay": "Tarjeta, Apple Pay o Google Pay",
   "Pay with PayPal": "Pagar con PayPal",
   "Continue to PayPal": "Continuar a PayPal",

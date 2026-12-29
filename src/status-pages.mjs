@@ -117,7 +117,7 @@ export const STATUS_PAGE_CSS = `
 .status-mark{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#12263a 0%,#0d7377 100%);display:grid;place-items:center;color:#fff;flex:none}
 .status-dot{color:#0d7377}
 .status-lang{display:inline-flex;align-items:center;gap:4px;border:1px solid #e2e8f0;border-radius:999px;padding:4px;background:#fff}
-.status-lang a{display:inline-flex;align-items:center;min-height:44px;color:#64748b;text-decoration:none;font-size:13px;font-weight:700;padding:0 14px;border-radius:999px}
+.status-lang a{display:inline-flex;align-items:center;min-height:44px;color:#5d6d84;text-decoration:none;font-size:13px;font-weight:700;padding:0 14px;border-radius:999px}
 .status-lang a[aria-current="page"]{background:#12263a;color:#fff}
 .status-main{flex:1;width:min(760px,100%);margin:0 auto;padding:12px 24px 64px}
 .status-card{background:#fff;border:1px solid #e2e8f0;border-radius:18px;box-shadow:0 10px 28px rgba(18,38,58,.08);padding:40px 40px 32px}

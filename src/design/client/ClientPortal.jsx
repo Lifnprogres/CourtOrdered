@@ -210,22 +210,22 @@ export function ClientPortal({
   return (
     <main id="main-content" tabIndex={-1}>
       {/* Client Portal Navigation Bar (Separate from Admin) */}
-      <nav className="portal-subnav no-print" aria-label="Client portal navigation">
+      <nav className="portal-subnav no-print" aria-label={label("Client portal navigation")}>
         <div className="container">
           <div className="portal-tabs">
-            <button className={`portal-tab ${activeTab === 'classes' ? 'active' : ''}`} onClick={() => setActiveTab('classes')}>
+            <button className={`portal-tab ${activeTab === 'classes' ? 'active' : ''}`} aria-current={activeTab === 'classes' ? 'page' : undefined} onClick={() => setActiveTab('classes')}>
               {t.myClasses}
               <span className="badge badge-teal">{enrollments.length}</span>
             </button>
-            <button className={`portal-tab ${activeTab === 'certificates' ? 'active' : ''}`} onClick={() => setActiveTab('certificates')}>
+            <button className={`portal-tab ${activeTab === 'certificates' ? 'active' : ''}`} aria-current={activeTab === 'certificates' ? 'page' : undefined} onClick={() => setActiveTab('certificates')}>
               {t.certificates}
               <span className="badge badge-green">{certificates.length}</span>
             </button>
-            <button className={`portal-tab ${activeTab === 'messages' ? 'active' : ''}`} onClick={() => setActiveTab('messages')}>
+            <button className={`portal-tab ${activeTab === 'messages' ? 'active' : ''}`} aria-current={activeTab === 'messages' ? 'page' : undefined} onClick={() => setActiveTab('messages')}>
               {t.messages}
               <span className="badge badge-slate">{threads.length}</span>
             </button>
-          <button className={`portal-tab ${activeTab === 'billing' ? 'active' : ''}`} onClick={() => setActiveTab('billing')}>{label("Billing information")}</button>
+          <button className={`portal-tab ${activeTab === 'billing' ? 'active' : ''}`} aria-current={activeTab === 'billing' ? 'page' : undefined} onClick={() => setActiveTab('billing')}>{label("Billing information")}</button>
           <button className="portal-tab" onClick={onRefresh}>{label("Refresh")}</button>
           <button className="portal-tab" onClick={onBrowse}>{label("Browse courses")}</button>
           </div>
