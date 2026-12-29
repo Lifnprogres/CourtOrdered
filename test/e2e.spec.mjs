@@ -1467,6 +1467,15 @@ test('a Spanish visitor can reset a password in Spanish', async ({ page }) => {
   expect(sent).toEqual([{ token: 'cd'.repeat(32), password: 'made-up-pass-1' }]);
 });
 
+test('the home page fits a 320 px phone in both languages', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 850 });
+  for (const path of ['/', '/es/']) {
+    await page.goto(path);
+    await expect(page.locator('.shelf-header-actions').first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBe(0);
+  }
+});
+
 test('the skip link reaches the main content on form pages', async ({ page }) => {
   for (const [path, name] of [['/verify/', 'Skip to main content'], ['/es/verificar/', 'Saltar al contenido principal'], ['/es/', 'Saltar al contenido principal'], ['/no-such-page', 'Skip to main content'], ['/es/pagina-que-no-existe', 'Saltar al contenido principal']]) {
     await page.goto(path);
