@@ -1437,6 +1437,36 @@ test('the certificate lookup keeps the visitor in their language', async ({ page
   await expect(page.getByRole('heading', { level: 1, name: 'Verify certificate' })).toBeVisible();
 });
 
+test('a Spanish visitor can reset a password in Spanish', async ({ page }) => {
+  const sent = [];
+  await page.route('**/api/password/forgot', route => route.fulfill({ json: { ok: true, message: 'ok', resetPath: '/reset-password?token=' + 'ab'.repeat(32) } }));
+  await page.route('**/api/password/reset', route => { sent.push(route.request().postDataJSON()); return route.fulfill({ json: { ok: true, message: 'Your password was updated. Sign in with your new password.' } }); });
+  await page.goto('/es/');
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+  await page.getByRole('button', { name: '¿Olvidaste tu contraseña?' }).click();
+  await expect(page).toHaveURL(/\/es\/olvide-mi-contrasena$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Restablece tu contraseña' })).toBeVisible();
+  await page.getByRole('link', { name: 'English', exact: true }).click();
+  await expect(page).toHaveURL(/\/forgot-password$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Reset your password' })).toBeVisible();
+  await page.getByRole('link', { name: 'Español', exact: true }).click();
+  await page.locator('input[name="email"]').fill('nobody@example.com');
+  await page.getByRole('button', { name: 'Enviar enlace' }).click();
+  await expect(page).toHaveURL(/\/es\/restablecer-contrasena\?token=(ab){32}$/);
+
+  await page.goto('/reset-password?token=' + 'cd'.repeat(32));
+  await page.getByRole('link', { name: 'Español', exact: true }).click();
+  await expect(page).toHaveURL(/\/es\/restablecer-contrasena\?token=(cd){32}$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Elige una contraseña nueva' })).toBeVisible();
+  await page.locator('input[name="password"]').fill('made-up-pass-1');
+  await page.locator('input[name="confirm"]').fill('made-up-pass-1');
+  await page.getByRole('button', { name: 'Actualizar contraseña' }).click();
+  await expect(page).toHaveURL(/\/es\/$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.getByRole('heading', { level: 1, name: 'Iniciar sesión' })).toBeVisible();
+  expect(sent).toEqual([{ token: 'cd'.repeat(32), password: 'made-up-pass-1' }]);
+});
+
 test('the skip link reaches the main content on form pages', async ({ page }) => {
   for (const [path, name] of [['/verify/', 'Skip to main content'], ['/es/verificar/', 'Saltar al contenido principal'], ['/es/', 'Saltar al contenido principal'], ['/no-such-page', 'Skip to main content'], ['/es/pagina-que-no-existe', 'Saltar al contenido principal']]) {
     await page.goto(path);

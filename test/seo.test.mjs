@@ -23,7 +23,7 @@ import { hourMatchPromptEn, hourMatchPromptEs, topicOverview, topicOverviews } f
 import { isPurchasable, notOfferedEn, notOfferedEs, plannedPurchaseFields, publicPlannedStub } from '../src/catalog-display.mjs';
 import { textMatchesQuery } from '../src/search-text.mjs';
 import { STRICT_TRANSPORT_SECURITY } from '../src/security-headers.mjs';
-import { slugify } from '../src/site-routes.mjs';
+import { siblingUrl, slugify } from '../src/site-routes.mjs';
 
 import { trailingSlashLocation } from '../src/trailing-slash.mjs';
 import { storeText as translate } from '../src/store-language.js';
@@ -373,6 +373,18 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   assert.match(injectDocument(shell, classifyDocument('/courses/official-dui-dwi-school/', catalog), catalog), /noindex/);
   assert.equal(classifyDocument('/forgot-password', catalog).robots, 'noindex,nofollow');
   assert.equal(classifyDocument('/reset-password/', catalog).robots, 'noindex,nofollow');
+  for (const [en, es, heading] of [['/forgot-password', '/es/olvide-mi-contrasena', 'Restablece tu contraseña'], ['/reset-password', '/es/restablecer-contrasena', 'Elige una contraseña nueva']]) {
+    const route = classifyDocument(es, catalog);
+    assert.equal(route.status, 200);
+    assert.equal(route.locale, 'es');
+    assert.equal(route.robots, 'noindex,nofollow');
+    const html = injectDocument(shell, route, catalog);
+    assert.match(html, /<html lang="es">/);
+    assert.ok(html.includes(`<h1>${heading}</h1>`), es);
+    assert.doesNotMatch(html, /rel="alternate" hreflang/);
+    assert.equal(siblingUrl(es, '?token=abc', '', 'en'), en + '?token=abc');
+    assert.equal(siblingUrl(en, '?token=abc', '', 'es'), es + '?token=abc');
+  }
   const verify = classifyDocument('/verify/', catalog);
   assert.equal(verify.status, 200);
   assert.deepEqual(verify.pair, { en: '/verify/', es: '/es/verificar/' });
@@ -437,7 +449,7 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   assert.match(sitemap, new RegExp(`<lastmod>${SITEMAP_LASTMOD}</lastmod>`));
   assert.equal(SITEMAP_LASTMOD, '2026-12-28');
   assert.equal((sitemap.match(/<lastmod>/g) || []).length, (sitemap.match(/<url>/g) || []).length);
-  assert.doesNotMatch(sitemap, /official-dui|parenting-education|\/verify\/|\/verificar\/|sellable":false|1-hour/);
+  assert.doesNotMatch(sitemap, /official-dui|parenting-education|\/verify\/|\/verificar\/|contrasena|password|sellable":false|1-hour/);
   assert.equal(classifyDocument('/courses/parenting-education/', catalog).status, 404);
   const robots = renderRobots();
   assert.match(robots, /^User-agent: \*\nAllow: \/\n/);
@@ -448,6 +460,8 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   assert.match(robots, /Disallow: \/api\/\n/);
   assert.match(robots, /Disallow: \/forgot-password\n/);
   assert.match(robots, /Disallow: \/reset-password\n/);
+  assert.match(robots, /Disallow: \/es\/olvide-mi-contrasena\n/);
+  assert.match(robots, /Disallow: \/es\/restablecer-contrasena\n/);
   assert.match(robots, /Disallow: \/\*\?\*order=\n/);
   assert.match(robots, /Sitemap: https:\/\/courtordered\.me\/sitemap\.xml\n$/);
   assert.equal((robots.match(/Sitemap:/g) || []).length, 1);

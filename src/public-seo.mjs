@@ -1,3 +1,4 @@
+import { storeText } from './store-language.js';
 import { regulatedDisplayLabel } from './eligibility.mjs';
 import { courseFaqHeading, courseFaqPairs, courseLengthPrices } from './course-faq.mjs';
 import { faqFor } from './faq-copy.mjs';
@@ -93,7 +94,7 @@ export function classifyDocument(pathname, catalog = [], options = {}) {
     return {
       id: entry.id,
       status: 200,
-      locale: 'en',
+      locale: entry.locale,
       canonicalPath: entry.canonical,
       pair: null,
       topic: null,
@@ -558,10 +559,11 @@ function renderPage(route, catalog = []) {
     return renderStatusFragment({ kind: 'not-found', locale: route.locale, path: route.requestPath });
   }
   if (route.id === 'forgot-password') {
-    return '<main id="main-content" tabindex="-1"><h1>Reset your password</h1><p>Enter the email on your CourtOrdered.me account. If email delivery is available, we will send a one-hour reset link.</p></main>';
+    const text = label => escapeHtml(storeText(route.locale, label));
+    return `<main id="main-content" tabindex="-1"><h1>${text('Reset your password')}</h1><p>${text('Enter the email on your CourtOrdered.me account. If email delivery is available, we will send a one-hour reset link.')}</p></main>`;
   }
   if (route.id === 'reset-password') {
-    return '<main id="main-content" tabindex="-1"><h1>Choose a new password</h1><p>Choose a new password for your CourtOrdered.me account.</p></main>';
+    return `<main id="main-content" tabindex="-1"><h1>${escapeHtml(storeText(route.locale, 'Choose a new password'))}</h1><p>${escapeHtml(pageMeta(route).description)}</p></main>`;
   }
   if (route.pending) {
     return `<main id="main-content" tabindex="-1"><h1>${es ? 'Cursos' : 'Courses'}</h1><p>${es ? 'Cargando los cursos…' : 'Loading courses…'}</p></main>`;
@@ -792,6 +794,8 @@ const ROBOTS_RULES = [
   'Disallow: /api/',
   'Disallow: /forgot-password',
   'Disallow: /reset-password',
+  'Disallow: /es/olvide-mi-contrasena',
+  'Disallow: /es/restablecer-contrasena',
   'Disallow: /*?*order=',
   'Disallow: /*?*library=',
   'Disallow: /*?*checkout=',

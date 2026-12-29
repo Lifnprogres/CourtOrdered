@@ -1132,7 +1132,7 @@ function App() {
         <label>{t("Password")}<input className="form-control" name="password" type="password" minLength={register ? 8 : undefined} autoComplete={register ? 'new-password' : 'current-password'} required /></label>
         <button className="btn-primary">{register ? t("Create account") : t("Sign in")}</button>
       </form>
-      {!register && <button type="button" className="link-action" onClick={() => openPublic('/forgot-password')}>{t('Forgot password?')}</button>}
+      {!register && <button type="button" className="link-action" onClick={() => openPublic(siblingUrl('/forgot-password', '', '', locale))}>{t('Forgot password?')}</button>}
       <button className="link-action" onClick={() => setRegister(!register)}>{register ? t("Already registered? Sign in") : t("Create an account")}</button>
     </main>}
     {page === 'acceptance' && pending && <main id="main-content" tabIndex={-1} className="container design-form"><h1>{t("Client information & court acceptance")}</h1><p>{checkoutCourseTitle(pending.course, locale)} · {money(coursePriceCents(pending.course, pending.method))}</p>
@@ -1203,7 +1203,10 @@ function App() {
           const result = await api('password/forgot', { email });
           setResetNotice(result.message || '');
           if (result.resetPath) {
-            history.pushState({ page: 'reset-password' }, '', result.resetPath);
+            const reset = new URL(result.resetPath, location.origin);
+            const target = siblingUrl(reset.pathname, reset.search, '', locale);
+            history.pushState({ page: 'reset-password' }, '', target);
+            setHref(target);
             navigate('reset-password');
           }
         });
@@ -1224,8 +1227,9 @@ function App() {
         const token = new URLSearchParams(location.search).get('token') || '';
         run(async () => {
           const result = await api('password/reset', { token, password });
-          history.replaceState({ page: 'account' }, '', '/');
-          setHref('/');
+          const home = homePath();
+          history.replaceState({ page: 'account' }, '', home);
+          setHref(home);
           setPage('account');
           setRegister(false);
           setMessage(result.message || 'Your password was updated. Sign in with your new password.');
@@ -1236,7 +1240,7 @@ function App() {
         <button className="btn-primary">{t('Update password')}</button>
       </form>
       {!new URLSearchParams(location.search).get('token') && <p role="alert">{t('This reset link is missing or incomplete. Request a new password reset.')}</p>}
-      <button type="button" className="link-action" onClick={() => openPublic('/forgot-password')}>{t('Request a new reset link')}</button>
+      <button type="button" className="link-action" onClick={() => openPublic(siblingUrl('/forgot-password', '', '', locale))}>{t('Request a new reset link')}</button>
     </main>}
     {page === 'verify' && <main id="main-content" tabIndex={-1} className="container design-form"><h1>{t("Verify certificate")}</h1><form className="card no-print" onSubmit={event => {
       event.preventDefault(); setVerified(null);
