@@ -1398,8 +1398,45 @@ test('guides hub links to courses and a guide opens the matching class', async (
   await expect(page.locator('main#main-content')).toBeFocused();
 });
 
+test('the certificate lookup keeps the visitor in their language', async ({ page }) => {
+  await page.goto('/es/');
+  const link = page.getByRole('link', { name: 'Verificar', exact: true });
+  await expect(link).toHaveAttribute('href', '/es/verificar/');
+  await link.click();
+  await expect(page).toHaveURL(/\/es\/verificar\/$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.getByRole('heading', { level: 1, name: 'Verificar certificado' })).toBeVisible();
+
+  await page.getByLabel('ID del certificado').fill('cert-refund');
+  await page.getByRole('link', { name: 'English', exact: true }).click();
+  await expect(page).toHaveURL(/127\.0\.0\.1:3011\/verify\/$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Verify certificate' })).toBeVisible();
+  await expect(page.getByLabel('Certificate ID')).toHaveValue('cert-refund');
+  await page.getByRole('link', { name: 'Español', exact: true }).click();
+  await expect(page).toHaveURL(/\/es\/verificar\/$/);
+  await page.getByRole('button', { name: 'Verificar', exact: true }).click();
+  await expect(page.locator('.certificate-printable').getByText('Ada Learner')).toBeVisible();
+
+  await page.goto('/?verify=cert-refund');
+  await expect(page.locator('.certificate-printable').getByText('Ada Learner')).toBeVisible();
+  await page.getByRole('link', { name: 'Español', exact: true }).click();
+  await expect(page).toHaveURL(/\/es\/\?verify=cert-refund$/);
+  await expect(page.locator('.certificate-printable').getByText('Ada Learner')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('.certificate-printable').getByText('Ada Learner')).toBeVisible();
+
+  await page.goto('/es/verificar/');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.getByRole('heading', { level: 1, name: 'Verificar certificado' })).toBeVisible();
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Verify', exact: true }).click();
+  await expect(page).toHaveURL(/127\.0\.0\.1:3011\/verify\/$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Verify certificate' })).toBeVisible();
+});
+
 test('the skip link reaches the main content on form pages', async ({ page }) => {
-  for (const [path, name] of [['/verify/', 'Skip to main content'], ['/es/', 'Saltar al contenido principal'], ['/no-such-page', 'Skip to main content'], ['/es/pagina-que-no-existe', 'Saltar al contenido principal']]) {
+  for (const [path, name] of [['/verify/', 'Skip to main content'], ['/es/verificar/', 'Saltar al contenido principal'], ['/es/', 'Saltar al contenido principal'], ['/no-such-page', 'Skip to main content'], ['/es/pagina-que-no-existe', 'Saltar al contenido principal']]) {
     await page.goto(path);
     await page.getByRole('link', { name }).press('Enter');
     await expect(page.locator('main#main-content')).toHaveCount(1);
