@@ -57,6 +57,8 @@ const STATIC_ROUTES = [
   { id: 'faq', locale: 'es', path: '/es/preguntas-frecuentes', canonical: '/es/preguntas-frecuentes/' },
   { id: 'about', locale: 'en', path: '/about', canonical: '/about/' },
   { id: 'about', locale: 'es', path: '/es/acerca-de', canonical: '/es/acerca-de/' },
+  { id: 'partners', locale: 'en', path: '/partners', canonical: '/partners/' },
+  { id: 'partners', locale: 'es', path: '/es/aliados', canonical: '/es/aliados/' },
   { id: 'refunds', locale: 'en', path: '/refunds', canonical: '/refunds/' },
   { id: 'refunds', locale: 'es', path: '/es/reembolsos', canonical: '/es/reembolsos/' },
   { id: 'privacy', locale: 'en', path: '/privacy', canonical: '/privacy/' },
@@ -73,7 +75,7 @@ const STATIC_ROUTES = [
   { id: 'reset-password', locale: 'es', path: '/es/restablecer-contrasena', canonical: '/es/restablecer-contrasena' },
 ];
 
-const PAIRED_IDS = ['home', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'guide-emotional', 'guide-accountability', 'guide-bullying', 'guide-vandalism', 'guide-gambling', 'guide-social-media', 'guide-truancy', 'guide-child-abuse', 'guide-ebike', 'guide-financial', 'guide-relationships', 'faq', 'about', 'refunds', 'privacy', 'terms', 'accessibility', 'verify', 'forgot-password', 'reset-password'];
+const PAIRED_IDS = ['home', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'guide-emotional', 'guide-accountability', 'guide-bullying', 'guide-vandalism', 'guide-gambling', 'guide-social-media', 'guide-truancy', 'guide-child-abuse', 'guide-ebike', 'guide-financial', 'guide-relationships', 'faq', 'about', 'partners', 'refunds', 'privacy', 'terms', 'accessibility', 'verify', 'forgot-password', 'reset-password'];
 // These have a page in each language but stay out of the sitemap.
 const UNLISTED_IDS = ['verify', 'forgot-password', 'reset-password'];
 

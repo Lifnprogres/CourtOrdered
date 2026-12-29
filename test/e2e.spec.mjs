@@ -599,6 +599,7 @@ test('withdrawn DUI awareness says coming soon and anger management stays buyabl
   await page.goto('/courses/anger-management/');
   await expect(page.locator('#topic-title')).toHaveText('Anger Management');
   await expect(page.getByRole('button', { name: 'Card, Apple Pay or Google Pay' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Card \+ wallets/ })).toBeVisible();
   await expect(page.getByText('$4.00').first()).toBeVisible();
   await expect(page.getByText('Coming soon', { exact: true })).toHaveCount(0);
 });
@@ -791,6 +792,7 @@ test('bilingual certificates, case numbers, and focus rings', async ({ page }) =
 
   await page.getByRole('link', { name: 'Español' }).click();
   await page.getByRole('button', { name: 'Certificados', exact: true }).click();
+  await expect(page.getByRole('navigation', { name: 'Navegación del portal del cliente' }).locator('[aria-current="page"]')).toContainText('Certificados');
   await expect(page.getByRole('button', { name: 'Manejo de la ira (4 h)' })).toBeVisible();
   await expect(sheet.getByText('Certificado de finalización')).toBeVisible();
   await expect(sheet.getByText('Certificate of Completion')).toBeVisible();

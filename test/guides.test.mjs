@@ -253,7 +253,7 @@ test('guides appear in the sitemap and held course routes stay 404', () => {
     { id: `live-${index}-4`, title: topic, hours: 4, category: topic, sellable: true, demo: false, priceCents: 400 },
   ]));
   const liveSitemap = renderSitemap(liveCatalog);
-  assert.equal((liveSitemap.match(/<url>/g) || []).length, 100);
+  assert.equal((liveSitemap.match(/<url>/g) || []).length, 102);
   assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-conflict-resolution-class-guide\//);
   assert.match(liveSitemap, /https:\/\/courtordered\.me\/es\/guias\/clase-en-linea-de-resolucion-de-conflictos\//);
   assert.match(liveSitemap, /https:\/\/courtordered\.me\/guides\/online-impulse-control-class-guide\//);
