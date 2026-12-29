@@ -26,13 +26,19 @@ export function refundFileKind(file) {
   return 'unsupported';
 }
 
+// Dates here are in UTC, which is already on the next date during a US evening.
+// Day 30 therefore counts until it has ended in Hawaii (UTC-10), the last US state.
+const LAST_US_STATE_OFFSET_MS = 10 * 3600000;
+const utcDay = time => Date.parse(new Date(time).toISOString().slice(0, 10) + 'T00:00:00Z');
+
 export function validateRejectionDate(value, now = new Date()) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ''))) return refundErrors.date;
   const received = Date.parse(String(value) + 'T00:00:00Z');
   // JavaScript turns February 29, 2027 into March 1. A date that is not on the calendar is refused.
   if (!Number.isFinite(received) || new Date(received).toISOString().slice(0, 10) !== String(value)) return refundErrors.date;
-  const today = Date.parse(now.toISOString().slice(0, 10) + 'T00:00:00Z');
-  if (received > today || today - received > 30 * 86400000) return refundErrors.window;
+  const today = utcDay(now.getTime());
+  const lastOpenDay = utcDay(now.getTime() - LAST_US_STATE_OFFSET_MS);
+  if (received > today || lastOpenDay - received > 30 * 86400000) return refundErrors.window;
   return '';
 }
 
