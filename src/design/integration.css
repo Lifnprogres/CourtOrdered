@@ -341,3 +341,25 @@ button:focus-visible, a:focus-visible { outline: 2px solid #0d7377; outline-offs
 .payment-summary div { min-width: 0; }
 .payment-summary dt { font-weight: 700; }
 .payment-summary dd { margin: .25rem 0 0; }
+
+.partner-kit ol, .partner-kit ul { padding-left: 24px; }
+.partner-kit > p.no-print { margin: 14px 0 20px; }
+.partner-table { width: 100%; border-collapse: collapse; }
+.partner-table th, .partner-table td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; color: #334155; }
+.partner-table td:last-child { white-space: nowrap; }
+.partner-message { margin: 12px 0; padding: 12px 16px; border-left: 4px solid var(--teal); color: #334155; line-height: 1.6; overflow-wrap: anywhere; }
+.partner-certificate .certificate-printable { margin: 18px 0; }
+/* The example ID is made up, so its lookup link is left out. */
+.partner-certificate .certificate-printable a { display: none; }
+@media (max-width: 480px) {
+  .partner-table th, .partner-table td { padding: 8px 5px; font-size: 14px; }
+}
+@media print {
+  /* The certificate print rules hide the rest of a page. The kit prints whole. */
+  .partner-kit, .partner-kit * { visibility: visible !important; }
+  body:has(.partner-kit) header, body:has(.partner-kit) footer { display: none !important; }
+  .partner-kit { padding: 0; }
+  .partner-kit .store-info-panel { border: 0; padding: 0; box-shadow: none; }
+  .partner-kit .certificate-printable { position: static; break-inside: avoid; }
+  .partner-table tr { break-inside: avoid; }
+}
