@@ -69,11 +69,13 @@ const STATIC_ROUTES = [
   { id: 'verify', locale: 'es', path: '/es/verificar', canonical: '/es/verificar/' },
   { id: 'forgot-password', locale: 'en', path: '/forgot-password', canonical: '/forgot-password' },
   { id: 'reset-password', locale: 'en', path: '/reset-password', canonical: '/reset-password' },
+  { id: 'forgot-password', locale: 'es', path: '/es/olvide-mi-contrasena', canonical: '/es/olvide-mi-contrasena' },
+  { id: 'reset-password', locale: 'es', path: '/es/restablecer-contrasena', canonical: '/es/restablecer-contrasena' },
 ];
 
-const PAIRED_IDS = ['home', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'guide-emotional', 'guide-accountability', 'guide-bullying', 'guide-vandalism', 'guide-gambling', 'guide-social-media', 'guide-truancy', 'guide-child-abuse', 'guide-ebike', 'guide-financial', 'guide-relationships', 'faq', 'about', 'refunds', 'privacy', 'terms', 'accessibility', 'verify'];
-// The certificate lookup has a page in each language but stays out of the sitemap.
-const UNLISTED_IDS = ['verify'];
+const PAIRED_IDS = ['home', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'guide-emotional', 'guide-accountability', 'guide-bullying', 'guide-vandalism', 'guide-gambling', 'guide-social-media', 'guide-truancy', 'guide-child-abuse', 'guide-ebike', 'guide-financial', 'guide-relationships', 'faq', 'about', 'refunds', 'privacy', 'terms', 'accessibility', 'verify', 'forgot-password', 'reset-password'];
+// These have a page in each language but stay out of the sitemap.
+const UNLISTED_IDS = ['verify', 'forgot-password', 'reset-password'];
 
 export function normalizePath(pathname) {
   const raw = String(pathname || '/').split('?')[0].split('#')[0] || '/';
