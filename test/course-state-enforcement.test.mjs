@@ -353,6 +353,8 @@ test('the file store cancels unpaid matching orders when a block is saved and ke
     assert.equal(stored.orders['zelle-ca'].status, undefined);
     assert.equal(stored.orders['zelle-ca'].paid, false);
     assert.equal(stored.orders['zelle-other'].status, undefined);
+    // The server writes this line to its own process output, which can arrive just after the response.
+    for (let i = 0; i < 100 && !/stripe_session_expire_failed/.test(server.output()); i++) await new Promise(resolve => setTimeout(resolve, 20));
     assert.match(server.output(), /stripe_session_expire_failed/);
     assert.equal(server.output().includes('buyer@example.com'), false);
 

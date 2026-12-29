@@ -274,6 +274,11 @@ button:focus-visible, a:focus-visible { outline: 2px solid #0d7377; outline-offs
 .course-faq p { margin: 0; color: #334155; line-height: 1.5; }
 .course-guide-link { margin: 10px 0 0; }
 .course-guide-link a { color: #0d7377; font-weight: 700; }
+/* .section-block sets its side padding to 0, which removed the page margin when both classes sit on one element. */
+:where(.container).section-block { padding-left: 24px; padding-right: 24px; }
+@media (max-width: 640px) {
+  :where(.container).section-block { padding-left: 16px; padding-right: 16px; }
+}
 .guide-page { padding: 28px 24px 48px; }
 @media (max-width: 640px) {
   .guide-page { padding-left: 16px; padding-right: 16px; }

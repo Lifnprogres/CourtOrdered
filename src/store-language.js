@@ -207,6 +207,10 @@ const spanish = {
   "After confirming receipt, enter the bank transaction reference.": "Después de confirmar la recepción del pago, ingresa la referencia de la transacción bancaria.",
   "After sending the refund through the original payment method, enter its transaction reference.": "Después de enviar el reembolso por el método de pago original, ingresa la referencia de la transacción.",
   "Describe the court rejection without including sensitive case details.": "Describe el rechazo del tribunal sin incluir detalles confidenciales del caso.",
+  "Refund request under review": "Solicitud de reembolso en revisión",
+  "Date you received the rejection": "Fecha en que recibiste el rechazo",
+  "Authority contact information and details": "Datos de contacto de la autoridad y detalles",
+  "Include the authority name and a contact method, if available.": "Incluye el nombre de la autoridad y una forma de contacto, si la tienes.",
   "Request refund": "Solicitar reembolso",
   "Refund": "Reembolso",
   "requested": "solicitado",
@@ -438,6 +442,16 @@ const spanish = {
   "Choose the rejection letter to upload.": "Elige la carta de rechazo para subirla.",
   "The server could not accept this upload. Check your connection and try a PDF, JPG, or PNG under 10 MB.": "El servidor no pudo aceptar este archivo. Revisa tu conexión y prueba con un PDF, JPG o PNG de menos de 10 MB.",
   "Choose a valid refund request.": "Elige una solicitud de reembolso válida.",
+  "Manage your enrolled programs, complete pending payments, or resume your lessons.": "Administra tus cursos, completa los pagos pendientes o continúa tus lecciones.",
+  "No classes match this filter": "Ninguna clase coincide con este filtro",
+  "Select another status filter or browse the course catalog to enroll.": "Elige otro filtro o explora el catálogo de cursos para inscribirte.",
+  "Show All Classes": "Mostrar todas las clases",
+  "{done} of {total} lessons": "{done} de {total} lecciones",
+  "Balance due ({amount}) before lesson access unlocks.": "Saldo pendiente ({amount}). Las lecciones se abren después del pago.",
+  "Completed on {date} • Certificate #{id}": "Completado el {date} • Certificado n.º {id}",
+  "No support conversations yet": "Todavía no hay conversaciones con soporte",
+  "Have a question about your court paperwork, payment, or lessons? Start a thread with our team.": "¿Tienes una pregunta sobre tus documentos del tribunal, tu pago o tus lecciones? Escríbele a nuestro equipo.",
+  "Write a reply...": "Escribe una respuesta...",
 };
 
 export function storeText(locale, label) {

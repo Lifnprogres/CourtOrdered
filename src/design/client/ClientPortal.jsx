@@ -34,6 +34,7 @@ export function ClientPortal({
 }) {
   const t = TRANSLATIONS[lang];
   const label = text => storeText(lang, text);
+  const courseName = item => regulatedDisplayLabel((lang === 'es' && item.courseTitleEs) || item.courseTitle);
   const [statusFilter, setStatusFilter] = useState('all');
   const [certificateId, setCertificateId] = useState(null);
   const selectedCert = certificates.find(cert => cert.id === certificateId) ?? certificates[0];
@@ -239,7 +240,7 @@ export function ClientPortal({
           {enrollments.some(item => !item.demo) ? <div className="table-wrap"><table className="data-table">
             <thead><tr><th>{label('Course')}</th><th>{label('Payment method')}</th><th>{label('Amount')}</th><th>{label('Payment Status')}</th><th>{label('Actions')}</th></tr></thead>
             <tbody>{enrollments.filter(item => !item.demo).map(item => <tr key={item.id}>
-              <td>{regulatedDisplayLabel(item.courseTitle)}</td>
+              <td>{courseName(item)}</td>
               <td>{item.method === 'zelle' ? 'Zelle' : item.method === 'stripe' ? 'Stripe' : item.method === 'paypal' ? 'PayPal' : label('Unavailable')}</td>
               <td>{item.status === 'course_state_blocked' || item.status === 'coming_soon' ? '' : item.amountDue}</td>
               <td>{item.status === 'course_state_blocked' ? <span className="course-state-block">{cancelledOrderNotice(item.courtOrderState, lang)}</span> : label(item.status === 'coming_soon' ? 'Coming soon' : item.refundStatus === 'refunded' ? 'Refunded' : item.refundStatus === 'requested' ? 'Refund requested' : item.status === 'pending_payment' ? 'Pending payment' : 'Paid')}</td>
@@ -252,7 +253,7 @@ export function ClientPortal({
         {activeTab === 'classes' && (
           <section>
             <h1 className="page-title">{t.myClasses}</h1>
-            <p className="page-subtitle">Manage your enrolled programs, complete pending payments, or resume your lessons.</p>
+            <p className="page-subtitle">{label('Manage your enrolled programs, complete pending payments, or resume your lessons.')}</p>
 
             <div className="filter-pills">
               {[
@@ -273,9 +274,9 @@ export function ClientPortal({
 
             {filteredEnrollments.length === 0 ? (
               <EmptyState
-                title="No classes match this filter"
-                description="Select another status filter or browse the course catalog to enroll."
-                actionLabel="Show All Classes"
+                title={label('No classes match this filter')}
+                description={label('Select another status filter or browse the course catalog to enroll.')}
+                actionLabel={label('Show All Classes')}
                 onAction={() => setStatusFilter('all')}
               />
             ) : (
@@ -285,7 +286,7 @@ export function ClientPortal({
                     <div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 }}>
                         <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--teal)', textTransform: 'uppercase' }}>
-                          {regulatedDisplayLabel(item.category)}
+                          {label(regulatedDisplayLabel(item.category))}
                         </span>
                         {item.status === 'in_progress' && <span className="badge badge-teal">{t.inProgress}</span>}
                         {item.status === 'pending_payment' && <span className="badge badge-slate">{label('Awaiting payment')}</span>}
@@ -293,15 +294,15 @@ export function ClientPortal({
                         {item.status === 'completed' && <span className="badge badge-green">{t.completed}</span>}
                       </div>
 
-                      <h2 style={{ fontSize: 20, fontWeight: 800, marginBottom: 6 }}>{regulatedDisplayLabel(item.courseTitle)}</h2>
+                      <h2 style={{ fontSize: 20, fontWeight: 800, marginBottom: 6 }}>{courseName(item)}</h2>
                       <div style={{ fontSize: 14, color: 'var(--slate-500)', marginBottom: 14 }}>
-                        {t.purchasedHours}: <strong style={{ color: 'var(--navy)' }}>{item.purchasedHours} Hours</strong>
+                        {t.purchasedHours}: <strong style={{ color: 'var(--navy)' }}>{item.purchasedHours} {lang === 'es' ? (item.purchasedHours === 1 ? 'hora' : 'horas') : 'Hours'}</strong>
                       </div>
 
                       {item.status === 'in_progress' && (
                         <div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 700, marginBottom: 6 }}>
-                            <span>{t.progress}: {item.completedLessons} of {item.totalLessons} lessons</span>
+                            <span>{t.progress}: {label('{done} of {total} lessons').replace('{done}', item.completedLessons).replace('{total}', item.totalLessons)}</span>
                             <span>{item.progressPercent}%</span>
                           </div>
                           <div className="progress-track">
@@ -317,7 +318,7 @@ export function ClientPortal({
 
                       {item.status === 'pending_payment' && (
                         <div style={{ background: 'var(--amber-bg)', color: 'var(--amber)', padding: '10px 14px', borderRadius: 10, fontSize: 13, fontWeight: 600 }}>
-                          Balance due ({item.amountDue}) before lesson access unlocks.
+                          {label('Balance due ({amount}) before lesson access unlocks.').replace('{amount}', () => item.amountDue)}
                         </div>
                       )}
                       {item.status === 'course_state_blocked' && (
@@ -326,7 +327,7 @@ export function ClientPortal({
 
                       {item.status === 'completed' && (
                         <div style={{ fontSize: 13, color: 'var(--green)', fontWeight: 600 }}>
-                          Completed on {item.completedDate} &bull; Certificate #{item.certificateId}
+                          {label('Completed on {date} • Certificate #{id}').replace('{date}', item.completedDate).replace('{id}', item.certificateId)}
                         </div>
                       )}
                     </div>
@@ -436,8 +437,8 @@ export function ClientPortal({
 
             {threads.length === 0 ? (
               <EmptyState
-                title="No support conversations yet"
-                description="Have a question about your court paperwork, payment, or lessons? Start a thread with our team."
+                title={label('No support conversations yet')}
+                description={label('Have a question about your court paperwork, payment, or lessons? Start a thread with our team.')}
                 actionLabel={t.contactSupport}
                 onAction={() => setShowNewMsgModal(true)}
               />
@@ -452,9 +453,9 @@ export function ClientPortal({
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
                         <span className={`badge ${th.status === 'resolved' ? 'badge-green' : 'badge-teal'}`}>
-                          {th.status === 'resolved' ? 'Resolved' : 'Open'}
+                          {lang === 'es' ? (th.status === 'resolved' ? 'Resuelta' : 'Abierta') : th.status === 'resolved' ? 'Resolved' : 'Open'}
                         </span>
-                        <span style={{ fontSize: 12, color: 'var(--slate-500)' }}>{new Date(th.updatedAt).toLocaleDateString()}</span>
+                        <span style={{ fontSize: 12, color: 'var(--slate-500)' }}>{new Date(th.updatedAt).toLocaleDateString(lang === 'es' ? 'es-US' : undefined)}</span>
                       </div>
                       <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 4 }}>{th.subject}</div>
                       <div style={{ fontSize: 12, color: 'var(--slate-500)' }}>{th.courseContext}</div>
@@ -474,7 +475,7 @@ export function ClientPortal({
                         {activeThread.messages.map((msg) => (
                           <div key={msg.id} className={`chat-bubble ${msg.sender}`}>
                             <div style={{ fontSize: 11, fontWeight: 700, opacity: 0.8, marginBottom: 4 }}>
-                              {msg.author} &bull; {new Date(msg.time).toLocaleString()}
+                              {msg.author} &bull; {new Date(msg.time).toLocaleString(lang === 'es' ? 'es-US' : undefined)}
                             </div>
                             <div>{msg.body}</div>
                           </div>
@@ -485,7 +486,8 @@ export function ClientPortal({
                     <form onSubmit={handleSubmitReply} style={{ borderTop: '1px solid var(--border)', paddingTop: 14, display: 'flex', gap: 10 }}>
                       <input
                         className="form-control"
-                        placeholder="Write a reply..."
+                        placeholder={label('Write a reply...')}
+                        aria-label={label('Write a reply...')}
                         value={replyText}
                         onChange={(e) => setReplyText(e.target.value)}
                       />
@@ -518,8 +520,9 @@ export function ClientPortal({
                 />
               </div>
               <div className="form-field">
-                <label className="form-label">{label("Message")}</label>
+                <label className="form-label" htmlFor="support-message">{label("Message")}</label>
                 <textarea
+                  id="support-message"
                   className="form-control"
                   rows={4}
                   required
@@ -540,7 +543,7 @@ export function ClientPortal({
         <div className="modal-backdrop" role="presentation">
           <div className="modal-card" ref={refundDialog} role="dialog" aria-modal="true" aria-labelledby="refund-title">
             <h2 id="refund-title" style={{ fontSize: 20, fontWeight: 800, marginBottom: 8 }}>{label('Apply for Refund')}</h2>
-            <p className="page-subtitle">{label('Course')}: {regulatedDisplayLabel(refundEnrollment.courseTitle)}. {label('A refund request is available only after you complete the course.')} {label('Submit within 30 days of receiving the rejection. Requests are reviewed; approved requests receive a full refund of the amount paid.')}</p>
+            <p className="page-subtitle">{label('Course')}: {courseName(refundEnrollment)}. {label('A refund request is available only after you complete the course.')} {label('Submit within 30 days of receiving the rejection. Requests are reviewed; approved requests receive a full refund of the amount paid.')}</p>
             <form onSubmit={handleSubmitRefund}>
               <div className="form-field">
                 <label className="form-label" htmlFor="refund-date">{label('Date you received the rejection')}</label>
