@@ -30,7 +30,7 @@ export function enrollmentNextSteps(locale = 'en', { includeCourses = false } = 
       ? 'La aceptación del tribunal no está garantizada. Confirma el tema y las horas con tu tribunal, oficial de libertad condicional o autoridad supervisora antes de pagar.'
       : 'Court acceptance is not guaranteed. Confirm the topic and hours with your court, probation officer, or supervising authority before you pay.',
     refund: es
-      ? 'Si la autoridad que ordenó el curso rechaza tu certificado después de completarlo, sube la carta de rechazo en tu portal de cliente dentro de los 30 días posteriores al rechazo. El equipo revisa la solicitud.'
+      ? 'Si la autoridad que ordenó el curso rechaza tu certificado después de completarlo, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud.'
       : 'If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request.',
     links,
   };

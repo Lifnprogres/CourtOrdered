@@ -30,6 +30,7 @@ test('enrollment next steps link only to live public pages', () => {
   assert.match(en.refund, /rejection letter in your client portal within 30 days/);
   assert.match(es.intro, /no está garantizada/);
   assert.match(es.refund, /carta de rechazo en tu portal de cliente/);
+  assert.match(es.refund, /dentro de 30 días de recibir el rechazo/);
   assert.equal(held.test(JSON.stringify(en) + JSON.stringify(es)), false);
   const course = enrollmentNextSteps('en');
   assert.equal(course.links.some(item => item.href === '/courses/'), false);

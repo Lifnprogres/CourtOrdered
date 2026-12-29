@@ -373,4 +373,4 @@ button:focus-visible, a:focus-visible { outline: 2px solid #0d7377; outline-offs
 .enrollment-next p { margin: 0 0 10px; line-height: 1.5; }
 .enrollment-next ul { margin: 0 0 10px; padding-left: 1.2rem; }
 .enrollment-next li { margin: 6px 0; }
-.enrollment-next a { font-weight: 700; }
+.enrollment-next a { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
