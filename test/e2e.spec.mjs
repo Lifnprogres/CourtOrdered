@@ -1476,6 +1476,37 @@ test('the home page fits a 320 px phone in both languages', async ({ page }) => 
   }
 });
 
+test('the student portal has no leftover English in Spanish', async ({ page }) => {
+  await page.route('**/api/support', route => route.request().method() === 'GET' ? route.fulfill({ json: [
+    { id: 'one', subject: 'Carta', status: 'unread', updatedAt: '2026-12-20T15:00:00Z', messages: [] },
+    { id: 'two', subject: 'Pago', status: 'resolved', updatedAt: '2026-12-19T15:00:00Z', messages: [] },
+  ] }) : route.continue());
+  await page.route('**/api/orders', async route => {
+    const response = await route.fetch();
+    const orders = await response.json();
+    await route.fulfill({ response, json: orders.map(order => order.id === 'pending-zelle' ? { ...order, paid: false } : order) });
+  });
+  await page.goto('/es/?library=1');
+  await page.locator('input[name="email"]').fill('learner@example.com');
+  await page.locator('input[name="password"]').fill('correct-horse');
+  await page.locator('main form button.btn-primary').first().click();
+  const main = page.locator('main#main-content');
+  await expect(main.getByRole('heading', { level: 1, name: 'Mis Clases' })).toBeVisible();
+  await expect(main).toContainText('Administra tus cursos');
+  await expect(main).toContainText('4 horas');
+  await expect(main).toContainText('0 de 1 lecciones');
+  await expect(main).toContainText('Saldo pendiente ($3.60)');
+  await expect(main).toContainText('Completado el 2026-12-01 • Certificado n.º cert-refund');
+  await expect(main.getByRole('heading', { level: 2, name: 'Manejo de la ira: reconocer, hacer una pausa y planear' })).toBeVisible();
+  await expect(main).not.toContainText(/Manage your|Hours| of \d|lessons|Balance due|Completed on/);
+  await main.getByRole('button', { name: /^Mensajes/ }).click();
+  await expect(main.getByText('Abierta', { exact: true })).toBeVisible();
+  await expect(main.getByText('Resuelta', { exact: true })).toBeVisible();
+  await expect(main.getByRole('textbox', { name: 'Escribe una respuesta...' })).toBeVisible();
+  await main.getByRole('button', { name: /Nuevo Mensaje a Soporte/ }).click();
+  await expect(main.getByRole('textbox', { name: 'Mensaje', exact: true })).toBeVisible();
+});
+
 test('the skip link reaches the main content on form pages', async ({ page }) => {
   for (const [path, name] of [['/verify/', 'Skip to main content'], ['/es/verificar/', 'Saltar al contenido principal'], ['/es/', 'Saltar al contenido principal'], ['/no-such-page', 'Skip to main content'], ['/es/pagina-que-no-existe', 'Saltar al contenido principal']]) {
     await page.goto(path);
@@ -1547,5 +1578,18 @@ test('guides move focus to the heading when opened inside the site, and Ctrl+cli
     await expect(page.locator('main h1')).toBeVisible();
     await page.keyboard.press('Tab');
     await expect(page.locator('.skip-link')).toBeFocused();
+  }
+});
+
+test('text pages keep a side margin on phones and tablets', async ({ page }) => {
+  for (const [width, margin] of [[320, 16], [768, 24]]) {
+    await page.setViewportSize({ width, height: 850 });
+    for (const path of ['/faq/', '/es/preguntas-frecuentes/', '/about/', '/refunds/', '/es/privacidad/', '/terms/', '/accessibility/', '/guides/']) {
+      await page.goto(path);
+      const heading = page.locator('main h1');
+      await expect(heading).toBeVisible();
+      expect(await heading.evaluate(node => Math.round(node.getBoundingClientRect().left)), `${path} at ${width}`).toBe(margin);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), path).toBe(0);
+    }
   }
 });
