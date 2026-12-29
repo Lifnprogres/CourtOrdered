@@ -220,7 +220,7 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
       {selected.demo && <button className="btn-primary" onClick={() => checkout(selected, 'demo')}>{t("Try demo")}</button>}
       {!selected.demo && <div className="payment-methods" role="group" aria-label={locale === 'es' ? 'Métodos de pago' : 'Payment methods'}>
         {selected.zelleEnabled && <button className="payment-method payment-method-zelle" onClick={() => checkout(selected, 'zelle')} aria-label={t('Enroll with Zelle')}><PaymentMark method="zelle" /><span>{t('Zelle')}</span></button>}
-        {selected.cardEnabled && <button className="payment-method payment-method-wallets" onClick={() => checkout(selected, 'stripe')} aria-label={t('Card, Apple Pay or Google Pay')}><PaymentMark method="wallets" /><span>{locale === 'es' ? 'Tarjeta y billeteras' : 'Card + wallets'}</span></button>}
+        {selected.cardEnabled && <button className="payment-method payment-method-wallets" onClick={() => checkout(selected, 'stripe')} aria-label={(locale === 'es' ? 'Tarjeta y billeteras' : 'Card + wallets') + ': ' + t('Card, Apple Pay or Google Pay')}><PaymentMark method="wallets" /><span>{locale === 'es' ? 'Tarjeta y billeteras' : 'Card + wallets'}</span></button>}
         {selected.paypalEnabled && <button className="payment-method payment-method-paypal" onClick={() => checkout(selected, 'paypal')} aria-label={t('Pay with PayPal')}><PaymentMark method="paypal" /><span>PayPal</span></button>}
       </div>}
       {!selected.demo && <p className="payment-assurance">{locale === 'es' ? refundSummaryEs : refundSummaryEn}{' '}
