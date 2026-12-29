@@ -547,7 +547,8 @@ export function ClientPortal({
             <form onSubmit={handleSubmitRefund}>
               <div className="form-field">
                 <label className="form-label" htmlFor="refund-date">{label('Date you received the rejection')}</label>
-                <input className="form-control" id="refund-date" type="date" required value={refundDate} onChange={e => setRefundDate(e.target.value)} />
+                <input className="form-control" id="refund-date" type="date" required aria-describedby="refund-date-help" value={refundDate} onChange={e => setRefundDate(e.target.value)} />
+                <p id="refund-date-help" style={{ fontSize: 13, color: 'var(--slate-500)', margin: '6px 0 0' }}>{label("The day after you receive the rejection is day 1. The form stays open until day 30 ends in Hawaii: 5 a.m. Eastern the next morning, or 6 a.m. during daylight saving time.")}</p>
               </div>
               <div className="form-field">
                 <label className="form-label" htmlFor="refund-reason">{label('Authority contact information and details')}</label>

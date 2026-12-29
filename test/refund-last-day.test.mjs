@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
+import { policyCopy } from '../src/policy-copy.mjs';
 import { refundErrors, validateRejectionDate } from '../src/refund-evidence.mjs';
+import { storeText } from '../src/store-language.js';
 
 const received = '2026-12-01'; // day 30 is December 31
 
@@ -29,4 +32,13 @@ test('today is accepted and a later date is still refused', () => {
   assert.equal(validateRejectionDate('2026-12-31', evening), '');
   assert.equal(validateRejectionDate('2027-01-01', evening), refundErrors.window);
   assert.equal(validateRejectionDate('', evening), refundErrors.date);
+});
+
+test('the terms and the refund form explain the cutoff in both languages', () => {
+  const help = 'The day after you receive the rejection is day 1. The form stays open until day 30 ends in Hawaii: 5 a.m. Eastern the next morning, or 6 a.m. during daylight saving time.';
+  const portal = fs.readFileSync(new URL('../src/design/client/ClientPortal.jsx', import.meta.url), 'utf8');
+  assert.ok(portal.includes(help));
+  assert.ok(policyCopy.terms.en.paragraphs.some(text => text.includes(help.slice(1))));
+  assert.notEqual(storeText('es', help), help);
+  assert.ok(policyCopy.terms.es.paragraphs.some(text => text.includes(storeText('es', help).slice(1))));
 });

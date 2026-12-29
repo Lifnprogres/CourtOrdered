@@ -209,6 +209,7 @@ const spanish = {
   "Describe the court rejection without including sensitive case details.": "Describe el rechazo del tribunal sin incluir detalles confidenciales del caso.",
   "Refund request under review": "Solicitud de reembolso en revisión",
   "Date you received the rejection": "Fecha en que recibiste el rechazo",
+  "The day after you receive the rejection is day 1. The form stays open until day 30 ends in Hawaii: 5 a.m. Eastern the next morning, or 6 a.m. during daylight saving time.": "El día siguiente a la fecha en que recibes el rechazo es el día 1. El formulario sigue abierto hasta que termina el día 30 en Hawái: las 5 a. m. del día siguiente, hora del Este, o las 6 a. m. durante el horario de verano.",
   "Authority contact information and details": "Datos de contacto de la autoridad y detalles",
   "Include the authority name and a contact method, if available.": "Incluye el nombre de la autoridad y una forma de contacto, si la tienes.",
   "Request refund": "Solicitar reembolso",
