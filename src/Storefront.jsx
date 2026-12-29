@@ -19,6 +19,7 @@ import { hourMatchPrompt, topicOverview } from './topic-overviews.mjs';
 import { courseFaqHeading, courseFaqPairs } from './course-faq.mjs';
 import { openedInsideSite } from './inside-visit.mjs';
 import { guideLinkLabel, guidePathForTopic } from './guide-copy.mjs';
+import { EnrollmentNextSteps } from './EnrollmentNextSteps.jsx';
 
 const refundPath = locale => locale === 'es' ? '/es/terminos/#refunds' : '/terms#refunds';
 
@@ -250,6 +251,7 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
         <p>{answer}</p>
       </section>)}
     </section>}
+    {availableCourses.length > 0 && <EnrollmentNextSteps locale={locale} />}
   </div>;
 }
 
