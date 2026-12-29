@@ -1423,3 +1423,51 @@ test('keyboard users can tab to the bilingual skip link and jump to main content
     await expect(main).toBeFocused();
   }
 });
+
+test('the free trial has exactly one main landmark', async ({ page }) => {
+  for (const path of ['/?trial=1', '/es/?trial=1']) {
+    await page.goto(path);
+    await expect(page.locator('.lesson-shell')).toBeVisible();
+    await expect(page.locator('main')).toHaveCount(1);
+    await expect(page.locator('#main-content')).toHaveCount(1);
+  }
+});
+
+test('opening a course inside the site moves focus to its heading, a direct visit does not', async ({ page }) => {
+  for (const [index, topic, name] of [
+    ['/courses/', '/courses/anger-management/', 'Anger Management'],
+    ['/es/cursos/', '/es/cursos/manejo-de-la-ira/', 'Manejo de la ira'],
+  ]) {
+    await page.goto(index);
+    await page.locator('main').getByRole('button', { name: new RegExp(name) }).first().focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(topic);
+    await expect(page.locator('#topic-title')).toBeFocused();
+    await page.goto(topic);
+    await expect(page.locator('#topic-title')).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.skip-link')).toBeFocused();
+  }
+});
+
+test('guides move focus to the heading when opened inside the site, and Ctrl+click opens a new tab', async ({ page, context }) => {
+  for (const path of ['/guides/', '/es/guias/']) {
+    await page.goto(path);
+    await expect(page.locator('main h1')).not.toBeFocused();
+    const link = page.locator('.guide-card h3 a').last();
+    const href = await link.getAttribute('href');
+    const opened = context.waitForEvent('page');
+    await link.click({ modifiers: ['ControlOrMeta'] });
+    await expect.poll(async () => new URL((await opened).url()).pathname).toBe(href);
+    await (await opened).close();
+    await expect(page).toHaveURL(path);
+    await link.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(href);
+    await expect(page.locator('main h1')).toBeFocused();
+    await page.goto(href);
+    await expect(page.locator('main h1')).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.skip-link')).toBeFocused();
+  }
+});

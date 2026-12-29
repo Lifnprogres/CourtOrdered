@@ -374,3 +374,12 @@ test('guide-backed course pages link to the matching guides', () => {
   assert.equal(confirmLd.some(block => block['@type'] === 'FAQPage'), true);
   assert.equal(confirmLd.some(block => block['@type'] === 'BreadcrumbList'), true);
 });
+
+test('the cognitive thinking guide only uses lengths that class is sold in (8 hours and up)', () => {
+  for (const locale of ['en', 'es']) {
+    const copy = guideCopy('guide-cognitive', locale);
+    const text = [copy.hoursBody, ...copy.faqs.flat()].join(' ');
+    assert.doesNotMatch(text, /\b4 (hours|horas)\b/);
+    assert.match(text, /8 (hours|horas) = \$8/);
+  }
+});
