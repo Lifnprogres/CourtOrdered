@@ -290,7 +290,7 @@ export function clientTestCrashRequested(doc = globalThis.document, href = globa
 export function maintenanceAssetPath(pathname) {
   const path = normalizePath(String(pathname || '/').replace(/\\/g, '/'));
   if (path === '/api' || path.startsWith('/api/')) return false;
-  if (path === '/robots.txt' || path === '/sitemap.xml' || path.startsWith('/assets/')) return true;
+  if (path === '/robots.txt' || path === '/sitemap.xml' || path === '/llms.txt' || path === '/llms-full.txt' || path.startsWith('/assets/')) return true;
   return /\.(?:js|mjs|css|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|map|webmanifest|txt|xml)$/i.test(path);
 }
 

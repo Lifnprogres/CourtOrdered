@@ -34,6 +34,7 @@ import { createCatalogCache } from './catalog-cache.mjs';
 import { isRawUuid, isUnsellableCourseUuid, plannedTitleEs, publicPlannedStub } from './src/catalog-display.mjs';
 import { lessonRequiredSeconds as required, orderCompleted as completed, publicOrderSummary, publicRefund } from './order-progress.mjs';
 import { classifyDocument, injectDocument, renderRobots, renderSitemap } from './src/public-seo.mjs';
+import { renderLlmsFullTxt, renderLlmsTxt } from './src/llms-txt.mjs';
 import { mountHashedAssets } from './static-assets.mjs';
 import { refundEvidenceSource } from './admin-read.mjs';
 import { createStorage, readsWithoutState } from './storage.mjs';
@@ -1001,6 +1002,21 @@ slashRedirect = async req => {
 };
 app.get('/robots.txt', (_req, res) => {
   res.status(200).set('Content-Type', 'text/plain; charset=utf-8').send(renderRobots());
+});
+async function sendLlms(res, render) {
+  let catalog = [];
+  try {
+    catalog = await loadPublicCatalog();
+  } catch (error) {
+    console.error('Public catalog unavailable', apiErrorLogFields(error));
+  }
+  res.status(200).set('Content-Type', 'text/plain; charset=utf-8').set('Cache-Control', 'no-store').send(render(Array.isArray(catalog) ? catalog : []));
+}
+app.get('/llms.txt', async (_req, res) => {
+  await sendLlms(res, renderLlmsTxt);
+});
+app.get('/llms-full.txt', async (_req, res) => {
+  await sendLlms(res, renderLlmsFullTxt);
 });
 app.get('/sitemap.xml', async (_req, res) => {
   try {

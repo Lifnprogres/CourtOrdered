@@ -102,6 +102,8 @@ test('maintenance and catalog-outage flags stay off unless explicitly enabled', 
   assert.equal(catalogOutageEnabled({ NODE_ENV: 'test' }), false);
   assert.equal(maintenanceAssetPath('/assets/app.js'), true);
   assert.equal(maintenanceAssetPath('/robots.txt'), true);
+  assert.equal(maintenanceAssetPath('/llms.txt'), true);
+  assert.equal(maintenanceAssetPath('/llms-full.txt'), true);
   assert.equal(maintenanceAssetPath('/faq/'), false);
   assert.equal(maintenanceAssetPath('/api/order/x.js'), false);
   assert.equal(maintenanceAssetPath('/api/admin/refund-evidence/x.png'), false);
