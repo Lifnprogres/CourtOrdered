@@ -1806,3 +1806,20 @@ test('text pages keep a side margin on phones and tablets', async ({ page }) => 
     }
   }
 });
+
+test('a lesson warning about a lost connection goes away once the time is saved again', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in' }).first().click();
+  await page.locator('[name=email]').fill('learner@example.com');
+  await page.locator('[name=password]').fill('correct-horse');
+  await page.locator('form button.btn-primary').click();
+  await expect(page.locator('.header-account')).toBeVisible();
+  let fail = true;
+  await page.route('**/api/order/order-live/tick', route => fail ? route.abort() : route.continue());
+  await page.goto('/?order=order-live');
+  const warning = page.getByRole('alert').filter({ hasText: 'The connection failed' });
+  await expect(warning).toBeVisible({ timeout: 15_000 });
+  fail = false;
+  await expect(warning).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.locator('.timer-clock')).toBeVisible();
+});

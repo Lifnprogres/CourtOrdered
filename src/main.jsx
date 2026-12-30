@@ -804,6 +804,7 @@ function App() {
     if (page !== 'lesson' || !order?.paid || order.cert || order.completed || busy) return undefined;
     let active = true;
     let ticking = false;
+    let tickError = '';
     const id = order.id;
     async function tick() {
       const tracker = recordedPlayback.current;
@@ -820,8 +821,17 @@ function App() {
         }
         const next = await api('order/' + id + '/tick', body);
         if (active) setOrder(current => current?.id === id && current.index === next.index ? next : current);
+        // The lesson time is saved again, so the warning about the failed save goes away. Other messages stay.
+        if (active && tickError) {
+          const solved = tickError;
+          tickError = '';
+          setMessage(current => current === solved ? '' : current);
+        }
       } catch (error) {
-        if (active && document.visibilityState === 'visible') setMessage(error.message);
+        if (active && document.visibilityState === 'visible') {
+          tickError = error.message;
+          setMessage(error.message);
+        }
       } finally { ticking = false; }
     }
     const mediaEvents = ['playing', 'pause', 'ended'];

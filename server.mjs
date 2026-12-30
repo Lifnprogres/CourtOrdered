@@ -13,6 +13,7 @@ import { blockedCourseLine, courseStateDecision, normalizeCounty, normalizeState
 import { applyCourseStateBlock, customerComingSoon, customerCourseStateBlock, customerDuplicatePayment, flagWaitingDuplicates, holdStatelessPayment, keepLaterPayment, logCourseStateRefundNeeded, logWithdrawnRefundNeeded, paidSibling, paymentAccessDenied, paymentIntentReference, recordBlockedPayment, recordDuplicatePayment, recordRefundSent, reusableOrders, stillPayable, UNCLEAR_UNPAID_ORDERS, unpaidSaleWithdrawn, withdrawUnsellableOpenOrders, WITHDRAWN_SALE_REASON, zelleReferenceTaken } from './src/course-state-enforcement.mjs';
 import { isWithdrawnCourse } from './src/unsellable-courses.mjs';
 import { buildCertificate, certificateDate, publicCertificate, storedCaseNumber } from './src/certificate-public.mjs';
+import { readCertificateId } from './src/certificate-id.mjs';
 import { normalizeCaseNumber } from './src/case-number.mjs';
 import { prepareRefundUpload } from './refund-upload.mjs';
 import { completePasswordReset, issuePasswordReset, shouldExposeResetLink } from './password-reset.mjs';
@@ -425,7 +426,7 @@ app.post('/api/password/reset', throttle, async (req, res, next) => {
     if (!res.headersSent) next(error);
   }
 });
-app.get('/api/verify/:id',(req,res)=>{const o=Object.values(db.orders).find(o=>o.cert?.id===req.params.id);if(!o)return err(res,'Certificate not found',404);res.json(publicCertificate(o.cert))});app.get('/api/narration/voices', async (req, res, next) => {
+app.get('/api/verify/:id',(req,res)=>{const certId=readCertificateId(req.params.id);const o=Object.values(db.orders).find(o=>o.cert?.id===certId);if(!o)return err(res,'Certificate not found',404);res.json(publicCertificate(o.cert))});app.get('/api/narration/voices', async (req, res, next) => {
   const index = req.query.trial === undefined ? -1 : Number(req.query.trial);
   if (!Number.isInteger(index) || index < 0 || !seed.lessons[index]) return res.json({ chirp: Boolean(chirp) });
   try {
