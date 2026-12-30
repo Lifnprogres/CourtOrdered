@@ -1,6 +1,7 @@
 import { faqFor } from './faq-copy.mjs';
 import { aboutEn, aboutEs, acceptanceEn, acceptanceEs, refundParagraphEn, refundParagraphEs } from './public-copy.mjs';
 import { StatusScreen } from './StatusPages.jsx';
+import { EnrollmentNextSteps } from './EnrollmentNextSteps.jsx';
 import React from 'react';
 
 export function FaqPage({ locale = 'en', catalog = [] }) {
@@ -12,6 +13,7 @@ export function FaqPage({ locale = 'en', catalog = [] }) {
     <div className="store-info-panel store-faq">
       {pairs.map(([question, answer]) => <section key={question}><h2>{question}</h2><p>{answer}</p></section>)}
     </div>
+    <EnrollmentNextSteps locale={locale} includeCourses />
   </main>;
 }
 

@@ -1,3 +1,4 @@
+import { enrollmentNextStepsHtml } from './enrollment-next.mjs';
 import { storeText } from './store-language.js';
 import { regulatedDisplayLabel } from './eligibility.mjs';
 import { courseFaqHeading, courseFaqPairs, courseLengthPrices } from './course-faq.mjs';
@@ -605,7 +606,7 @@ function renderPage(route, catalog = []) {
     const coursesHref = es ? '/es/cursos/' : '/courses/';
     const guideHref = guidePathForTopic(route.topic.name, route.locale);
     const guideLink = guideHref ? `<p><a href="${guideHref}">${escapeHtml(guideLinkLabel(route.locale))}</a></p>` : '';
-    return `${nav}<main id="main-content" tabindex="-1"><p><a href="${coursesHref}">${es ? '← Todos los temas' : '← All course topics'}</a></p><h1>${escapeHtml(name)}</h1><p>${escapeHtml(acceptance)}</p>${notice ? `<aside class="education-notice"><p>${escapeHtml(notice)}</p></aside>` : ''}${overview ? `<p>${escapeHtml(overview)}</p>` : ''}<p>${escapeHtml(hourMatchPrompt(route.locale))}</p>${guideLink}<section>${lengthPriceTable(route.topic, route.locale)}<p>${es ? 'El precio publicado es $1 por hora. CourtOrdered.me es un proveedor educativo independiente.' : 'The listed price is $1 per hour. CourtOrdered.me is an independent education provider.'}</p></section>${courseFaqHtml(route.topic, route.locale)}</main>`;
+    return `${nav}<main id="main-content" tabindex="-1"><p><a href="${coursesHref}">${es ? '← Todos los temas' : '← All course topics'}</a></p><h1>${escapeHtml(name)}</h1><p>${escapeHtml(acceptance)}</p>${notice ? `<aside class="education-notice"><p>${escapeHtml(notice)}</p></aside>` : ''}${overview ? `<p>${escapeHtml(overview)}</p>` : ''}<p>${escapeHtml(hourMatchPrompt(route.locale))}</p>${guideLink}<section>${lengthPriceTable(route.topic, route.locale)}<p>${es ? 'El precio publicado es $1 por hora. CourtOrdered.me es un proveedor educativo independiente.' : 'The listed price is $1 per hour. CourtOrdered.me is an independent education provider.'}</p></section>${courseFaqHtml(route.topic, route.locale)}${enrollmentNextStepsHtml(route.locale)}</main>`;
   }
   if (route.id === 'guides') {
     const copy = guidesIndexCopy(route.locale);
@@ -635,7 +636,7 @@ function renderPage(route, catalog = []) {
   if (route.id === 'faq') {
     const pairs = faqFor(route.locale, catalog);
     const heading = es ? 'Preguntas frecuentes' : 'Frequently Asked Questions';
-    return `${nav}<main id="main-content" tabindex="-1"><h1>${heading}</h1><p>${escapeHtml(acceptance)}</p>${pairs.map(([question, answer]) => `<section><h2>${escapeHtml(question)}</h2><p>${escapeHtml(answer)}</p></section>`).join('')}</main>`;
+    return `${nav}<main id="main-content" tabindex="-1"><h1>${heading}</h1><p>${escapeHtml(acceptance)}</p>${pairs.map(([question, answer]) => `<section><h2>${escapeHtml(question)}</h2><p>${escapeHtml(answer)}</p></section>`).join('')}${enrollmentNextStepsHtml(route.locale, { includeCourses: true })}</main>`;
   }
   if (route.id === 'about') {
     const paragraphs = es ? aboutEs : aboutEn;

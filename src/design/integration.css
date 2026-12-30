@@ -373,3 +373,11 @@ button:focus-visible, a:focus-visible { outline: 2px solid #0d7377; outline-offs
   .partner-kit .certificate-printable { position: static; break-inside: avoid; }
   .partner-table tr { break-inside: avoid; }
 }
+
+
+.enrollment-next { margin-top: 28px; }
+.enrollment-next h2 { margin: 0 0 8px; font-size: 1.15rem; }
+.enrollment-next p { margin: 0 0 10px; line-height: 1.5; }
+.enrollment-next ul { margin: 0 0 10px; padding-left: 1.2rem; }
+.enrollment-next li { margin: 6px 0; }
+.enrollment-next a { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
