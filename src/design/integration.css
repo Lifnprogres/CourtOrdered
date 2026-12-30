@@ -50,6 +50,8 @@ button:focus-visible, a:focus-visible { outline: 2px solid #0d7377; outline-offs
 .catalog-topic h1[tabindex="-1"]:focus-visible { outline: none; }
 .guide-page h1[tabindex="-1"]:focus,
 .guide-page h1[tabindex="-1"]:focus-visible { outline: none; }
+#main-content h1[tabindex="-1"]:focus,
+#main-content h1[tabindex="-1"]:focus-visible { outline: none; }
 .stub-notice { margin-top: 28px; max-width: 640px; padding: 22px 24px; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafb; }
 .stub-notice p { margin: 0; color: #334155; }
 .stub-notice-title { color: #12263a; font-size: 20px; font-weight: 700; }

@@ -1640,6 +1640,67 @@ test('opening a course inside the site moves focus to its heading, a direct visi
   }
 });
 
+test('Back and Forward open the trial, library, course and sign-in page that belong to the address', async ({ page }) => {
+  for (const [home, signInLabel, libraryLabel] of [
+    ['/', 'Sign in', 'Library'],
+    ['/es/', 'Iniciar sesión', 'Biblioteca'],
+  ]) {
+    await page.context().clearCookies();
+    await page.goto(home);
+    await page.locator('.hero-ctas button').first().click();
+    await expect(page.locator('.lesson-shell')).toBeVisible();
+    await page.goBack();
+    await expect(page.locator('.hero-ctas')).toBeVisible();
+    await expect(page.locator('.lesson-shell')).toHaveCount(0);
+    await page.goForward();
+    await expect(page.locator('.lesson-shell')).toBeVisible();
+    await page.goto(home);
+    await page.getByRole('button', { name: signInLabel, exact: true }).click();
+    await page.goBack();
+    await expect(page.locator('.hero-ctas')).toBeVisible();
+    await page.goForward();
+    await page.locator('input[name="email"]').fill('learner@example.com');
+    await page.locator('input[name="password"]').fill(password);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.hero-ctas')).toBeVisible();
+    await page.getByRole('button', { name: libraryLabel, exact: true }).click();
+    await page.locator('.enrollment-grid button.btn-primary').first().click();
+    await expect(page.locator('.lesson-shell')).toBeVisible();
+    await page.goBack();
+    await expect(page.locator('.portal-tabs')).toBeVisible();
+    await expect(page.locator('.lesson-shell')).toHaveCount(0);
+    await page.goForward();
+    await expect(page.locator('.lesson-shell')).toBeVisible();
+  }
+});
+
+test('Back to an order only reads it, and shows nothing private after sign-out', async ({ page }) => {
+  await signInWhenReady(page, 'learner@example.com');
+  // A made-up unpaid PayPal order, so the test does not depend on what earlier tests did to the shared ones.
+  await page.route(/\/api\/order\/unpaid-paypal$/, async route => {
+    const saved = await (await page.request.get('/api/order/order-live')).json();
+    await route.fulfill({ json: { ...saved, id: 'unpaid-paypal', paid: false, method: 'paypal' } });
+  });
+  await page.goto('/?order=unpaid-paypal');
+  await expect(page.locator('.payment-summary')).toBeVisible();
+  await page.evaluate(() => history.replaceState(null, '', '/?order=unpaid-paypal&token=made-up'));
+  await page.getByRole('button', { name: 'Library', exact: true }).click();
+  await expect(page.locator('.portal-tabs')).toBeVisible();
+  const posts = [];
+  page.on('request', request => { if (request.method() === 'POST') posts.push(request.url()); });
+  await page.goBack();
+  await expect(page.locator('.payment-summary')).toBeVisible();
+  expect(posts).toEqual([]);
+  await page.goForward();
+  await expect(page.locator('.portal-tabs')).toBeVisible();
+  await page.locator('.header-account summary').click();
+  await page.locator('.header-account-panel button').last().click();
+  await expect(page.locator('.hero-ctas')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('input[name="password"]')).toBeVisible();
+  await expect(page.locator('.payment-summary')).toHaveCount(0);
+});
+
 test('guides move focus to the heading when opened inside the site, and Ctrl+click opens a new tab', async ({ page, context }) => {
   for (const path of ['/guides/', '/es/guias/']) {
     await page.goto(path);
@@ -1660,6 +1721,79 @@ test('guides move focus to the heading when opened inside the site, and Ctrl+cli
     await page.keyboard.press('Tab');
     await expect(page.locator('.skip-link')).toBeFocused();
   }
+});
+
+test('opening the trial, sign-in, library, billing or a lesson moves focus to the heading', async ({ page }) => {
+  const heading = page.locator('#main-content h1').first();
+  for (const [home, signInLabel, libraryLabel] of [
+    ['/', 'Sign in', 'Library'],
+    ['/es/', 'Iniciar sesión', 'Biblioteca'],
+  ]) {
+    const press = async control => { await control.focus(); await page.keyboard.press('Enter'); };
+    await page.context().clearCookies();
+    await page.goto(home + '?trial=1');
+    await expect(page.locator('.lesson-shell')).toBeVisible();
+    await expect(page.locator('body')).toBeFocused();
+    await page.goto(home);
+    const search = page.locator('header input').first();
+    await search.pressSequentially('anger');
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('anger');
+    await page.goto(home);
+    await press(page.locator('.hero-ctas button'));
+    await expect(page.locator('.lesson-shell')).toBeVisible();
+    await expect(heading).toBeFocused();
+    await press(page.locator('main .link-action').first());
+    await expect(page.locator('.hero-title')).toBeFocused();
+    await press(page.getByRole('button', { name: signInLabel, exact: true }));
+    await expect(heading).toBeFocused();
+    await page.locator('input[name="email"]').fill('learner@example.com');
+    await page.locator('input[name="password"]').fill(password);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.hero-title')).toBeFocused();
+    await press(page.getByRole('button', { name: libraryLabel, exact: true }));
+    await expect(page.locator('.portal-tabs')).toBeVisible();
+    await expect(heading).toBeFocused();
+    await press(page.locator('.header-account summary'));
+    await press(page.locator('.header-account-panel button').first());
+    await expect(page.locator('.data-table')).toBeVisible();
+    await expect(heading).toBeFocused();
+    await press(page.locator('.portal-tab').first());
+    await press(page.locator('.enrollment-grid button.btn-primary').first());
+    await expect(page.locator('.lesson-shell')).toBeVisible();
+    await expect(heading).toBeFocused();
+    await page.reload();
+    await expect(page.locator('.lesson-shell')).toBeVisible();
+    await expect(page.locator('body')).toBeFocused();
+  }
+});
+
+test('a wrong answer keeps focus on the answer button, the next lesson moves it to the heading', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signInWhenReady(page, 'learner@example.com');
+  const open = order => ({ ...order, index: 0, elapsed: order.required, course: { ...order.course, lessons: [order.course.lessons[0], { ...order.course.lessons[0], title: 'Second lesson' }] } });
+  let order;
+  await page.route(/\/api\/order\/order-live(\/tick)?$/, async route => {
+    const response = await route.fetch();
+    order = open(await response.json());
+    await route.fulfill({ response, json: order });
+  });
+  await page.route(/\/api\/order\/order-live\/answer$/, route => route.request().postDataJSON().choice === 1
+    ? route.fulfill({ json: { ...order, index: 1, elapsed: 0 } })
+    : route.fulfill({ status: 400, json: { error: 'Review the lesson and try again' } }));
+  await page.goto('/?order=order-live');
+  const options = page.locator('.checkpoint-card input[type="radio"]');
+  const submit = page.locator('.checkpoint-card button');
+  await options.nth(0).check();
+  await submit.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(submit).toBeFocused();
+  await options.nth(1).check();
+  await submit.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#main-content h1')).toHaveText('Second lesson');
+  await expect(page.locator('#main-content h1')).toBeFocused();
 });
 
 test('text pages keep a side margin on phones and tablets', async ({ page }) => {
