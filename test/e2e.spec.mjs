@@ -289,7 +289,7 @@ test('completed-course refund upload, staff review, and sandbox refund', async (
   await signIn(page, 'learner@example.com');
   await page.getByRole('button', { name: 'Library' }).click();
   await page.getByRole('button', { name: 'Apply for Refund' }).click();
-  await page.locator('#refund-date').fill(new Date().toISOString().slice(0, 10));
+  await page.locator('#refund-date').fill(new Date(Date.now() - 86400000).toISOString().slice(0, 10));
   await page.locator('#refund-reason').fill('County probation rejected the certificate. The letter lists phone 555-0100.');
   await page.locator('#refund-evidence').setInputFiles(letter);
   await page.getByRole('button', { name: 'Submit refund request' }).click();

@@ -360,7 +360,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
         <li><strong>{locale === 'es' ? 'Apoyo a la defensa legal' : 'Support for legal defense'}</strong><span>{locale === 'es' ? 'Donamos una parte de las ganancias a la defensa legal de personas que lo necesitan.' : 'We donate a portion of profits to legal defense for people in need.'}</span></li>
       </ul>
       <p className="trust-refund">{locale === 'es'
-        ? 'Si la autoridad que ordenó el curso rechaza tu certificado después de completarlo, sube la carta de rechazo en tu portal de cliente dentro de los 30 días posteriores al rechazo. El equipo revisa la solicitud y reembolsa el monto total pagado si se aprueba.'
+        ? 'Si la autoridad que ordenó el curso rechaza tu certificado después de completarlo, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud y reembolsa el monto total pagado si se aprueba.'
         : 'If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request and refund approved requests in full.'}{' '}<a href={refundPath(locale)} onClick={event => { event.preventDefault(); onOpenPolicy(refundPath(locale)); }}>{locale === 'es' ? 'Ver política completa.' : 'Read the full refund policy.'}</a></p>
     </div></section>}
     {!term && !indexPage && recommendations.length > 0 && <section className="section-block"><div className="container">
