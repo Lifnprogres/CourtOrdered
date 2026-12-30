@@ -96,8 +96,8 @@ export function ClientPortal({
   useEffect(() => {
     if (!helpApplicationRequest) return;
     setActiveTab('messages');
-    setNewSubject('Course assistance application');
-    setNewBody('I am requesting help covering the cost of a required course.\n\nCourse and required hours:\n\nBriefly describe your financial hardship:\n\nI have confirmed that my supervising authority accepts this course format:');
+    setNewSubject(label('Course assistance application'));
+    setNewBody(label('I am requesting help covering the cost of a required course.\n\nCourse and required hours:\n\nBriefly describe your financial hardship:\n\nI have confirmed that my supervising authority accepts this course format:'));
     setShowNewMsgModal(true);
   }, [helpApplicationRequest]);
 
@@ -531,7 +531,7 @@ export function ClientPortal({
                   onChange={(e) => setNewBody(e.target.value)}
                 />
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
                 <button type="button" className="btn-secondary sm" onClick={() => setShowNewMsgModal(false)}>{label("Cancel")}</button>
                 <button type="submit" className="btn-primary sm">{label("Send Message")}</button>
               </div>
@@ -559,7 +559,7 @@ export function ClientPortal({
               </div>
               <p style={{ fontSize: 13, color: 'var(--slate-500)' }}>{label('Photos are resized on this device before upload. We will review your request and contact you through your account. A request is not an automatic refund.')}</p>
               {refundError && <p className="design-error" role="alert">{refundError}</p>}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
                 <button type="button" className="btn-secondary sm" onClick={closeRefund}>{label('Cancel')}</button>
                 <button type="submit" className="btn-primary sm" disabled={!refundFile || refundBusy}>{label(refundBusy ? 'Preparing upload…' : 'Submit refund request')}</button>
               </div>
