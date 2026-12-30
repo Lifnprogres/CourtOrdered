@@ -1507,6 +1507,30 @@ test('the student portal has no leftover English in Spanish', async ({ page }) =
   await expect(main.getByRole('textbox', { name: 'Mensaje', exact: true })).toBeVisible();
 });
 
+for (const [path, open, submit, cancel] of [
+  ['/?library=1', 'Apply for Refund', 'Submit refund request', 'Cancel'],
+  ['/es/?library=1', 'Solicitar un reembolso', 'Enviar solicitud', 'Cancelar'],
+]) test(`the refund form buttons fit a 320 px phone and use the page language: ${path}`, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  // The refund test above uses up the only completed order, so its refund status is cleared for this view.
+  await page.route('**/api/orders', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: (await response.json()).map(order => ({ ...order, refund: undefined })) });
+  });
+  await page.goto(path);
+  await page.locator('input[name="email"]').fill('learner@example.com');
+  await page.locator('input[name="password"]').fill('correct-horse');
+  await page.locator('main form button.btn-primary').first().click();
+  await page.getByRole('button', { name: open, exact: true }).first().click();
+  const dialog = page.getByRole('dialog');
+  const card = await dialog.boundingBox();
+  for (const name of [submit, cancel]) {
+    const button = await dialog.getByRole('button', { name, exact: true }).boundingBox();
+    expect(button.x).toBeGreaterThanOrEqual(card.x + 28);
+    expect(button.x + button.width).toBeLessThanOrEqual(card.x + card.width - 27);
+  }
+});
+
 test('the skip link reaches the main content on form pages', async ({ page }) => {
   for (const [path, name] of [['/verify/', 'Skip to main content'], ['/es/verificar/', 'Saltar al contenido principal'], ['/es/', 'Saltar al contenido principal'], ['/no-such-page', 'Skip to main content'], ['/es/pagina-que-no-existe', 'Saltar al contenido principal']]) {
     await page.goto(path);

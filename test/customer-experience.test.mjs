@@ -205,8 +205,9 @@ test('refund wording follows the terms conditions', () => {
 
 test('every fixed label in the student portal has a Spanish text', () => {
   const portal = fs.readFileSync(path.join(root, 'src/design/client/ClientPortal.jsx'), 'utf8');
-  const labels = [...portal.matchAll(/\blabel\((['"])((?:\\.|(?!\1).)*)\1\)/g)].map(match => match[2].replace(/\\(.)/g, '$1'));
+  const labels = [...portal.replace(/label\(\w+ \? ('[^'\n]+') : ('[^'\n]+')\)/g, 'label($1) label($2)').matchAll(/\blabel\((['"])((?:\\.|(?!\1).)*)\1\)/g)].map(match => match[2].replace(/\\(.)/g, (_all, char) => char === 'n' ? '\n' : char));
   assert.ok(labels.length > 40, String(labels.length));
   assert.ok(labels.includes('Date you received the rejection'));
+  assert.ok(labels.includes('Submit refund request'));
   assert.deepEqual([...new Set(labels.filter(text => storeText('es', text) === text))], []);
 });
