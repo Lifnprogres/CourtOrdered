@@ -34,6 +34,7 @@ import { createCatalogCache } from './catalog-cache.mjs';
 import { isRawUuid, isUnsellableCourseUuid, plannedTitleEs, publicPlannedStub } from './src/catalog-display.mjs';
 import { lessonRequiredSeconds as required, orderCompleted as completed, publicOrderSummary, publicRefund } from './order-progress.mjs';
 import { classifyDocument, injectDocument, renderRobots, renderSitemap } from './src/public-seo.mjs';
+import { retiredLocation } from './src/retired-paths.mjs';
 import { renderLlmsFullTxt, renderLlmsTxt } from './src/llms-txt.mjs';
 import { mountHashedAssets } from './static-assets.mjs';
 import { refundEvidenceSource } from './admin-read.mjs';
@@ -156,6 +157,13 @@ app.use((req, res, next) => {
     return;
   }
   next();
+});
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  const queryAt = req.originalUrl.indexOf('?');
+  const location = retiredLocation(req.path, queryAt === -1 ? '' : req.originalUrl.slice(queryAt));
+  if (!location) return next();
+  res.redirect(301, location);
 });
 let slashRedirect = async () => null;
 app.use(async (req, res, next) => {
