@@ -21,7 +21,7 @@ import Storefront from './Storefront.jsx';
 import { storeText } from './store-language.js';
 import { CourtOrderFields } from './CourtOrderFields.jsx';
 import { CourseStateAdmin } from './CourseStateAdmin.jsx';
-import { blockedCourseLine, cancelledOrderNotice, normalizeStateCode } from './course-state-gate.mjs';
+import { blockedCourseLine, cancelledOrderNotice, normalizeStateCode, otherUnpaidLine, repeatPurchase } from './course-state-gate.mjs';
 import { ClientPortal } from './design/client/ClientPortal.jsx';
 import { AdminPortal } from './design/admin/AdminPortal.jsx';
 import { BrandLogoIcon, SearchIcon, BookIcon, HeadphonesIcon, OfficialSealSvg } from './design/shared/Icons.jsx';
@@ -95,7 +95,7 @@ async function api(path, body, signal) {
     if (response.status === 413) throw new Error('This file is larger than 10 MB. Choose a smaller PDF or photo and try again.');
     throw new Error('The service is temporarily unavailable. Please try again.');
   }
-  if (!response.ok) throw new Error(data.error || 'Request failed');
+  if (!response.ok) throw Object.assign(new Error(data.error || 'Request failed'), { courseId: data.courseId });
   return data;
 }
 
@@ -668,6 +668,15 @@ function App() {
     return () => { cancelled = true; };
   }, [page, courtDraft.state, pending?.course?.id]);
 
+  // The payment button is at the bottom of a long form. Bring a problem into view, or a phone shows nothing after a tap.
+  useEffect(() => {
+    if (message && page === 'acceptance') document.querySelector('.design-error')?.scrollIntoView({ block: 'center' });
+  }, [message, page]);
+
+  // The same course can be bought again only for a court order from another state.
+  const repeat = page === 'acceptance' && pending && !pending.course.paymentReceived ? repeatPurchase(orders, pending.course.id, courtDraft.state, locale) : null;
+  const unpaidLine = page === 'acceptance' && pending && !pending.course.paymentReceived ? otherUnpaidLine(orders, pending.course.id, courtDraft.state, locale) : '';
+
   async function openOrder(id) {
     const params = new URLSearchParams(location.search);
     const paypalReturn = params.has('token');
@@ -832,7 +841,7 @@ function App() {
     };
   }, [page, order?.id, order?.paid, order?.index, order?.cert, order?.completed, busy]);
 
-  const waitingOrderId = page === 'lesson' && !order?.paid && !order?.courseStateBlocked && !order?.comingSoon && ['zelle', 'stripe'].includes(order?.method) ? order.id : null;
+  const waitingOrderId = page === 'lesson' && !order?.paid && !order?.courseStateBlocked && !order?.comingSoon && !order?.duplicatePayment && ['zelle', 'stripe'].includes(order?.method) ? order.id : null;
 
   useEffect(() => {
     if (!waitingOrderId) return undefined;
@@ -863,7 +872,7 @@ function App() {
   }, [waitingOrderId]);
 
   const hasPendingLibraryOrders = page === 'portal' && portalTab === 'classes' &&
-    orders.some(item => !item.paid && !item.courseStateBlocked && !item.comingSoon && ['zelle', 'stripe'].includes(item.method));
+    orders.some(item => !item.paid && !item.courseStateBlocked && !item.comingSoon && !item.duplicatePayment && ['zelle', 'stripe'].includes(item.method));
 
   useEffect(() => {
     if (!hasPendingLibraryOrders) return undefined;
@@ -902,7 +911,7 @@ function App() {
   }
 
   useEffect(() => {
-    if (!me || page !== 'catalog') return undefined;
+    if (!me || (page !== 'catalog' && page !== 'acceptance')) return undefined;
     let active = true;
     api('orders').then(items => { if (active) setOrders(items); }).catch(() => {});
     return () => { active = false; };
@@ -1023,7 +1032,7 @@ function App() {
     event.preventDefault();
     const credentials = Object.fromEntries(new FormData(event.currentTarget));
     await run(async () => {
-      const user = await api(register ? 'register' : 'login', credentials);
+      const user = await api(register ? 'register' : 'login', register ? { ...credentials, locale } : credentials);
       setMe(user);
       setIntent(null);
       if (intent?.course) await checkout(intent.course, intent.method, user);
@@ -1043,7 +1052,7 @@ function App() {
     acceptance.confirmed = form.has('confirmed');
     delete acceptance.courtOrderState;
     delete acceptance.courtOrderCounty;
-    if (draftBlocked) return;
+    if (draftBlocked && !pending.course.paymentReceived) return;
     setBusy(true);
     await run(() => buy(pending.course, pending.method, acceptance, { state: courtDraft.state, county: courtDraft.county }));
     setBusy(false);
@@ -1052,7 +1061,7 @@ function App() {
   async function answer(choice) {
     if (busy || order.elapsed < order.required) return;
     setBusy(true);
-    const response = Array.isArray(choice) ? { choices: choice } : { choice };
+    const response = { ...(Array.isArray(choice) ? { choices: choice } : { choice }), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
     await run(async () => setOrder(await api('order/' + order.id + '/answer', response)));
     setBusy(false);
   }
@@ -1115,7 +1124,7 @@ function App() {
     {!showNotFound && (page === 'guide-confirm' || page === 'guide-anger' || page === 'guide-theft' || page === 'guide-conflict' || page === 'guide-impulse' || page === 'guide-victim' || page === 'guide-life' || page === 'guide-stress' || page === 'guide-communication' || page === 'guide-cognitive' || page === 'guide-emotional' || page === 'guide-accountability' || page === 'guide-bullying' || page === 'guide-vandalism' || page === 'guide-gambling' || page === 'guide-social-media' || page === 'guide-truancy' || page === 'guide-child-abuse' || page === 'guide-ebike' || page === 'guide-financial' || page === 'guide-relationships') && <GuidePage locale={locale} guideId={page} onNavigate={openPublic} />}
     {page === 'trial' && <GuestTrial locale={locale} onExit={browse} onRegister={() => { if (me) {browse(); return;} setIntent(null); setRegister(true); navigate('account'); }} />}
     {page === 'portal' && me && <ClientPortal lang={locale} activeTab={portalTab} setActiveTab={setPortalTab}
-      enrollments={orders.map(clientOrder)} certificates={orders.filter(item => item.cert).map(item => certificateFromApi(item.cert, { caseNumber: item.caseNumber, titleEs: item.titleEs, orderId: item.id, category: item.category }))}
+      enrollments={orders.map(clientOrder)} certificates={orders.filter(item => item.cert).map(item => certificateFromApi(item.cert, { caseNumber: item.caseNumber, titleEs: item.titleEs, orderId: item.id, category: item.category, courtOrderState: item.courtOrderState }))}
       helpApplicationRequest={helpApplicationRequest}
       supportDraft={supportDraft}
       refundRequestId={refundRequestId}
@@ -1192,6 +1201,7 @@ function App() {
         const reference = prompt('After confirming receipt, enter the bank transaction reference.');
         if (reference) run(async () => { await api('admin/confirm', { id, reference }); await refreshAdmin(); });
       }}
+      onCheckPayPal={id => run(async () => { const answer = await api('admin/paypal-check', { id }); await refreshAdmin().catch(() => {}); return answer; })}
       onRecordRefund={id => {
         const reference = prompt('After sending the refund through the original payment method, enter its transaction reference.');
         if (reference) run(async () => { await api('admin/refund', { id, reference }); await refreshAdmin(); });
@@ -1215,10 +1225,14 @@ function App() {
       {!register && <button type="button" className="link-action" onClick={() => openPublic(siblingUrl('/forgot-password', '', '', locale))}>{t('Forgot password?')}</button>}
       <button className="link-action" onClick={() => setRegister(!register)}>{register ? t("Already registered? Sign in") : t("Create an account")}</button>
     </main>}
-    {page === 'acceptance' && pending && <main id="main-content" tabIndex={-1} className="container design-form"><h1>{t("Client information & court acceptance")}</h1><p>{checkoutCourseTitle(pending.course, locale)} · {money(coursePriceCents(pending.course, pending.method))}</p>
-      <p>{t("Confirm with your court or supervising authority that it will accept this specific online course and certificate before you pay.")}</p>
+    {page === 'acceptance' && pending && <main id="main-content" tabIndex={-1} className="container design-form"><h1>{t("Client information & court acceptance")}</h1><p>{checkoutCourseTitle(pending.course, locale)} · {money(pending.course.paidCents ?? coursePriceCents(pending.course, pending.method))}</p>
+      <p>{t(pending.course.paymentReceived ? "We received your payment. You won't be charged again. Tell us which state issued your court order to open your course." : "Confirm with your court or supervising authority that it will accept this specific online course and certificate before you pay.")}</p>
       <form className="card" onSubmit={submitAcceptance}>
         <CourtOrderFields locale={locale} state={courtDraft.state} county={courtDraft.county} prompt={!me?.courtOrderState} blockedLine={draftBlocked ? blockedCourseLine(courtDraft.state, locale) : ''} onState={state => setCourtDraft(current => ({ ...current, state }))} onCounty={county => setCourtDraft(current => ({ ...current, county }))} />
+        {repeat && <div className="repeat-purchase" role="status">{repeat.lines.map(line => <p key={line}>{line}</p>)}
+          {repeat.ownedId && <button type="button" className="btn-primary" disabled={busy} onClick={() => run(() => openOrder(repeat.ownedId))}>{t('Open my course')}</button>}</div>}
+        {unpaidLine && !repeat?.ownedId && <p className="repeat-purchase" role="status">{unpaidLine}</p>}
+        {!repeat?.ownedId && <>
         <label>{t("Full legal name")}<input className="form-control" name="legalName" defaultValue={me?.name} maxLength={120} required /></label>
         {pending.method === 'zelle' && <label>{t("Email enrolled with Zelle")}
           <input className="form-control" name="paymentEmail" type="email" autoComplete="email"
@@ -1229,15 +1243,17 @@ function App() {
         <label>{t("Court or supervising authority")}<input className="form-control" name="authority" maxLength={200} required /></label>
         <label>{t("Date acceptance confirmed")}<input className="form-control" name="date" type="date" max={new Date().toISOString().slice(0, 10)} required /></label>
         <label className="design-checkbox"><input type="checkbox" name="confirmed" required /><span>{t("I verified that my court or supervising authority accepts this specific course and certificate. Acceptance is not guaranteed. If the authority that ordered the course rejects my certificate after I complete the course, I can request a refund of the full amount paid by uploading the rejection letter in my client portal within 30 days of receiving the rejection. Staff review the request. This does not waive my refund or legal rights.")}</span></label>
-        <button className="btn-primary" disabled={busy || draftBlocked}>{t("Continue to payment")}</button>
+        <button className="btn-primary" disabled={busy || (draftBlocked && !pending.course.paymentReceived)}>{t(pending.course.paymentReceived ? "Save and open my course" : "Continue to payment")}</button>
+        </>}
       </form>
     </main>}
-    {page === 'lesson' && order && (order.comingSoon && !order.paid ? <main id="main-content" tabIndex={-1} className="container design-form"><h1>{checkoutCourseTitle(order.course, locale)}</h1><p>{t('Coming soon')}</p></main> : order.courseStateBlocked && !order.paid ? <main id="main-content" tabIndex={-1} className="container design-form"><h1>{checkoutCourseTitle(order.course, locale)}</h1><p className="course-state-block" role="status">{cancelledOrderNotice(order.courtOrderState, locale)}</p></main> : !order.paid ? <main id="main-content" tabIndex={-1} className="container design-form"><h1>{t(order.method === 'zelle' && order.zelle ? "Finish payment in your banking app" : "Awaiting payment")}</h1><p>{checkoutCourseTitle(order.course, locale)} · {money(order.amount)}</p>
+    {page === 'lesson' && order && (order.comingSoon && !order.paid ? <main id="main-content" tabIndex={-1} className="container design-form"><h1>{checkoutCourseTitle(order.course, locale)}</h1>{!order.paymentReceived && <p>{t('Coming soon')}</p>}{order.paymentReceived && <p role="status">{t("We received your payment, but this course isn't available. Our team will review it for a refund. You don't need to pay again.")}</p>}</main> : order.duplicatePayment && !order.paid ? <main id="main-content" tabIndex={-1} className="container design-form"><h1>{t('Second payment under review')}</h1><p>{checkoutCourseTitle(order.course, locale)} · {money(order.amount)}</p><p role="status">{t("We received a second payment for a course you already have. Our team will review it for a refund. You don't need to pay again.")}</p><p>{t('Order reference')}: {order.reference}</p><p><button type="button" className="btn-primary" onClick={() => run(() => loadPortal('classes'))}>{t("Go to my library")}</button></p></main> : order.courseStateBlocked && !order.paid ? <main id="main-content" tabIndex={-1} className="container design-form"><h1>{checkoutCourseTitle(order.course, locale)}</h1><p className="course-state-block" role="status">{cancelledOrderNotice(order.courtOrderState, locale)}</p></main> : !order.paid ? <main id="main-content" tabIndex={-1} className="container design-form"><h1>{t(order.method === 'zelle' && order.zelle && !order.courtStateNeeded ? "Finish payment in your banking app" : order.courtStateNeeded ? "Payment received" : "Awaiting payment")}</h1><p>{checkoutCourseTitle(order.course, locale)} · {money(order.amount)}</p>
       <dl className="payment-summary">
         <div><dt>{t('Order reference')}</dt><dd>{order.reference ?? order.id}</dd></div>
-        <div><dt>{t('Payment status')}</dt><dd>{t('Awaiting payment')}</dd></div>
+        <div><dt>{t('Payment status')}</dt><dd>{t(order.courtStateNeeded ? 'Payment received' : 'Awaiting payment')}</dd></div>
       </dl>
-      {order.method === 'zelle' ? order.zelle ? <>
+      {order.method === 'zelle' && !order.paid && !order.paymentReceived && <p>{t("If you already paid or are paying an existing Zelle request, avoid sending a second payment.")}</p>}
+      {order.method === 'zelle' && !order.courtStateNeeded ? order.zelle ? <>
         <p>{t("Payment details are on this page. If an order email arrives at {email}, it repeats these details. Pay in your banking app.")
           .replace('{email}', order.paymentEmail ?? '')}</p>
         <p>{t("Open Zelle in your banking app and send {amount} to {recipient} for Company Pro LLC.")
@@ -1246,13 +1262,36 @@ function App() {
         <p>{zelleLocale(locale).discount}</p>
         <p>{zelleLocale(locale).timing}</p>
         <p>{t("Use the order reference above in the payment memo or notes.")}</p>
-        {order.zelleRequestSentAt && <p>{t("If you already paid or are paying an existing Zelle request, avoid sending a second payment.")}</p>}
         <p>{t("Your course will appear in My Classes as awaiting payment until we confirm your payment.")}</p>
         <p><button type="button" className="btn-primary" onClick={() => run(() => loadPortal('classes'))}>{t("Go to my library")}</button></p>
-      </> : <p>{t("Zelle instructions are currently unavailable.")}</p> : order.method === 'paypal' ? <>
+      </> : <p>{t("Zelle instructions are currently unavailable.")}</p> : order.method === 'paypal' && !order.courtStateNeeded ? <>
         <p>{t("Waiting for PayPal confirmation.")}</p>
         {order.approvalUrl && <a className="btn-secondary" href={order.approvalUrl}>{t("Continue to PayPal")}</a>}
-      </> : <p>{t("Waiting for Stripe confirmation.")}</p>}
+      </> : <>
+        {order.courtStateNeeded ? <p role="status">{t("We received your payment. You won't be charged again. Tell us which state issued your court order to open your course.")}</p> : <>
+          <p>{t("Waiting for Stripe confirmation.")}</p>
+          <p>{t("If you have not paid yet, you can go back to the card page.")}</p>
+        </>}
+        <p><button className="btn-primary" disabled={busy} onClick={async () => {
+          setBusy(true);
+          await run(async () => {
+            const result = await api('order/' + encodeURIComponent(order.id) + '/card-checkout', { locale }).catch(async error => {
+              if (error.message !== 'court_order_state_required') throw error;
+              // An older order without the court order state goes back to the court form first.
+              // If it is already paid, use the course on the order. It may have left the catalog.
+              if (order.courtStateNeeded) return checkout({ ...order.course, id: error.courseId, sellable: true, paymentReceived: true, paidCents: order.amount }, 'stripe');
+              const course = (await api('catalog')).find(item => item.id === error.courseId);
+              if (!course) throw new Error(t('Course not available for purchase'));
+              await checkout(course, 'stripe');
+              return null;
+            });
+            if (!result) return;
+            if (result.url) location.assign(result.url);
+            else { await openOrder(result.id); setPaymentChecked(true); }
+          });
+          setBusy(false);
+        }}>{t(order.courtStateNeeded ? "Choose court order state" : "Continue to payment")}</button></p>
+      </>}
       <button className="btn-secondary" disabled={checkingPayment} onClick={() => run(async () => {
         setCheckingPayment(true);
         setPaymentChecked(false);
@@ -1280,7 +1319,7 @@ function App() {
         event.preventDefault();
         const email = new FormData(event.currentTarget).get('email');
         run(async () => {
-          const result = await api('password/forgot', { email });
+          const result = await api('password/forgot', { email, locale });
           setResetNotice(result.message || '');
           if (result.resetPath) {
             const reset = new URL(result.resetPath, location.origin);

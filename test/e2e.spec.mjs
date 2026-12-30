@@ -352,14 +352,10 @@ test('checkout storage clears on browse, sign-out, and a successful purchase', a
   await page.getByRole('button', { name: 'Card, Apple Pay or Google Pay' }).click();
   await expect(page.getByRole('heading', { name: 'Client information & court acceptance' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('courtordered-checkout'))).toContain('anger-4');
-  await page.locator('input[name="legalName"]').fill('Ada Learner');
-  await page.locator('input[name="city"]').fill('Austin');
-  await page.locator('input[name="authority"]').fill('County probation');
-  await expect(page.locator('input[name="state"]')).toHaveCount(0);
-  await page.locator('input[name="date"]').fill('2026-12-01');
-  await page.locator('input[name="confirmed"]').check();
-  await page.locator('select[name="courtOrderState"]').selectOption('TX');
-  await page.getByRole('button', { name: 'Continue to payment' }).click();
+  // This buyer already has the course, so the form opens it instead of asking for payment details.
+  await expect(page.getByText("You already have this course. You don't need to pay again.")).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue to payment' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Open my course' }).click();
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('courtordered-checkout'))).toBeNull();
   await expect(page).toHaveURL(/order=order-live/);
 });
@@ -1496,7 +1492,8 @@ test('the certificate lookup keeps the visitor in their language', async ({ page
 
 test('a Spanish visitor can reset a password in Spanish', async ({ page }) => {
   const sent = [];
-  await page.route('**/api/password/forgot', route => route.fulfill({ json: { ok: true, message: 'ok', resetPath: '/reset-password?token=' + 'ab'.repeat(32) } }));
+  const asked = [];
+  await page.route('**/api/password/forgot', route => { asked.push(route.request().postDataJSON()); return route.fulfill({ json: { ok: true, message: 'ok', resetPath: '/reset-password?token=' + 'ab'.repeat(32) } }); });
   await page.route('**/api/password/reset', route => { sent.push(route.request().postDataJSON()); return route.fulfill({ json: { ok: true, message: 'Your password was updated. Sign in with your new password.' } }); });
   await page.goto('/es/');
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
@@ -1510,6 +1507,7 @@ test('a Spanish visitor can reset a password in Spanish', async ({ page }) => {
   await page.locator('input[name="email"]').fill('nobody@example.com');
   await page.getByRole('button', { name: 'Enviar enlace' }).click();
   await expect(page).toHaveURL(/\/es\/restablecer-contrasena\?token=(ab){32}$/);
+  expect(asked).toEqual([{ email: 'nobody@example.com', locale: 'es' }]);
 
   await page.goto('/reset-password?token=' + 'cd'.repeat(32));
   await page.getByRole('link', { name: 'Español', exact: true }).click();
@@ -1541,7 +1539,7 @@ test('the student portal has no leftover English in Spanish', async ({ page }) =
   await page.route('**/api/orders', async route => {
     const response = await route.fetch();
     const orders = await response.json();
-    await route.fulfill({ response, json: orders.map(order => order.id === 'pending-zelle' ? { ...order, paid: false } : order) });
+    await route.fulfill({ response, json: orders.map(order => order.id === 'pending-zelle' ? { ...order, paid: false, courtStateNeeded: false } : order) });
   });
   await page.goto('/es/?library=1');
   await page.locator('input[name="email"]').fill('learner@example.com');

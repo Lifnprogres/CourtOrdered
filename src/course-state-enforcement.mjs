@@ -3,6 +3,7 @@ import { isWithdrawnCourse, withdrawnCourseIds } from './unsellable-courses.mjs'
 
 export const COURSE_STATE_BLOCK_REASON = 'course_state_blocked';
 export const WITHDRAWN_SALE_REASON = 'sale_withdrawn';
+export const DUPLICATE_PAYMENT_REASON = 'duplicate_payment';
 
 function clip(value, max = 200) {
   if (typeof value !== 'string') return null;
@@ -56,7 +57,7 @@ export function recordBlockedPayment(order, payment, now = new Date().toISOStrin
     reference,
     sessionId,
     amount: Number.isInteger(payment?.amount) ? payment.amount : (Number.isInteger(order.amount) ? order.amount : null),
-    receivedAt: now,
+    receivedAt: payment?.receivedAt || now,
   };
   if (reference) order.receivedReference = reference;
   if (method === 'paypal' && reference) order.paypalCapture = reference;
@@ -64,11 +65,101 @@ export function recordBlockedPayment(order, payment, now = new Date().toISOStrin
   order.refundNeeded = true;
   if (!order.refundNeededAt) order.refundNeededAt = now;
   if (!order.cancelReason) {
-    order.cancelReason = payment?.cancelReason === WITHDRAWN_SALE_REASON
-      ? WITHDRAWN_SALE_REASON
+    order.cancelReason = [WITHDRAWN_SALE_REASON, DUPLICATE_PAYMENT_REASON].includes(payment?.cancelReason)
+      ? payment.cancelReason
       : COURSE_STATE_BLOCK_REASON;
   }
   return { changed: true };
+}
+
+// An order opened before the court order state was asked can still be paid by card, PayPal or Zelle.
+// Keep the payment on the order and the course closed until the buyer declares the state.
+export function holdStatelessPayment(order, payment, { now = new Date().toISOString(), log = console.error } = {}) {
+  if (!order || order.paid === true || order.heldPayment || order.refundNeeded === true) return false;
+  if (order.course?.demo === true || normalizeStateCode(order.courtOrderState)) return false;
+  order.heldPayment = {
+    method: payment?.method || order.method, reference: clip(payment?.reference), sessionId: clip(payment?.sessionId),
+    amount: Number.isInteger(payment?.amount) ? payment.amount : order.amount, receivedAt: now,
+  };
+  log(JSON.stringify({ event: 'payment_waiting_for_court_state', orderId: order.id, courseId: order.course?.id, method: order.heldPayment.method, amount: order.heldPayment.amount }));
+  return true;
+}
+
+// A further payment on an order that is already flagged for a refund, for example a second bank transfer.
+// Keep every distinct reference so staff can refund each one. The same payment reported again changes nothing.
+export function keepLaterPayment(order, payment, { now = new Date().toISOString(), log = console.error } = {}) {
+  if (!order || order.paid === true || order.refundNeeded !== true) return false;
+  const reference = clip(payment?.reference), sessionId = clip(payment?.sessionId);
+  if (!reference && !sessionId) return false;
+  const same = known => known && ((reference && known.reference === reference) || (sessionId && known.sessionId === sessionId));
+  if (order.receivedReference === reference || same(order.blockedPayment) || (order.laterPayments || []).some(same)) return false;
+  const method = payment?.method || order.method;
+  order.laterPayments = [...(order.laterPayments || []), {
+    method, reference, sessionId, amount: Number.isInteger(payment?.amount) ? payment.amount : null, receivedAt: payment?.receivedAt || now,
+  }];
+  log(JSON.stringify({ event: 'later_payment_refund_needed', orderId: order.id, courseId: order.course?.id, method, count: order.laterPayments.length }));
+  return true;
+}
+
+// Two orders can belong to one court order unless each names a different state.
+// An older paid copy with no recorded state counts for every state. Only the owner can settle which
+// court order it was for; the buyer's word alone never opens a second payment.
+function sameCourtOrder(a, b) {
+  const one = orderSnapshottedState(a), two = orderSnapshottedState(b);
+  return !one || !two || one === two;
+}
+
+// An order the buyer could still pay, whichever payment method it uses.
+export function stillPayable(order) {
+  if (!order || order.paid === true || order.refundNeeded === true || order.course?.demo === true) return false;
+  return order.method === 'zelle' ? order.cancelReason !== 'course_state_blocked' : !order.cancelReason && order.status !== 'cancelled';
+}
+
+// Unpaid orders a new request may continue: the same state first, then one that never named a state.
+// An unpaid order for another state is a different court order. It is never renamed.
+// orders: the ones this payment method can continue (none for PayPal, which always starts a new order).
+// payable: every order for this course the buyer could still pay, by any method. When several of them never
+// named a state there is no safe choice, so ambiguous is true: nothing is picked and nothing new is started.
+export function reusableOrders(orders, state, payable) {
+  const code = normalizeStateCode(state);
+  const same = code ? orders.filter(order => orderSnapshottedState(order) === code) : [];
+  if (same.length) return { orders: same, ambiguous: false };
+  const unnamed = list => list.filter(order => !orderSnapshottedState(order));
+  return unnamed(payable).length > 1 ? { orders: [], ambiguous: true } : { orders: unnamed(orders), ambiguous: false };
+}
+export const UNCLEAR_UNPAID_ORDERS = "You have more than one unpaid order for this course, and they don't show a state. Nothing new was charged. Email support@courtordered.me so we can sort them out before you pay.";
+
+// Another order that already gives this buyer the same course for the same court order state.
+// Two orders that name different states can be two court orders, so they are not duplicates.
+export function paidSibling(orders, order) {
+  if (!order?.user || !order.course?.id || order.course.demo === true) return null;
+  return Object.values(orders || {}).find(other => other && other.id !== order.id && other.paid === true &&
+    other.user === order.user && other.course?.id === order.course.id && sameCourtOrder(order, other)) || null;
+}
+
+// A second payment for a course the buyer already has never opens a second copy.
+// Keep its reference and flag it for staff to refund. Safe to call again.
+export function recordDuplicatePayment(order, payment, { now = new Date().toISOString(), log = console.error } = {}) {
+  const { changed } = recordBlockedPayment(order, { ...payment, cancelReason: DUPLICATE_PAYMENT_REASON }, now);
+  if (order?.refundNeeded === true) delete order.heldPayment;
+  if (changed) log(JSON.stringify({ event: 'duplicate_payment_refund_needed', orderId: order.id, courseId: order.course?.id, method: order.blockedPayment.method, amount: order.blockedPayment.amount }));
+  return changed;
+}
+
+// Once one order is paid, any other payment still waiting for the same course is a duplicate.
+export function flagWaitingDuplicates(orders, paid, options) {
+  let changed = false;
+  if (paid?.paid !== true) return changed;
+  for (const order of Object.values(orders || {})) {
+    if (!order?.heldPayment || order.paid === true || order.id === paid.id) continue;
+    if (order.user !== paid.user || order.course?.id !== paid.course?.id || !sameCourtOrder(order, paid)) continue;
+    if (recordDuplicatePayment(order, order.heldPayment, options)) changed = true;
+  }
+  return changed;
+}
+
+export function customerDuplicatePayment(order) {
+  return order?.paid !== true && order?.refundNeeded === true && order.cancelReason === DUPLICATE_PAYMENT_REASON;
 }
 
 export function unpaidSaleWithdrawn(order) {
@@ -242,6 +333,14 @@ export function cancelUnpaidWithdrawnOrders(orders, ids = withdrawnCourseIds, no
     const courseId = order?.course?.id;
     if (!isWithdrawnCourse(courseId) || !idSet.has(courseId) || order.paid === true) continue;
     if (order.refundNeeded === true || order.status === 'refund_needed') continue;
+    if (order.heldPayment) {
+      // Already paid for: this needs a refund, not a silent cancellation.
+      recordBlockedPayment(order, { ...order.heldPayment, cancelReason: WITHDRAWN_SALE_REASON }, now);
+      delete order.heldPayment;
+      logWithdrawnRefundNeeded(order);
+      counts.cancelled += 1;
+      continue;
+    }
     const checkout = order.method === 'stripe' && typeof order.checkout === 'string' && order.checkout ? order.checkout : null;
     if (order.status === 'cancelled' && order.cancelReason === WITHDRAWN_SALE_REASON) {
       counts.alreadyCancelled += 1;
@@ -282,7 +381,7 @@ export function zelleReferenceTaken(orders, orderId, reference) {
   if (!reference) return false;
   return Object.values(orders || {}).some(order => {
     if (!order || order.id === orderId || order.method !== 'zelle') return false;
-    if (order.paid !== true && order.refundNeeded !== true) return false;
-    return order.reference === reference || order.receivedReference === reference;
+    if (order.paid !== true && order.refundNeeded !== true && !order.heldPayment) return false;
+    return order.reference === reference || order.receivedReference === reference || (order.laterPayments || []).some(later => later.reference === reference);
   });
 }

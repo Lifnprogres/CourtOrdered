@@ -100,6 +100,40 @@ export function cancelledOrderNotice(state, locale = 'en') {
   return storeText(locale, CANCELLED_ORDER_NOTICE).replaceAll('{state}', name);
 }
 
+// What the checkout form says when the buyer already has a paid copy of this course.
+// Matches the server: a copy with no recorded state counts for every state, so support has to
+// check which court order it was for before the buyer can pay again.
+export function repeatPurchase(orders, courseId, state, locale = 'en') {
+  const copies = (orders || []).filter(order => order?.paid === true && !order.demo && order.courseId === courseId);
+  if (!copies.length) return null;
+  const chosen = normalizeStateCode(state);
+  const stateless = copies.find(order => !normalizeStateCode(order.courtOrderState));
+  const same = copies.find(order => chosen && normalizeStateCode(order.courtOrderState) === chosen);
+  const another = storeText(locale, 'If another state issued you a separate court order, choose that state to buy the course again.');
+  if (stateless && !same) {
+    if (!chosen) return { ownedId: stateless.id, lines: [storeText(locale, "You already have this course. You don't need to pay again."), another] };
+    return { ownedId: stateless.id, lines: [storeText(locale, "You already have this course, but that order doesn't show a state. If it was for your {state} court order, open it. You don't need to pay again.").replace('{state}', stateLabel(chosen, locale)),
+      storeText(locale, "If {state} issued you a separate court order, email support@courtordered.me first. Don't pay again until we reply.").replace('{state}', stateLabel(chosen, locale))] };
+  }
+  if (same) return { ownedId: same.id, lines: [storeText(locale, "You already have this course for {state}. You don't need to pay again.").replace('{state}', stateLabel(chosen, locale)), another] };
+  const names = new Intl.ListFormat(locale, { type: 'conjunction' }).format([...new Set(copies.map(order => stateLabel(order.courtOrderState, locale)))]);
+  const have = storeText(locale, 'You already have this course for {state}.').replace('{state}', names);
+  if (!chosen) return { ownedId: null, lines: [have, another] };
+  return { ownedId: null, lines: [have, storeText(locale, "Continue only if you have a separate court order from {state}. You'll pay again and get a separate course record and certificate.").replace('{state}', stateLabel(chosen, locale))] };
+}
+
+// An unpaid order for another state stays as it is. Tell the buyer, so they don't pay for it by mistake.
+export function otherUnpaidLine(orders, courseId, state, locale = 'en') {
+  const chosen = normalizeStateCode(state);
+  if (!chosen) return '';
+  const states = [...new Set((orders || []).filter(order => order && !order.paid && !order.demo && order.courseId === courseId &&
+    !order.courtStateNeeded && !order.duplicatePayment && !order.courseStateBlocked && !order.comingSoon)
+    .map(order => normalizeStateCode(order.courtOrderState)).filter(code => code && code !== chosen))];
+  if (!states.length) return '';
+  const names = new Intl.ListFormat(locale, { type: 'conjunction' }).format(states.map(code => stateLabel(code, locale)));
+  return storeText(locale, 'You also have an unpaid order for {state}. It stays separate. Pay for it only if you have a court order from there.').replace('{state}', names);
+}
+
 export function courseStateDecision(rules, courseId, state) {
   const code = normalizeStateCode(state);
   if (!code || typeof courseId !== 'string' || !courseId) return { blocked: false };

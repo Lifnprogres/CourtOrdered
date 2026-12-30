@@ -9,10 +9,10 @@ import { applyRevisionToMap, courseReviseImmediate, dropsLiveLessons, prepareCou
 import { googleAuthEnabled, googleRequestSkipsState, mountGoogleAuth } from './google-auth.mjs';
 import { checkoutCourseTitle, coursePriceCents } from './src/pricing.mjs';
 import { isSellable, orderCanIssue, regulatedDisplayLabel, regulatedTopicSet } from './src/eligibility.mjs';
-import { courseStateDecision, normalizeCounty, normalizeStateCode, parseCourtOrder, publicAvailability, suggestStateFromHeaders, writeCourseStateRule } from './src/course-state-gate.mjs';
-import { applyCourseStateBlock, customerComingSoon, customerCourseStateBlock, logCourseStateRefundNeeded, logWithdrawnRefundNeeded, paymentAccessDenied, paymentIntentReference, recordBlockedPayment, unpaidSaleWithdrawn, withdrawUnsellableOpenOrders, WITHDRAWN_SALE_REASON, zelleReferenceTaken } from './src/course-state-enforcement.mjs';
+import { blockedCourseLine, courseStateDecision, normalizeCounty, normalizeStateCode, parseCourtOrder, publicAvailability, suggestStateFromHeaders, writeCourseStateRule } from './src/course-state-gate.mjs';
+import { applyCourseStateBlock, customerComingSoon, customerCourseStateBlock, customerDuplicatePayment, flagWaitingDuplicates, holdStatelessPayment, keepLaterPayment, logCourseStateRefundNeeded, logWithdrawnRefundNeeded, paidSibling, paymentAccessDenied, paymentIntentReference, recordBlockedPayment, recordDuplicatePayment, reusableOrders, stillPayable, UNCLEAR_UNPAID_ORDERS, unpaidSaleWithdrawn, withdrawUnsellableOpenOrders, WITHDRAWN_SALE_REASON, zelleReferenceTaken } from './src/course-state-enforcement.mjs';
 import { isWithdrawnCourse } from './src/unsellable-courses.mjs';
-import { buildCertificate, publicCertificate, storedCaseNumber } from './src/certificate-public.mjs';
+import { buildCertificate, certificateDate, publicCertificate, storedCaseNumber } from './src/certificate-public.mjs';
 import { normalizeCaseNumber } from './src/case-number.mjs';
 import { prepareRefundUpload } from './refund-upload.mjs';
 import { completePasswordReset, issuePasswordReset, shouldExposeResetLink } from './password-reset.mjs';
@@ -27,7 +27,7 @@ import { observeApiDuration } from './identity-log.mjs';
 import { createClientErrorHandler } from './client-error.mjs';
 import { alertsConfigured, createErrorAlerter, errorAlertsEnabled, parseAlertRecipients, alertRecipientWarning, setErrorAlerter } from './error-alert.mjs';
 import { handleServerError, testServerError, withAlertFlag, withTestHooks } from './server-error.mjs';
-import { localeFromPath } from './src/site-routes.mjs';
+import { localeFromPath, siblingUrl } from './src/site-routes.mjs';
 import { maintenanceAssetPath, renderStatusPage, statusLocale } from './src/status-pages.mjs';
 import { catalogOutageEnabled, maintenanceEnabled, testHooksEnabled } from './src/runtime-flags.mjs';
 import { createCatalogCache } from './catalog-cache.mjs';
@@ -346,9 +346,18 @@ app.post('/api/order/:id/tick', async (req, res, next) => {
 });
 async function holdBlockedPayment(order, payment) {
   if (!order || order.paid === true) return false;
+  // Already flagged for a refund: it stays flagged, and a different payment is kept beside the first one.
+  if (order.refundNeeded === true) {
+    if (keepLaterPayment(order, payment)) save();
+    return true;
+  }
   const withdrawn = unpaidSaleWithdrawn(order);
   const rules = withdrawn ? [] : await storage.listCourseStateRules();
-  if (!withdrawn && !paymentAccessDenied(order, rules)) return false;
+  if (!withdrawn && !paymentAccessDenied(order, rules)) {
+    if (!paidSibling(db.orders, order)) return false;
+    if (recordDuplicatePayment(order, payment)) save();
+    return true;
+  }
   const recorded = recordBlockedPayment(order, withdrawn ? { ...payment, cancelReason: WITHDRAWN_SALE_REASON } : payment);
   if (recorded.changed) {
     save();
@@ -365,16 +374,19 @@ app.post('/api/webhook', async (req, res) => {
       const session = event.data.object;
       const order = db.orders[session.metadata?.order];
       if (order && order.method === 'stripe' && session.id === order.checkout && session.payment_status === 'paid' && session.amount_total === order.amount && session.currency === 'usd') {
-        const held = await holdBlockedPayment(order, {
+        const payment = {
           method: 'stripe',
           reference: paymentIntentReference(session),
           sessionId: session.id,
           amount: session.amount_total,
-        });
-        if (!held) {
-          if (!order.paid) await mailer.enqueue('payment', db.users[order.user]?.email);
+        };
+        const held = await holdBlockedPayment(order, payment);
+        if (!held && holdStatelessPayment(order, payment)) save();
+        else if (!held && !order.heldPayment) {
+          if (!order.paid) await mailer.enqueue('payment', db.users[order.user]?.email,undefined,order.locale);
           order.paid = true;
           order.paidAt ??= new Date().toISOString();
+          flagWaitingDuplicates(db.orders, order);
           save();
         }
       }
@@ -385,7 +397,7 @@ app.post('/api/webhook', async (req, res) => {
   }
 });app.use('/api',async(req,res,next)=>{if(originRejected(req,{base,demo,allowedOrigins}))return err(res,'Origin not allowed',403);const token=(req.headers.cookie||'').match(/(?:^|; )co=([a-f0-9]{64})(?:;|$)/)?.[1];req.token=token;if(readsWithoutState(req)||googleRequestSkipsState(req)){req.user=null;return next()}try{req.user=await storage.resolveUser(token);next()}catch(error){next(error)}});
 mountGoogleAuth(app, { base, storage, throttle });
-app.post('/api/register',throttle,async(req,res,next)=>{try{const {name,email,password}=req.body;const e=String(email||'').trim().toLowerCase();if(!String(name||'').trim()||!/^\S+@\S+\.\S+$/.test(e)||typeof password!=='string'||password.length<8||password.length>200)return err(res,'Name, valid email and password of 8–200 characters required');if(Object.values(db.users).some(u=>u.email===e))return err(res,'Account already exists');const salt=crypto.randomBytes(16).toString('hex'),u={id:uid(),name:String(name).trim().slice(0,120),email:e,salt,password:hash(password,salt),admin:false};db.users[u.id]=u;await mailer.enqueue('welcome',u.email);save();await issueLogin(req,res,u)}catch(error){if(!res.headersSent)next(error)}});const resetMessage = emailOn => emailOn
+app.post('/api/register',throttle,async(req,res,next)=>{try{const {name,email,password}=req.body;const e=String(email||'').trim().toLowerCase();if(!String(name||'').trim()||!/^\S+@\S+\.\S+$/.test(e)||typeof password!=='string'||password.length<8||password.length>200)return err(res,'Name, valid email and password of 8–200 characters required');if(Object.values(db.users).some(u=>u.email===e))return err(res,'Account already exists');const salt=crypto.randomBytes(16).toString('hex'),u={id:uid(),name:String(name).trim().slice(0,120),email:e,salt,password:hash(password,salt),admin:false};db.users[u.id]=u;await mailer.enqueue('welcome',u.email,undefined,req.body.locale);save();await issueLogin(req,res,u)}catch(error){if(!res.headersSent)next(error)}});const resetMessage = emailOn => emailOn
   ? 'If an account exists for that email, we sent password reset instructions. The link expires in one hour and can be used once.'
   : 'If an account exists for that email, password reset email is not configured on this server, so no message was sent. Contact support@courtordered.me if you need help signing in.';
 app.post('/api/password/forgot', throttle, (req, res) => {
@@ -396,11 +408,12 @@ app.post('/api/password/forgot', throttle, (req, res) => {
   const user = /^\S+@\S+\.\S+$/.test(email) ? Object.values(db.users).find(item => item.email === email) : null;
   if (!user) return res.json(response);
   const token = issuePasswordReset(db, user.id);
-  const resetUrl = base + '/reset-password?token=' + token;
+  const locale = req.body?.locale === 'es' ? 'es' : 'en';
+  const resetPath = siblingUrl('/reset-password', '?token=' + token, '', locale);
   save();
-  if (!emailOn && shouldExposeResetLink()) response.resetPath = '/reset-password?token=' + token;
+  if (!emailOn && shouldExposeResetLink()) response.resetPath = resetPath;
   res.json(response);
-  if (emailOn) void mailer.sendPasswordReset(user.email, resetUrl);
+  if (emailOn) void mailer.sendPasswordReset(user.email, base + resetPath, locale);
 });
 app.post('/api/password/reset', throttle, async (req, res, next) => {
   try {
@@ -459,12 +472,7 @@ function newOrderReference(orders) {
   throw new Error('Could not allocate a unique order reference');
 }
 
-async function enforceCourtOrder(req, res, courseId) {
-  const parsed = parseCourtOrder(req.body?.courtOrder);
-  if (!parsed.ok) {
-    err(res, 'court_order_state_required');
-    return null;
-  }
+async function rememberCourtOrder(req, parsed) {
   const user = db.users?.[req.user.id];
   // Keep the declaration when the course is blocked. The customer did state it,
   // and the catalog uses it to hide that course on the next view.
@@ -475,6 +483,15 @@ async function enforceCourtOrder(req, res, courseId) {
     save();
   }
   await storage.saveCourtOrderProfile(req.user.id, parsed);
+}
+
+async function enforceCourtOrder(req, res, courseId) {
+  const parsed = parseCourtOrder(req.body?.courtOrder);
+  if (!parsed.ok) {
+    err(res, 'court_order_state_required');
+    return null;
+  }
+  await rememberCourtOrder(req, parsed);
   const decision = courseStateDecision(await storage.listCourseStateRules(), courseId, parsed.state);
   if (decision.blocked) {
     err(res, 'course_state_blocked', 403);
@@ -497,7 +514,79 @@ app.get('/api/course-availability', async (req, res, next) => {
     next(error);
   }
 });
-app.post('/api/buy',async(req,res)=>{try{let courtOrder=null;const c=(await storage.coursesExternal()?await storage.readLiveCourse(req.body.id):db.courses[req.body.id]),method=req.body.method;if(!c||!sellable(c))return err(res,'Course not available for purchase');const existing=Object.values(db.orders).find(o=>o.user===req.user.id&&o.course.id===c.id&&o.paid);if(existing)return res.json({id:existing.id});if(!c.demo&&!['stripe','zelle','paypal'].includes(method))return err(res,'Choose a payment method');if(!c.demo&&method==='zelle'&&!zelleEnabled)return err(res,'Zelle not configured');if(!c.demo&&(req.body.acceptance?.confirmed!==true||!String(req.body.acceptance?.legalName||'').trim()||!String(req.body.acceptance?.city||'').trim()||!String(req.body.acceptance?.authority||'').trim()||!req.body.acceptance?.date||req.body.acceptance.date>new Date().toISOString().slice(0,10)))return err(res,'Confirm court acceptance before purchase');if(!c.demo&&method==='paypal'&&!paypal)return err(res,'PayPal not configured');if(!c.demo&&method==='stripe'&&!cardEnabled)return err(res,'Stripe not configured');let paymentEmail;
+// A card order has at most one open Stripe page. Return the open page, or close it before opening another.
+const openingCard=new Set();
+// These calls run while the store is locked, and other buyers wait at most 5 seconds for it.
+// Give one card or PayPal checkout 4 seconds in total, so a slow provider cannot refuse someone else.
+// The limit is enforced here as well as in the provider's client, whose own timeout can run over.
+const cardCallMs=1500,cardCheckoutMs=4000;
+async function beforeDeadline(call,ms){
+  if(ms<=0)throw new Error('Payment provider ran out of time');
+  let timer;
+  try{return await Promise.race([call({timeout:ms}),new Promise((_,no)=>{timer=setTimeout(()=>no(new Error('Payment provider ran out of time')),ms)})])}
+  finally{clearTimeout(timer)}
+}
+async function openCardCheckout(o,c,locale,changes={}){
+  if(openingCard.has(o.id))return{id:o.id};
+  openingCard.add(o.id);const started=Date.now(),left=()=>cardCheckoutMs-(Date.now()-started);
+  try{
+    const next={amount:o.amount,locale:locale==='es'?'es':'en',...changes};
+    if(o.checkout){
+      const page=await beforeDeadline(limit=>stripe.checkout.sessions.retrieve(o.checkout,{},limit),Math.min(cardCallMs,left()));
+      // A completed page means the payment notice is on its way. Never open a second page for it.
+      if(page.status!=='open'&&page.status!=='expired')return{id:o.id};
+      if(page.status==='open'){
+        if(page.url&&next.amount===o.amount&&next.locale===o.locale){Object.assign(o,next);save();return{url:page.url}}
+        try{await beforeDeadline(limit=>stripe.checkout.sessions.expire(o.checkout,{},limit),Math.min(cardCallMs,left()))}catch{return{id:o.id}}
+      }
+    }
+    Object.assign(o,next);
+    const page={mode:'payment',line_items:[{price_data:{currency:'usd',product_data:{name:checkoutCourseTitle(c,locale)},unit_amount:o.amount},quantity:1}],metadata:{order:o.id},success_url:stripeReturnUrls(base,locale,{orderId:o.id,courseId:c.id}).success_url,cancel_url:stripeReturnUrls(base,locale,{orderId:o.id,courseId:c.id}).cancel_url};
+    // Same order, same previous page, same content: Stripe returns the same page, even to another server or after a failed save.
+    const idempotencyKey=crypto.createHash('sha256').update(JSON.stringify([o.checkout||null,page])).digest('hex');
+    const s=await beforeDeadline(limit=>stripe.checkout.sessions.create(page,{idempotencyKey,...limit}),left());
+    o.checkout=s.id;save();return{url:s.url};
+  }finally{openingCard.delete(o.id)}
+}
+const unpaidCardOrder=o=>o.method==='stripe'&&!o.paid&&!o.cancelReason&&o.status!=='cancelled';
+const acceptanceRecord=(req,courtOrder)=>({legalName:String(req.body.acceptance.legalName).trim().slice(0,120),city:String(req.body.acceptance.city).trim().slice(0,120),state:courtOrder.state,authority:String(req.body.acceptance.authority).slice(0,200),date:String(req.body.acceptance.date).slice(0,10),confirmed:true,policy,recordedAt:new Date().toISOString()});
+// Without Postgres no row lock keeps two purchases by one buyer apart, so run them one after the other.
+const buying=new Map();
+const oneBuyAtATime=buy=>storage.middleware?buy:(req,res)=>{
+  const turn=(buying.get(req.user.id)||Promise.resolve()).then(()=>buy(req,res)).finally(()=>{if(buying.get(req.user.id)===turn)buying.delete(req.user.id)});
+  buying.set(req.user.id,turn);
+  return turn;
+};
+const acceptanceMissing=a=>a?.confirmed!==true||!String(a?.legalName||'').trim()||!String(a?.city||'').trim()||!String(a?.authority||'').trim()||!a?.date||a.date>new Date().toISOString().slice(0,10);
+// The money for this order is already here. Save the declared state, then open the course or flag the refund.
+// The course on the order is the one that was paid for, so this works even if that course has since left the catalog.
+async function finishPaidWaiting(req,res,order){
+  if(acceptanceMissing(req.body.acceptance))return err(res,'Confirm court acceptance before purchase');
+  const declared=parseCourtOrder(req.body?.courtOrder);
+  if(!declared.ok)return err(res,'court_order_state_required');
+  Object.assign(order,{courtOrderState:declared.state,courtOrderCounty:declared.county||null,acceptance:acceptanceRecord(req,declared)});
+  await rememberCourtOrder(req,declared);
+  // One rule check decides: open the course, or keep the payment and flag the refund.
+  if(!await holdBlockedPayment(order,order.heldPayment)){
+    await mailer.enqueue('payment',req.user.email,undefined,order.locale);
+    order.paid=true;order.paidAt=order.heldPayment.receivedAt;flagWaitingDuplicates(db.orders,order);
+  }
+  delete order.heldPayment;save();
+  return res.json({id:order.id});
+}
+app.post('/api/buy',oneBuyAtATime(async(req,res)=>{try{let courtOrder=null;
+const mine=Object.values(db.orders).filter(o=>o.user===req.user.id&&o.course.id===req.body.id);let paidWaiting=mine.find(o=>o.heldPayment);
+const named=parseCourtOrder(req.body.courtOrder);
+// The copy the buyer already has for the state named in this request. Without a state, any copy counts.
+const owned=paidSibling(db.orders,{user:req.user.id,course:{id:req.body.id},courtOrderState:named.ok?named.state:null});
+// Already has the course: the waiting payment is a second one. This works even if the course has left the catalog.
+// A waiting payment that names a different state belongs to another court order, so it is finished below instead.
+let flagged=false;if(paidWaiting){for(const copy of mine.filter(o=>o.paid))if(flagWaitingDuplicates(db.orders,copy))flagged=true;if(flagged)save();paidWaiting=mine.find(o=>o.heldPayment)}
+// A request that just flagged a payment never goes on to ask for another one.
+if(flagged&&!paidWaiting)return res.json({id:(owned||mine.find(o=>o.paid)).id});
+if(!paidWaiting&&owned&&mine.some(customerDuplicatePayment))return res.json({id:owned.id});
+if(paidWaiting)return await finishPaidWaiting(req,res,paidWaiting);
+const c=(await storage.coursesExternal()?await storage.readLiveCourse(req.body.id):db.courses[req.body.id]),method=req.body.method;if(!c||!sellable(c))return err(res,'Course not available for purchase');const existing=c.demo?mine.find(o=>o.paid):owned;if(existing)return res.json({id:existing.id});if(!c.demo&&!['stripe','zelle','paypal'].includes(method))return err(res,'Choose a payment method');if(!c.demo&&method==='zelle'&&!zelleEnabled)return err(res,'Zelle not configured');if(!c.demo&&acceptanceMissing(req.body.acceptance))return err(res,'Confirm court acceptance before purchase');if(!c.demo&&method==='paypal'&&!paypal)return err(res,'PayPal not configured');if(!c.demo&&method==='stripe'&&!cardEnabled)return err(res,'Stripe not configured');let paymentEmail;
 const queueZelleReceipt=async order=>{
   if(order.zelleRequestSentAt||order.zelleReceiptEmail===order.paymentEmail) return;
   order.paymentLocale=req.body.locale==='es'?'es':'en';
@@ -506,26 +595,40 @@ const queueZelleReceipt=async order=>{
     save();
   }
 };
+// Checked before any payment page, PayPal order or Zelle request, and across all three methods.
+const payable=mine.filter(stillPayable);
+const reuse=reusableOrders(method==='zelle'?payable.filter(o=>o.method==='zelle'):method==='stripe'?payable.filter(unpaidCardOrder):[],named.state,payable);
+if(!c.demo&&named.ok&&reuse.ambiguous)return err(res,UNCLEAR_UNPAID_ORDERS,409);
 if(!c.demo&&method==='zelle'){
   paymentEmail=String(req.body.acceptance?.paymentEmail??'').trim();
   if(paymentEmail.length>254||!/^\S+@\S+\.\S+$/.test(paymentEmail))return err(res,'Enter a valid email for the Zelle payment request');
-  const pending=Object.values(db.orders).find(o=>o.user===req.user.id&&o.course.id===c.id&&o.method==='zelle'&&!o.paid&&o.cancelReason!=='course_state_blocked');
+  const [pending]=reuse.orders;
   if(pending){
     courtOrder=await enforceCourtOrder(req,res,c.id);if(!courtOrder)return;
     pending.courtOrderState=courtOrder.state;pending.courtOrderCounty=courtOrder.county||null;
     if(pending.acceptance&&!String(pending.acceptance.state||'').trim())pending.acceptance.state=courtOrder.state;
     if(!pending.zelleRequestSentAt&&pending.paymentEmail!==paymentEmail)pending.paymentEmail=paymentEmail;
+    pending.locale=req.body.locale==='es'?'es':'en';
     save();
     await queueZelleReceipt(pending);
     return res.json({id:pending.id});
   }
-}if(!c.demo&&method==='zelle'&&!zelleCheckoutEnabled)return err(res,'Zelle not configured');if(!c.demo){courtOrder=await enforceCourtOrder(req,res,c.id);if(!courtOrder)return}const orderId=uid();const placed=await storage.placeOrderCourse(orderId,c);const o={id:orderId,user:req.user.id,course:placed.course,courseVersion:placed.version,amount:coursePriceCents(c,c.demo?'demo':method),method:c.demo?'demo':method,paid:c.demo,index:0,elapsed:0,last:0,acceptance:c.demo?null:{legalName:String(req.body.acceptance.legalName).trim().slice(0,120),city:String(req.body.acceptance.city).trim().slice(0,120),state:courtOrder.state,authority:String(req.body.acceptance.authority).slice(0,200),date:String(req.body.acceptance.date).slice(0,10),confirmed:true,policy,recordedAt:new Date().toISOString()},courtOrderState:courtOrder?.state||null,courtOrderCounty:courtOrder?.county||null,created:new Date().toISOString()};o.locale=req.body.locale==='es'?'es':'en';if(o.method==='zelle'){o.paymentCode=newOrderReference(db.orders);o.paymentEmail=paymentEmail;}db.orders[o.id]=o;save();if(o.method==='zelle')await queueZelleReceipt(o);if(o.method==='paypal'){
-  const session=await paypal.create(o,base,req.body.locale);
+}if(!c.demo&&method==='stripe'){
+  const open=reuse.orders.at(-1);
+  if(open){
+    courtOrder=await enforceCourtOrder(req,res,c.id);if(!courtOrder)return;
+    return res.json(await openCardCheckout(open,c,req.body.locale,{
+      amount:coursePriceCents(c,method),acceptance:acceptanceRecord(req,courtOrder),
+      courtOrderState:courtOrder.state,courtOrderCounty:courtOrder.county||null,
+    }));
+  }
+}if(!c.demo&&method==='zelle'&&!zelleCheckoutEnabled)return err(res,'Zelle not configured');if(!c.demo){courtOrder=await enforceCourtOrder(req,res,c.id);if(!courtOrder)return}const orderId=uid();const placed=await storage.placeOrderCourse(orderId,c);const o={id:orderId,user:req.user.id,course:placed.course,courseVersion:placed.version,amount:coursePriceCents(c,c.demo?'demo':method),method:c.demo?'demo':method,paid:c.demo,index:0,elapsed:0,last:0,acceptance:c.demo?null:acceptanceRecord(req,courtOrder),courtOrderState:courtOrder?.state||null,courtOrderCounty:courtOrder?.county||null,created:new Date().toISOString()};o.locale=req.body.locale==='es'?'es':'en';if(o.method==='zelle'){o.paymentCode=newOrderReference(db.orders);o.paymentEmail=paymentEmail;}db.orders[o.id]=o;save();if(o.method==='zelle')await queueZelleReceipt(o);if(o.method==='paypal'){
+  const session=await beforeDeadline(limit=>paypal.create(o,base,req.body.locale,limit),cardCheckoutMs);
   o.checkout=session.id;
   o.approvalUrl=session.url;
   save();
   return res.json({url:session.url});
-}if(o.method==='stripe'){const s=await stripe.checkout.sessions.create({mode:'payment',line_items:[{price_data:{currency:'usd',product_data:{name:checkoutCourseTitle(c,req.body.locale)},unit_amount:o.amount},quantity:1}],metadata:{order:o.id},success_url:stripeReturnUrls(base,req.body.locale,{orderId:o.id,courseId:c.id}).success_url,cancel_url:stripeReturnUrls(base,req.body.locale,{orderId:o.id,courseId:c.id}).cancel_url});o.checkout=s.id;save();return res.json({url:s.url})}res.json({id:o.id,zelle:o.method==='zelle'?process.env.ZELLE_RECIPIENT:null})}catch{err(res,'Payment setup failed',503)}});
+}if(o.method==='stripe')return res.json(await openCardCheckout(o,c,req.body.locale));res.json({id:o.id,zelle:o.method==='zelle'?process.env.ZELLE_RECIPIENT:null})}catch{err(res,'Payment setup failed',503)}}));
 const canIssue=o=>orderCanIssue(o,certificateOptions());
 function state(o, viewer) {
   const course = o.paid ? publicCourse(o.course) : { title: o.course.title, titleEs: o.course.titleEs, hours: o.course.hours, lessons: [] };
@@ -537,16 +640,22 @@ function state(o, viewer) {
       caseNumber: storedCaseNumber(o.caseNumber), completed: completed(o), course,
     };
   }
+  if (customerDuplicatePayment(o)) {
+    return {
+      id: o.id, reference: o.paymentCode ?? o.reference ?? o.id, paid: false, method: o.method, amount: o.amount, duplicatePayment: true,
+      index: o.index, elapsed: o.elapsed, required: required(o), completed: completed(o), course,
+    };
+  }
   if (customerComingSoon(o)) {
     return {
-      id: o.id, paid: false, method: o.method, comingSoon: true,
+      id: o.id, paid: false, method: o.method, comingSoon: true, paymentReceived: o.refundNeeded === true || undefined,
       index: o.index, elapsed: o.elapsed, required: required(o), cert: publicCertificate(o.cert),
       caseNumber: storedCaseNumber(o.caseNumber), completed: completed(o), course,
     };
   }
   return {
     id: o.id, reference: o.paymentCode ?? (!o.paid ? o.reference : undefined) ?? o.id, zelleRequestSentAt: o.zelleRequestSentAt,
-    paid: o.paid, method: o.method, amount: o.amount, approvalUrl: o.method === 'paypal' && !o.paid ? o.approvalUrl : undefined,
+    paid: o.paid, courtStateNeeded: Boolean(o.heldPayment) || undefined, method: o.method, amount: o.amount, approvalUrl: o.method === 'paypal' && !o.paid ? o.approvalUrl : undefined,
     refund: publicRefund(o.refund), index: o.index, elapsed: o.elapsed, required: required(o), cert: publicCertificate(o.cert),
     caseNumber: storedCaseNumber(o.caseNumber), completed: completed(o), course,
     paymentEmail: o.method === 'zelle' && !o.paid ? o.paymentEmail ?? (viewer ? viewer.email : db.users[o.user]?.email) : undefined,
@@ -562,7 +671,7 @@ const answers=req.body?.choices;
 const correct=lesson.quiz
   ? Array.isArray(answers)&&answers.length===lesson.quiz.length&&lesson.quiz.every((item,i)=>answers[i]===item.correct)
   : req.body?.choice===lesson.correct;
-if(!correct)return err(res,'Review the lesson and try again');o.index++;o.elapsed=0;o.lastActivity=Date.now();o.last=0;delete o.recordedTiming;if(completed(o)&&canIssue(o))o.cert=buildCertificate(o,{id:uid(),date:new Date().toISOString().slice(0,10),holderName:req.user.name});save();res.json(state(o))});app.post('/api/order/:id/case-number',caseThrottle,(req,res)=>{const parsed=normalizeCaseNumber(req.body?.caseNumber);if(!parsed.ok)return err(res,parsed.error);const o=req.order;if(!o.cert?.id)return err(res,'No certificate was issued for this enrollment.',404);if(parsed.value==null)delete o.caseNumber;else o.caseNumber=parsed.value;save();res.json({caseNumber:storedCaseNumber(o.caseNumber)})});
+if(!correct)return err(res,'Review the lesson and try again');o.index++;o.elapsed=0;o.lastActivity=Date.now();o.last=0;delete o.recordedTiming;if(completed(o)&&canIssue(o))o.cert=buildCertificate(o,{id:uid(),date:certificateDate(o.courtOrderState,new Date(),req.body?.timeZone),holderName:req.user.name});save();res.json(state(o))});app.post('/api/order/:id/case-number',caseThrottle,(req,res)=>{const parsed=normalizeCaseNumber(req.body?.caseNumber);if(!parsed.ok)return err(res,parsed.error);const o=req.order;if(!o.cert?.id)return err(res,'No certificate was issued for this enrollment.',404);if(parsed.value==null)delete o.caseNumber;else o.caseNumber=parsed.value;save();res.json({caseNumber:storedCaseNumber(o.caseNumber)})});
 app.get('/api/order/:id/feedback', (req, res) => {
   if (!req.order.paid || req.order.course.demo) return err(res, 'Course feedback is unavailable', 403);
   return res.json(req.order.feedback ?? {});
@@ -592,22 +701,53 @@ app.post('/api/order/:id/feedback', (req, res) => {
   save();
   return res.json(order.feedback);
 });
+app.post('/api/order/:id/card-checkout',async(req,res)=>{try{
+  const o=req.order;
+  const paid=o.paid?o:paidSibling(db.orders,o);
+  if(paid){if(flagWaitingDuplicates(db.orders,paid))save();if(!o.heldPayment)return res.json({id:paid.id})}
+  if(o.heldPayment)return res.status(403).json({error:'court_order_state_required',courseId:o.course.id});
+  if(!cardEnabled||!unpaidCardOrder(o))return err(res,'Payment unavailable for this order',409);
+  const c=await storage.coursesExternal()?await storage.readLiveCourse(o.course.id):db.courses[o.course.id];
+  if(!c||!sellable(c)||coursePriceCents(c,'stripe')!==o.amount)return err(res,'Course not available for purchase');
+  // Older orders can lack the court order state. Never reopen payment until the buyer declares it on the court form.
+  if(!normalizeStateCode(o.courtOrderState))return res.status(403).json({error:'court_order_state_required',courseId:c.id});
+  if(courseStateDecision(await storage.listCourseStateRules(),c.id,o.courtOrderState).blocked)return err(res,blockedCourseLine(o.courtOrderState,req.body?.locale==='es'?'es':'en'),403);
+  res.json(await openCardCheckout(o,c,req.body?.locale));
+}catch{err(res,'Payment setup failed',503)}});
+// Record a payment PayPal has completed: open the course, wait for the state, or flag the refund.
+async function settlePayPal(o,capture,email){
+  const payment={method:'paypal',reference:String(capture),amount:o.amount};
+  delete o.paypalUnconfirmedAt;
+  if(await holdBlockedPayment(o,payment)){save();return}
+  o.paypalCapture=capture;
+  if(holdStatelessPayment(o,payment)){save();return}
+  o.paid=true;
+  o.paidAt=new Date().toISOString();
+  flagWaitingDuplicates(db.orders,o);
+  save();
+  await mailer.enqueue('payment',email,undefined,o.locale);
+}
+// PayPal may have taken the money without telling us, and the buyer may never come back. Leave a note for staff.
+// This is saved on its own, after the request has let go of the store, so it never keeps other buyers waiting.
+function notePayPalUnconfirmed(id,checkout){
+  Promise.resolve(storage.change(state=>{
+    const o=state.orders?.[id];
+    if(!o||o.checkout!==checkout||o.paid||o.heldPayment||o.refundNeeded||o.paypalUnconfirmedAt)return false;
+    o.paypalUnconfirmedAt=new Date().toISOString();
+  })).catch(error=>console.error('PayPal note was not saved',{orderId:id,...apiErrorLogFields(error)}));
+}
 app.post('/api/order/:id/paypal-confirm',async(req,res)=>{
   const o=req.order;
   if(o.method!=='paypal'||!o.checkout||!paypal)return err(res,'PayPal checkout unavailable');
-  if(o.paid)return res.json(state(o));
+  if(o.paid||o.heldPayment)return res.json(state(o));
+  // Runs when the answer is sent, and also when the buyer closes the page while PayPal is still working.
+  const {id,checkout}=o;
+  res.once('close',()=>{if(!res.writableFinished||res.statusCode!==200)notePayPalUnconfirmed(id,checkout)});
   try {
-    const capture=await paypal.capture(o);
-    if(capture){
-      const held=await holdBlockedPayment(o,{method:'paypal',reference:String(capture),amount:o.amount});
-      if(!held){
-        o.paid=true;
-        o.paidAt=new Date().toISOString();
-        o.paypalCapture=capture;
-        save();
-        await mailer.enqueue('payment',req.user.email);
-      }
-    }
+    const capture=await beforeDeadline(limit=>paypal.capture(o,limit),cardCheckoutMs);
+    // The buyer left and Postgres has already closed this request. Nothing can be saved here; staff have the note.
+    if(res.destroyed&&storage.middleware)return;
+    if(capture)await settlePayPal(o,capture,req.user.email);
     res.json(state(o));
   }catch{err(res,'PayPal confirmation unavailable. Check payment status again.',503)}
 });
@@ -947,7 +1087,22 @@ app.post('/api/admin/zelle-request-sent',async(req,res,next)=>{
     if (!res.headersSent) next(error);
   }
 });
-app.post('/api/admin/confirm',async(req,res,next)=>{try{const o=db.orders[req.body.id];if(!zelleEnabled||!o||o.method!=='zelle'||o.paid||!String(req.body.reference||'').trim())return err(res,'Valid pending Zelle order and bank reference required');const ref=String(req.body.reference).trim().slice(0,200);if(zelleReferenceTaken(db.orders,o.id,ref))return err(res,'Bank reference already used',409);const held=await holdBlockedPayment(o,{method:'zelle',reference:ref,amount:o.amount});if(held)return res.json({ok:true,refundNeeded:true});o.paymentCode??=o.reference;o.paid=true;o.paidAt??=new Date().toISOString();o.reference=ref;o.confirmedBy=req.user.id;await mailer.enqueue('payment',db.users[o.user]?.email);save();res.json({ok:true})}catch(error){if(!res.headersSent)next(error)}});
+app.post('/api/admin/confirm',async(req,res,next)=>{try{const o=db.orders[req.body.id];if(!zelleEnabled||!o||o.method!=='zelle'||o.paid||o.heldPayment||!String(req.body.reference||'').trim())return err(res,'Valid pending Zelle order and bank reference required');const ref=String(req.body.reference).trim().slice(0,200);if(zelleReferenceTaken(db.orders,o.id,ref))return err(res,'Bank reference already used',409);const held=await holdBlockedPayment(o,{method:'zelle',reference:ref,amount:o.amount});if(held)return res.json({ok:true,refundNeeded:true});o.paymentCode??=o.reference;o.reference=ref;o.confirmedBy=req.user.id;if(holdStatelessPayment(o,{method:'zelle',reference:ref,amount:o.amount})){save();return res.json({ok:true,courtStateNeeded:true})}o.paid=true;o.paidAt??=new Date().toISOString();flagWaitingDuplicates(db.orders,o);await mailer.enqueue('payment',db.users[o.user]?.email,undefined,o.locale);save();res.json({ok:true})}catch(error){if(!res.headersSent)next(error)}});
+// Staff ask PayPal about a pending order. This never takes money: it only records a payment PayPal already completed.
+app.post('/api/admin/paypal-check',async(req,res)=>{
+  const o=Object.hasOwn(db.orders,String(req.body.id))?db.orders[req.body.id]:null;
+  if(!paypal||!o||o.method!=='paypal'||!o.checkout||o.paid||o.heldPayment||o.refundNeeded)return err(res,'Pending PayPal order required');
+  try{
+    const {capture,result}=await beforeDeadline(limit=>paypal.find(o,limit),cardCheckoutMs);
+    if(capture){
+      await settlePayPal(o,capture,db.users[o.user]?.email);
+      o.paypalCheckedBy=req.user.id;save();
+    }
+    // Ten minutes on, no charge can still be on its way, so the order goes back to an ordinary unpaid one.
+    else if(result==='not_paid'&&Date.now()-Date.parse(o.paypalUnconfirmedAt)>600000){delete o.paypalUnconfirmedAt;save()}
+    res.json({result:o.refundNeeded?'refund_needed':o.heldPayment?'court_state_needed':result});
+  }catch{err(res,'PayPal did not answer. Try again.',503)}
+});
 app.post('/api/admin/refund',(req,res)=>{const o=db.orders[req.body.id],reference=String(req.body.reference||'').trim();if(!o||o.refund?.status!=='requested'||!reference)return err(res,'Pending request and actual refund transaction reference required');o.refund={...o.refund,status:'refunded',reference:reference.slice(0,200),amount:o.amount,refundedAt:new Date().toISOString(),by:req.user.id};save();res.json({ok:true})});
 app.use('/api',(req,res)=>err(res,'API endpoint not found',404));
 app.use('/api', handleApiError);

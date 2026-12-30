@@ -1,5 +1,5 @@
 import { storeText } from '../../store-language.js';
-import { cancelledOrderNotice } from '../../course-state-gate.mjs';
+import { cancelledOrderNotice, stateLabel } from '../../course-state-gate.mjs';
 import { prepareRefundEvidence } from '../../prepare-refund-file.js';
 import { calendarDay, validateRefundReason, validateRejectionDate } from '../../refund-evidence.mjs';
 import { cycleDialogFocus, dialogFocusable } from '../../dialog-focus.js';
@@ -35,6 +35,11 @@ export function ClientPortal({
   const t = TRANSLATIONS[lang];
   const label = text => storeText(lang, text);
   const courseName = item => regulatedDisplayLabel((lang === 'es' && item.courseTitleEs) || item.courseTitle);
+  // Two copies of one course look the same without the state that issued each court order.
+  const courtStateLine = (item, Tag) => {
+    const name = item.status === 'course_state_blocked' ? '' : stateLabel(item.courtOrderState, lang);
+    return name ? <Tag className="court-state-line">{label('Court-order state')}: {name}</Tag> : null;
+  };
   const [statusFilter, setStatusFilter] = useState('all');
   const [certificateId, setCertificateId] = useState(null);
   const selectedCert = certificates.find(cert => cert.id === certificateId) ?? certificates[0];
@@ -237,14 +242,14 @@ export function ClientPortal({
         {activeTab === 'billing' && <section>
           <h1 className="page-title">{label('Billing information')}</h1>
           <p className="page-subtitle">{label('Review your course payments and open any pending checkout.')}</p>
-          {enrollments.some(item => !item.demo) ? <div className="table-wrap"><table className="data-table">
+          {enrollments.some(item => !item.demo) ? <div className="table-wrap"><table className="data-table stack-phone">
             <thead><tr><th>{label('Course')}</th><th>{label('Payment method')}</th><th>{label('Amount')}</th><th>{label('Payment Status')}</th><th>{label('Actions')}</th></tr></thead>
             <tbody>{enrollments.filter(item => !item.demo).map(item => <tr key={item.id}>
-              <td>{courseName(item)}</td>
-              <td>{item.method === 'zelle' ? 'Zelle' : item.method === 'stripe' ? 'Stripe' : item.method === 'paypal' ? 'PayPal' : label('Unavailable')}</td>
-              <td>{item.status === 'course_state_blocked' || item.status === 'coming_soon' ? '' : item.amountDue}</td>
-              <td>{item.status === 'course_state_blocked' ? <span className="course-state-block">{cancelledOrderNotice(item.courtOrderState, lang)}</span> : label(item.status === 'coming_soon' ? 'Coming soon' : item.refundStatus === 'refunded' ? 'Refunded' : item.refundStatus === 'requested' ? 'Refund requested' : item.status === 'pending_payment' ? 'Pending payment' : 'Paid')}</td>
-              <td>{item.status === 'pending_payment' && <button className="btn-secondary sm" onClick={() => onPayPending(item.id)}>{label('Open checkout')}</button>}</td>
+              <td data-label={label('Course')}>{courseName(item)}{courtStateLine(item, 'span')}</td>
+              <td data-label={label('Payment method')}>{item.method === 'zelle' ? 'Zelle' : item.method === 'stripe' ? 'Stripe' : item.method === 'paypal' ? 'PayPal' : label('Unavailable')}</td>
+              <td data-label={label('Amount')}>{item.status === 'course_state_blocked' || item.status === 'coming_soon' ? '' : item.amountDue}</td>
+              <td data-label={label('Payment Status')}>{item.status === 'course_state_blocked' ? <span className="course-state-block">{cancelledOrderNotice(item.courtOrderState, lang)}</span> : label(item.status === 'coming_soon' ? (item.paymentReceived ? 'Payment received, under review for a refund' : 'Coming soon') : item.status === 'duplicate_payment' ? 'Second payment under review' : item.refundStatus === 'refunded' ? 'Refunded' : item.refundStatus === 'requested' ? 'Refund requested' : item.courtStateNeeded ? 'Payment received' : item.status === 'pending_payment' ? 'Pending payment' : 'Paid')}</td>
+              <td data-label={label('Actions')}>{item.status === 'pending_payment' && <button className="btn-secondary sm" onClick={() => onPayPending(item.id)}>{label(item.courtStateNeeded ? 'Choose court order state' : 'Open checkout')}</button>}</td>
             </tr>)}</tbody>
           </table></div> : <p>{label('No course payments yet.')}</p>}
         </section>}
@@ -289,14 +294,16 @@ export function ClientPortal({
                           {label(regulatedDisplayLabel(item.category))}
                         </span>
                         {item.status === 'in_progress' && <span className="badge badge-teal">{t.inProgress}</span>}
-                        {item.status === 'pending_payment' && <span className="badge badge-slate">{label('Awaiting payment')}</span>}
-                        {item.status === 'coming_soon' && <span className="badge badge-slate">{label('Coming soon')}</span>}
+                        {item.status === 'pending_payment' && <span className="badge badge-slate">{label(item.courtStateNeeded ? 'Payment received' : 'Awaiting payment')}</span>}
+                        {item.status === 'coming_soon' && <span className={item.paymentReceived ? 'badge badge-amber' : 'badge badge-slate'}>{label(item.paymentReceived ? 'Payment received' : 'Coming soon')}</span>}
+                        {item.status === 'duplicate_payment' && <span className="badge badge-slate">{label('Second payment under review')}</span>}
                         {item.status === 'completed' && <span className="badge badge-green">{t.completed}</span>}
                       </div>
 
                       <h2 style={{ fontSize: 20, fontWeight: 800, marginBottom: 6 }}>{courseName(item)}</h2>
                       <div style={{ fontSize: 14, color: 'var(--slate-500)', marginBottom: 14 }}>
                         {t.purchasedHours}: <strong style={{ color: 'var(--navy)' }}>{item.purchasedHours} {lang === 'es' ? (item.purchasedHours === 1 ? 'hora' : 'horas') : 'Hours'}</strong>
+                        {courtStateLine(item, 'div')}
                       </div>
 
                       {item.status === 'in_progress' && (
@@ -318,8 +325,14 @@ export function ClientPortal({
 
                       {item.status === 'pending_payment' && (
                         <div style={{ background: 'var(--amber-bg)', color: 'var(--amber)', padding: '10px 14px', borderRadius: 10, fontSize: 13, fontWeight: 600 }}>
-                          {label('Balance due ({amount}) before lesson access unlocks.').replace('{amount}', () => item.amountDue)}
+                          {item.courtStateNeeded ? label("We received your payment. You won't be charged again. Tell us which state issued your court order to open your course.") : label('Balance due ({amount}) before lesson access unlocks.').replace('{amount}', () => item.amountDue)}
                         </div>
+                      )}
+                      {item.paymentReceived && (
+                        <p role="status" style={{ fontSize: 14 }}>{label("We received your payment, but this course isn't available. Our team will review it for a refund. You don't need to pay again.")}</p>
+                      )}
+                      {item.status === 'duplicate_payment' && (
+                        <p role="status" style={{ fontSize: 14 }}>{label("We received a second payment for a course you already have. Our team will review it for a refund. You don't need to pay again.")}</p>
                       )}
                       {item.status === 'course_state_blocked' && (
                         <p className="course-state-block" role="status">{cancelledOrderNotice(item.courtOrderState, lang)}</p>
@@ -340,7 +353,7 @@ export function ClientPortal({
                       )}
                       {item.status === 'pending_payment' && (
                         <button className="btn-navy" onClick={() => onPayPending(item.id)}>
-                          {label('Check payment status')}
+                          {label(item.courtStateNeeded ? 'Choose court order state' : item.method === 'stripe' ? 'Payment options' : 'Check payment status')}
                         </button>
                       )}
                       {item.status === 'completed' && (

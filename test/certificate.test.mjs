@@ -302,3 +302,30 @@ test('only the certificate owner can save a case number, and verify omits it', a
     server.stop();
   }
 });
+
+test('certificates use the calendar day of the court order state, not the UTC day', async () => {
+  const { certificateDate } = await import('../src/certificate-public.mjs');
+  const evening = new Date('2026-12-22T01:30:00Z');
+  for (const state of ['FL', 'TX', 'AZ', 'CA', 'HI', null]) assert.equal(certificateDate(state, evening), '2026-12-21');
+  assert.equal(certificateDate('NY', new Date('2026-07-05T03:30:00Z')), '2026-07-04');
+  assert.equal(certificateDate('FL', new Date('2026-12-22T05:30:00Z')), '2026-12-22');
+  assert.equal(certificateDate(' fl ', evening), '2026-12-21');
+});
+
+test('in a state with two time zones the student zone picks the day, and only between that state\'s days', async () => {
+  const { certificateDate } = await import('../src/certificate-public.mjs');
+  const { US_STATES } = await import('../src/course-state-gate.mjs');
+  for (const [state, instant, zone] of [
+    ['FL', '2026-12-22T05:30:00Z', 'America/Chicago'],
+    ['ID', '2026-12-22T07:30:00Z', 'America/Los_Angeles'],
+    ['TX', '2026-12-22T06:30:00Z', 'America/Denver'],
+    ['TN', '2026-12-22T05:30:00Z', 'America/Chicago'],
+    ['OR', '2026-12-22T07:30:00Z', 'America/Los_Angeles'],
+  ]) assert.equal(certificateDate(state, new Date(instant), zone), '2026-12-21', state);
+  assert.equal(certificateDate('ID', new Date('2026-12-22T07:30:00Z'), 'America/Boise'), '2026-12-22');
+  const noon = new Date('2026-12-21T17:00:00Z');
+  for (const zone of ['Pacific/Kiritimati', 'Not/AZone', '', 7, {}, null, 'x'.repeat(500)]) {
+    for (const { code } of US_STATES) assert.equal(certificateDate(code, noon, zone), '2026-12-21');
+  }
+  assert.equal(certificateDate('CA', new Date('2026-12-22T07:30:00Z'), 'America/New_York'), '2026-12-21');
+});

@@ -7,6 +7,10 @@ const messages = {
   support: ['You have a support reply', 'Sign in to CourtOrdered.me to read your reply.'],
   payment: ['Your enrollment is ready', 'Your payment was confirmed. Sign in to CourtOrdered.me to open your course.'],
 };
+const spanishMessages = {
+  welcome: ['Te damos la bienvenida a CourtOrdered.me', 'Tu cuenta está lista. Inicia sesión para ver los cursos y administrar tu cuenta.'],
+  payment: ['Tu inscripción está lista', 'Confirmamos tu pago. Inicia sesión en CourtOrdered.me para abrir tu curso.'],
+};
 const retryWindowMs = 12 * 60 * 60 * 1000;
 
 function escapeHtml(value) {
@@ -18,24 +22,36 @@ function emailButton(url, label) {
   return '<p><a href="' + escapeHtml(url.href) + '" style="display:inline-block;padding:12px 20px;background:#0b666a;color:#ffffff;border-radius:8px;font-weight:bold;text-decoration:none">' + escapeHtml(label) + '</a></p>';
 }
 
-function passwordResetMessage(url) {
+function passwordResetMessage(url, locale) {
   const link = new URL(url);
-  const text = 'Use this link to choose a new CourtOrdered.me password. It expires in one hour and works once.\n\n' + link.href + '\n\nIf you did not request this, you can ignore this email.';
+  const [subject, message, label, ignore] = locale === 'es' ? [
+    'Restablece tu contraseña de CourtOrdered.me',
+    'Usa este enlace para elegir una contraseña nueva de CourtOrdered.me. Vence en una hora y se usa una sola vez.',
+    'Elegir una contraseña nueva',
+    'Si no lo solicitaste, puedes ignorar este correo.',
+  ] : [
+    'Reset your CourtOrdered.me password',
+    'Use this link to choose a new CourtOrdered.me password. It expires in one hour and works once.',
+    'Choose a new password',
+    'If you did not request this, you can ignore this email.',
+  ];
   return {
-    subject: 'Reset your CourtOrdered.me password',
-    text,
-    html: '<p>Use this link to choose a new CourtOrdered.me password. It expires in one hour and works once.</p>' + emailButton(link, 'Choose a new password') + '<p>If you did not request this, you can ignore this email.</p>',
+    subject,
+    text: message + '\n\n' + link.href + '\n\n' + ignore,
+    html: '<p>' + escapeHtml(message) + '</p>' + emailButton(link, label) + '<p>' + escapeHtml(ignore) + '</p>',
   };
 }
 
-function enrollmentReady(base) {
-  const [subject, message] = messages.payment;
-  const url = new URL('/', base);
+function enrollmentReady(base, locale) {
+  const spanish = locale === 'es';
+  const [subject, message] = (spanish ? spanishMessages : messages).payment;
+  const label = spanish ? 'Abrir Mis clases' : 'Open My Classes';
+  const url = new URL(spanish ? '/es/' : '/', base);
   url.searchParams.set('library', '1');
   return {
     subject,
-    text: message + '\n\nOpen My Classes: ' + url.href,
-    html: '<p>' + escapeHtml(message) + '</p>' + emailButton(url, 'Open My Classes')
+    text: message + '\n\n' + label + ': ' + url.href,
+    html: '<p>' + escapeHtml(message) + '</p>' + emailButton(url, label)
   };
 }
 
@@ -47,7 +63,7 @@ function zelleMessage(kind, order, base, recipient) {
   }).format(order.amount / 100);
   const reference = order.paymentCode ?? order.id;
   const sent = kind === 'zelleRequestSent';
-  const url = new URL('/', base);
+  const url = new URL(spanish ? '/es/' : '/', base);
   url.searchParams.set('order', order.id);
   const subject = spanish
     ? (sent ? 'Tu solicitud de pago por Zelle · CourtOrdered.me' : 'Recibimos tu pedido por Zelle · CourtOrdered.me')
@@ -104,15 +120,16 @@ export function configureEmail(storage, base = 'https://courtordered.me') {
     throw new Error('Automated email requires the PostgreSQL email outbox');
   }
 
-  async function enqueue(kind, to, order) {
+  async function enqueue(kind, to, order, locale = 'en') {
     if (!to) return false;
     const id = randomUUID();
     const recipient = process.env.ZELLE_RECIPIENT?.trim();
     if (kind === 'passwordReset') return false;
     if (order && !recipient) return false;
+    const plain = (locale === 'es' && spanishMessages[kind]) || messages[kind];
     const content = order
       ? zelleMessage(kind, order, base, recipient)
-      : kind === 'payment' ? enrollmentReady(base) : { subject: messages[kind][0], text: messages[kind][1] };
+      : kind === 'payment' ? enrollmentReady(base, locale) : { subject: plain[0], text: plain[1] };
     await storage.enqueueEmail({ id, from, to, ...content, attempts: 0, next: Date.now() });
     return true;
   }
@@ -159,9 +176,9 @@ export function configureEmail(storage, base = 'https://courtordered.me') {
     }
   }
 
-  async function sendPasswordReset(to, resetUrl) {
+  async function sendPasswordReset(to, resetUrl, locale = 'en') {
     if (!to || typeof resetUrl !== 'string' || !resetUrl.startsWith(base)) return false;
-    const content = passwordResetMessage(resetUrl);
+    const content = passwordResetMessage(resetUrl, locale);
     try {
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',

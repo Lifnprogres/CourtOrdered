@@ -1,6 +1,8 @@
 import { checkoutCourseTitle } from './src/pricing.mjs';
 import { paypalReturnUrls } from './src/storefront-return.mjs';
 
+const captureMs = 1500;
+
 export function configurePayPal(env) {
   const client = env.PAYPAL_CLIENT_ID?.trim();
   const secret = env.PAYPAL_CLIENT_SECRET?.trim();
@@ -12,29 +14,52 @@ export function configurePayPal(env) {
   const approvalHost = sandbox ? 'www.sandbox.paypal.com' : 'www.paypal.com';
   const credentials = Buffer.from(client + ':' + secret).toString('base64');
 
-  async function request(path, options = {}) {
-    const response = await fetch(api + path, { ...options, signal: AbortSignal.timeout(7000) });
+  // Every call in one checkout shares the caller's time limit, and no single call runs over 7 seconds.
+  const clock = (timeout = Infinity) => {
+    const end = Date.now() + timeout;
+    return () => end - Date.now();
+  };
+
+  async function request(left, path, options = {}) {
+    const ms = Math.min(7000, Math.floor(left()));
+    if (ms <= 0) throw new Error('PayPal ran out of time');
+    const response = await fetch(api + path, { ...options, signal: AbortSignal.timeout(ms) });
     const data = await response.json();
-    if (!response.ok) throw new Error('PayPal request failed');
+    if (response.status === 401) saved = null;
+    if (!response.ok) throw Object.assign(new Error('PayPal request failed'), { status: response.status });
     return data;
   }
 
-  async function token() {
-    const data = await request('/v1/oauth2/token', {
+  // Reuse the sign-in PayPal issued until a minute before it expires.
+  let saved = null;
+  async function token(left) {
+    if (saved && Date.now() < saved.until) return saved.access;
+    saved = null;
+    const data = await request(left, '/v1/oauth2/token', {
       method: 'POST',
       headers: { Authorization: 'Basic ' + credentials, 'Content-Type': 'application/x-www-form-urlencoded' },
       body: 'grant_type=client_credentials'
     });
+    const seconds = Number(data.expires_in);
+    if (seconds > 60) saved = { access: data.access_token, until: Date.now() + (seconds - 60) * 1000 };
     return data.access_token;
   }
 
   const value = amount => (amount / 100).toFixed(2);
 
+  function completedCapture(order, data) {
+    const unit = data.purchase_units?.find(unit => unit.reference_id === order.id);
+    const capture = unit?.payments?.captures?.find(capture => capture.status === 'COMPLETED' &&
+      capture.amount?.currency_code === 'USD' && capture.amount.value === value(order.amount));
+    return data.id === order.checkout && data.status === 'COMPLETED' ? capture?.id ?? null : null;
+  }
+
   return {
-    async create(order, base, locale) {
-      const access = await token();
+    async create(order, base, locale, { timeout } = {}) {
+      const left = clock(timeout);
+      const access = await token(left);
       const amount = { currency_code: 'USD', value: value(order.amount) };
-      const data = await request('/v2/checkout/orders', {
+      const data = await request(left, '/v2/checkout/orders', {
         method: 'POST',
         headers: {
           Authorization: 'Bearer ' + access,
@@ -63,12 +88,16 @@ export function configurePayPal(env) {
       return { id: data.id, url: approval.href };
     },
 
-    async capture(order) {
-      const authorization = { Authorization: 'Bearer ' + await token() };
+    async capture(order, { timeout } = {}) {
+      const left = clock(timeout);
+      const authorization = { Authorization: 'Bearer ' + await token(left) };
       const path = '/v2/checkout/orders/' + encodeURIComponent(order.checkout);
-      const current = await request(path, { headers: authorization });
+      const current = await request(left, path, { headers: authorization });
       if (current.status !== 'APPROVED' && current.status !== 'COMPLETED') return null;
-      const data = current.status === 'COMPLETED' ? current : await request(path + '/capture', {
+      // Do not start taking the money unless there is time to hear the answer. Nothing is lost: the next check
+      // starts again, and a payment PayPal finished after we stopped waiting is found by the status call above.
+      if (current.status === 'APPROVED' && left() < captureMs) throw new Error('PayPal ran out of time');
+      const data = current.status === 'COMPLETED' ? current : await request(left, path + '/capture', {
         method: 'POST',
         headers: {
           ...authorization,
@@ -77,10 +106,21 @@ export function configurePayPal(env) {
         },
         body: '{}'
       });
-      const unit = data.purchase_units?.find(unit => unit.reference_id === order.id);
-      const capture = unit?.payments?.captures?.find(capture => capture.status === 'COMPLETED' &&
-        capture.amount?.currency_code === 'USD' && capture.amount.value === value(order.amount));
-      return data.id === order.checkout && data.status === 'COMPLETED' ? capture?.id ?? null : null;
+      return completedCapture(order, data);
+    },
+
+    // Staff look up a payment without ever taking one. This only reads.
+    async find(order, { timeout } = {}) {
+      const left = clock(timeout);
+      const authorization = { Authorization: 'Bearer ' + await token(left) };
+      try {
+        const data = await request(left, '/v2/checkout/orders/' + encodeURIComponent(order.checkout), { headers: authorization });
+        const capture = completedCapture(order, data);
+        return { capture, result: capture ? 'paid' : data.status === 'COMPLETED' ? 'mismatch' : 'not_paid' };
+      } catch (error) {
+        if (error.status === 404) return { capture: null, result: 'not_found' };
+        throw error;
+      }
     }
   };
 }

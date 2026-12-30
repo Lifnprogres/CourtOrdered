@@ -1,6 +1,6 @@
 import { creditRecordedListening } from './recorded-timing.mjs';
 import { publicCertificate, storedCaseNumber } from './src/certificate-public.mjs';
-import { customerComingSoon, customerCourseStateBlock } from './src/course-state-enforcement.mjs';
+import { customerComingSoon, customerCourseStateBlock, customerDuplicatePayment, orderSnapshottedState } from './src/course-state-enforcement.mjs';
 import { regulatedDisplayLabel } from './src/eligibility.mjs';
 
 export function publicRefund(refund) {
@@ -22,8 +22,11 @@ export function publicOrderSummary(order) {
   const required = lessonRequiredSeconds(order);
   const block = customerCourseStateBlock(order);
   const comingSoon = !block && customerComingSoon(order);
+  const courtOrderState = order.course.demo || comingSoon ? null : orderSnapshottedState(order);
   return {
     id: order.id,
+    courseId: order.course.id,
+    ...(courtOrderState ? { courtOrderState } : {}),
     title: regulatedDisplayLabel(order.course.title),
     hours: order.course.hours,
     category: regulatedDisplayLabel(order.course.category),
@@ -31,8 +34,10 @@ export function publicOrderSummary(order) {
     progress: orderCompleted(order) ? 100 : Math.min(99, Math.floor(100 * (order.index + (order.elapsed / (required || 1))) / lessons.length)),
     paid: order.paid,
     method: order.method,
+    ...(order.heldPayment ? { courtStateNeeded: true } : {}),
+    ...(customerDuplicatePayment(order) ? { duplicatePayment: true } : {}),
     ...(block ? { courseStateBlocked: true, courtOrderState: block.courtOrderState } : {}),
-    ...(comingSoon ? { comingSoon: true } : {}),
+    ...(comingSoon ? { comingSoon: true, ...(order.refundNeeded === true ? { paymentReceived: true } : {}) } : {}),
     amount: block || comingSoon ? undefined : order.amount,
     totalLessons: lessons.length,
     completedLessons: order.index,

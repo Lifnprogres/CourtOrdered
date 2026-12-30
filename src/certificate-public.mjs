@@ -1,4 +1,5 @@
 import catalog from './catalog.json' with { type: 'json' };
+import { normalizeStateCode } from './course-state-gate.mjs';
 import { localizeCourseTitle, spanishLessonTitleForSlug } from './lesson-language.mjs';
 import { slugify } from './site-routes.mjs';
 import { storeText } from './store-language.js';
@@ -51,6 +52,34 @@ export function publicCertificate(cert) {
   if (typeof cert.titleEs === 'string' && cert.titleEs) safe.titleEs = cert.titleEs;
   if (cert.language === 'es' || cert.language === 'en') safe.language = cert.language;
   return safe;
+}
+
+// Every time zone in use in each state, main one first. States not listed use Eastern only.
+const ET = 'America/New_York', CT = 'America/Chicago', MT = 'America/Denver', PT = 'America/Los_Angeles';
+const stateZones = {
+  AK: ['America/Anchorage', 'America/Adak'], AZ: ['America/Phoenix', MT], HI: ['Pacific/Honolulu'],
+  FL: [ET, CT], IN: [ET, CT], KY: [ET, CT], MI: [ET, CT], TN: [CT, ET],
+  KS: [CT, MT], NE: [CT, MT], ND: [CT, MT], SD: [CT, MT], TX: [CT, MT],
+  ID: [MT, PT], OR: [PT, MT], NV: [PT, MT],
+  AL: [CT], AR: [CT], IL: [CT], IA: [CT], LA: [CT], MN: [CT], MS: [CT], MO: [CT], OK: [CT], WI: [CT],
+  CO: [MT], MT: [MT], NM: [MT], UT: [MT], WY: [MT], CA: [PT], WA: [PT],
+};
+
+function dayIn(timeZone, now) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  } catch {
+    return null;
+  }
+}
+
+// The calendar day in the state that issued the court order, not the UTC day.
+// In a state with two time zones, the student's own zone picks between that state's
+// two days. It can never produce a day that is not current somewhere in the state.
+export function certificateDate(state, now = new Date(), studentZone = null) {
+  const days = (stateZones[normalizeStateCode(state)] || [ET]).map(zone => dayIn(zone, now));
+  const studentDay = typeof studentZone === 'string' && studentZone.length <= 64 ? dayIn(studentZone, now) : null;
+  return days.includes(studentDay) ? studentDay : days[0];
 }
 
 export function buildCertificate(order, { id, date, holderName }) {

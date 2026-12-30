@@ -294,7 +294,12 @@ test('policy pages, refund uploads, and password reset work over HTTP', async ()
     assert.equal(unknown.data.message, known.data.message);
     assert.equal(unknown.data.resetPath, undefined);
     assert.match(known.data.resetPath, /^\/reset-password\?token=[a-f0-9]{64}$/);
-    const token = new URL('http://localhost' + known.data.resetPath).searchParams.get('token');
+    const spanish = await jsonRequest(base + '/api/password/forgot', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'ada@example.com', locale: 'es' }),
+    });
+    assert.equal(spanish.data.message, known.data.message);
+    assert.match(spanish.data.resetPath, /^\/es\/restablecer-contrasena\?token=[a-f0-9]{64}$/);
+    const token = new URL('http://localhost' + spanish.data.resetPath).searchParams.get('token');
     const persisted = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
     assert.equal(JSON.stringify(persisted).includes(token), false);
     assert.equal(persisted.emailOutbox, undefined);
@@ -463,8 +468,21 @@ test('new Zelle checkout stays off until ENABLE_ZELLE_CHECKOUT is true', async (
       body: JSON.stringify({ id: 'pending-zelle', reference: 'bank-ref-1' }),
     });
     assert.equal(confirmed.response.status, 200, confirmed.data.error);
+    // This older order has no court order state. The payment is kept and the course opens once the buyer declares it.
+    assert.equal(confirmed.data.courtStateNeeded, true);
+    const waiting = JSON.parse(fs.readFileSync(dataFile, 'utf8')).orders['pending-zelle'];
+    assert.equal(waiting.paid, false);
+    assert.equal(waiting.heldPayment.reference, 'bank-ref-1');
+    const declared = await jsonRequest(base + '/api/buy', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: 'co=' + buyerSession },
+      body: JSON.stringify({ id: 'anger-legacy', method: 'zelle', acceptance, courtOrder: { state: 'TX' } }),
+    });
+    assert.equal(declared.response.status, 200, declared.data.error);
+    assert.equal(declared.data.id, 'pending-zelle');
     const stored = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
     assert.equal(stored.orders['pending-zelle'].paid, true);
+    assert.equal(stored.orders['pending-zelle'].reference, 'bank-ref-1');
+    assert.equal(stored.orders['pending-zelle'].heldPayment, undefined);
     assert.equal(stored.orders['pending-zelle'].amount, 360);
   } finally {
     server.stop();

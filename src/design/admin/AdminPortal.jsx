@@ -10,6 +10,13 @@ import { CourseStateAdmin } from '../../CourseStateAdmin.jsx';
 import { AdminOrderState } from '../../admin-order-state.mjs';
 import { regulatedDisplayLabel } from '../../eligibility.mjs';
 
+const paypalNotes = {
+  not_paid: 'PayPal shows no completed payment for this order.',
+  mismatch: 'PayPal shows a payment that does not match this order. Look up the PayPal order in your PayPal account.',
+  not_found: 'PayPal no longer has this order. Look it up in your PayPal account before you close it.',
+  failed: 'PayPal did not answer. Try again.',
+};
+
 export function AdminPortal({
   lang,
   onChangeLang,
@@ -25,6 +32,7 @@ export function AdminPortal({
   orders,
   fetchReport,
   onConfirmPayment,
+  onCheckPayPal,
   onMarkZelleRequestSent,
   onRecordRefund,
   onViewRefundEvidence,
@@ -43,6 +51,19 @@ export function AdminPortal({
   const [report, setReport] = useState(null);
   const [reportError, setReportError] = useState(false);
   const [reportRevision, setReportRevision] = useState(0);
+
+  // What PayPal last said about each pending order
+  const [paypalChecks, setPaypalChecks] = useState({});
+  async function checkPayPal(id) {
+    setPaypalChecks(current => ({ ...current, [id]: 'checking' }));
+    const answer = await onCheckPayPal(id);
+    setPaypalChecks(current => ({ ...current, [id]: answer?.result || 'failed' }));
+  }
+  const paypalCheck = order => order.paypalOrder && !order.refundNeeded && !order.courtStateNeeded && <>
+    <p>{label('PayPal order')} <code>{order.paypalOrder}</code></p>
+    <button className="btn-secondary sm" disabled={paypalChecks[order.id] === 'checking'} onClick={() => checkPayPal(order.id)}>{label(paypalChecks[order.id] === 'checking' ? 'Checking payment…' : 'Check with PayPal')}</button>
+    {paypalNotes[paypalChecks[order.id]] && <p role="status">{label(paypalNotes[paypalChecks[order.id]])}</p>}
+  </>;
 
   // Dashboard filters
   const [dateRange, setDateRange] = useState('30d');
@@ -404,7 +425,19 @@ export function AdminPortal({
                   {orders.filter(order => !order.demo && order.refundNeeded).map(order => <li key={order.id}>
                     <span className="badge badge-red">{label('Refund needed')}</span>
                     {' '}{regulatedDisplayLabel(order.title)} · {money(order.amount)}
+                    {order.duplicatePayment ? <> · {label('Second payment for the same course')}</> : null}
                     {order.receivedReference ? <> · <code>{order.receivedReference}</code></> : null}
+                    {(order.laterReferences || []).map(reference => <span key={reference}> · {label('Another payment')} <code>{reference}</code></span>)}
+                  </li>)}
+                </ul>
+              </section>}
+              {orders.some(order => !order.demo && order.paymentUnconfirmed) && <section aria-label={label('PayPal payments to check')}>
+                <h2 className="section-title">{label('PayPal payments to check')}</h2>
+                <p>{label('PayPal did not confirm these payments in time. The buyer may have paid. Checking never charges the buyer.')}</p>
+                <ul>
+                  {orders.filter(order => !order.demo && order.paymentUnconfirmed).map(order => <li key={order.id}>
+                    <strong>{order.name}</strong> · {regulatedDisplayLabel(order.title)} · {money(order.amount)}
+                    {paypalCheck(order)}
                   </li>)}
                 </ul>
               </section>}
@@ -426,16 +459,21 @@ export function AdminPortal({
                       <td>{regulatedDisplayLabel(order.title)}</td><td>{order.hours}h</td>
                       <td>{order.refundNeeded
                           ? <span className="badge badge-red">{label('Refund needed')} · {money(order.amount)}</span>
+                          : order.courtStateNeeded
+                            ? <span className="badge badge-amber">{label('Payment received')} · {label('Waiting for the court-order state')} · {money(order.amount)}</span>
                           : order.status === 'cancelled'
                             ? <span className="badge badge-slate">{label('Cancelled')} · {money(order.amount)}</span>
+                          : order.paymentUnconfirmed
+                            ? <span className="badge badge-amber">{label('Payment not confirmed')} · {money(order.amount)}</span>
                             : <span className={order.paid ? 'badge badge-green' : 'badge badge-amber'}>{order.paid ? 'Paid' : 'Pending'} · {money(order.amount)}</span>}
                         {order.receivedReference && <p><code>{order.receivedReference}</code></p>}
+                        {!order.paymentUnconfirmed && paypalCheck(order)}
                         {order.method === 'zelle' && <p>{label('Order reference')} <code>{order.reference ?? order.id}</code></p>}
-                        {order.method === 'zelle' && !order.paid && !order.refundNeeded && order.status !== 'cancelled' && <>
+                        {order.method === 'zelle' && !order.paid && !order.refundNeeded && !order.courtStateNeeded && order.status !== 'cancelled' && <>
                           <p>{order.paymentEmail}</p>
                           {order.zelleRequestSentAt ? <p>{label('Zelle request sent')}</p> : <button className="btn-secondary sm" onClick={() => onMarkZelleRequestSent(order.id)}>{label('Mark Zelle request sent')}</button>}
                         </>}
-                        {order.method === 'zelle' && !order.paid && !order.refundNeeded && <button className="btn-secondary sm" onClick={() => onConfirmPayment(order.id)}>{label("Confirm Zelle")}</button>}
+                        {order.method === 'zelle' && !order.paid && !order.refundNeeded && !order.courtStateNeeded && <button className="btn-secondary sm" onClick={() => onConfirmPayment(order.id)}>{label("Confirm Zelle")}</button>}
                         {order.refund?.status === 'requested' && <>
                           {order.refund.evidenceName && <button className="btn-secondary sm" onClick={() => onViewRefundEvidence(order.id)}>{label('View rejection letter')}</button>}
                           <button className="btn-secondary sm" onClick={() => onRecordRefund(order.id)}>{label("Record refund")}</button>
