@@ -17,6 +17,7 @@ import {
 } from './guide-copy.mjs';
 import { partnerCopy, partnerRow, sampleCertificate } from './partner-copy.mjs';
 import { policyCopy } from './policy-copy.mjs';
+import { pageSearchDescription, topicSearchDescription } from './search-descriptions.mjs';
 import { renderStatusFragment } from './status-pages.mjs';
 import {
   absoluteUrl,
@@ -136,11 +137,11 @@ export function pageMeta(route) {
     return es
       ? {
         title: 'Cursos judiciales en línea a tu ritmo: $1 por hora | CourtOrdered.me',
-        description: 'CourtOrdered.me ofrece cursos en línea a tu propio ritmo por $1 la hora, en español e inglés. La aceptación varía: confirma con tu tribunal o autoridad supervisora antes de inscribirte.',
+        description: 'Cursos en línea a tu propio ritmo por $1 la hora, en español e inglés. La aceptación varía: confirma con tu tribunal antes de inscribirte.',
       }
       : {
         title: 'Self-Paced Online Court-Ordered Courses at $1/Hour | CourtOrdered.me',
-        description: 'CourtOrdered.me offers self-paced online courses at $1 per hour, in English and Spanish. Court acceptance varies — confirm with your court or supervising authority before you enroll.',
+        description: 'Self-paced online courses at $1 per hour, in English and Spanish. Court acceptance varies — confirm with your court before you enroll.',
       };
   }
   if (route.id === 'topic' && !topic) {
@@ -150,23 +151,22 @@ export function pageMeta(route) {
   }
   if (route.id === 'topic' && topic) {
     const span = rangeLabel(topic);
-    const overview = topicOverview(topic.name, route.locale);
-    const overviewLead = overview ? overview.split('. ')[0] + '.' : '';
+    const description = topicSearchDescription(topicName, span, route.locale);
     return es
       ? {
         title: courseTitle(`Curso de ${lowerFirst(topicName)} en línea`, ' — $1 por hora'),
-        description: `Toma un curso de ${topicName} en línea a tu ritmo por $1 por hora. Elige una duración publicada (${span} horas). ${overviewLead} Confirma con tu tribunal o autoridad supervisora que lo acepta antes de inscribirte.`.replace(/\s+/g, ' ').trim(),
+        description,
       }
       : {
         title: courseTitle(`${topicName} Online Course`, ' — $1/Hour'),
-        description: `Take a self-paced ${topicName} course online at $1 per hour. Choose a listed length (${span} hours). ${overviewLead} Confirm with your court or supervising authority that it is accepted before you enroll.`.replace(/\s+/g, ' ').trim(),
+        description,
       };
   }
   const guideMeta = route.id === 'guides' ? guidesIndexCopy(route.locale) : guideCopy(route.id, route.locale);
-  if (guideMeta) return { title: guideMeta.title, description: guideMeta.description };
+  if (guideMeta) return { title: guideMeta.title, description: pageSearchDescription(route.id, route.locale, guideMeta.description) };
   if (route.id === 'partners') {
     const { title, description } = partnerCopy[route.locale];
-    return { title, description };
+    return { title, description: pageSearchDescription(route.id, route.locale, description) };
   }
   const pages = es
     ? {
@@ -196,7 +196,7 @@ export function pageMeta(route) {
       'reset-password': ['Choose a new password | CourtOrdered.me', 'Choose a new password for your CourtOrdered.me account.'],
     };
   const selected = pages[route.id] || pages['not-found'];
-  return { title: selected[0], description: selected[1] };
+  return { title: selected[0], description: pageSearchDescription(route.id, route.locale, selected[1]) };
 }
 
 function organizationJson(locale) {

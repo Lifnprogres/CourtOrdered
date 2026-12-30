@@ -261,7 +261,7 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   assert.match(rootHtml(angerHtml), /probation officer/);
   assert.match(rootHtml(angerHtml), /client portal within 30 days/);
   assert.match(rootHtml(angerHtml), new RegExp(hourMatchPromptEn.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-  assert.match(meta(angerHtml, 'description'), /recognizing triggers/);
+  assert.match(rootHtml(angerHtml), /recognizing triggers/);
   const angerEsHtml = injectDocument(shell, classifyDocument('/es/cursos/manejo-de-la-ira/', catalog), catalog);
   assert.match(rootHtml(angerEsHtml), /reconocer desencadenantes/);
   assert.match(rootHtml(angerEsHtml), /\$1 por hora/);
