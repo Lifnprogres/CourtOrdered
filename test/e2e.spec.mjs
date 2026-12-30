@@ -1574,6 +1574,56 @@ test('the student portal has no leftover English in Spanish', async ({ page }) =
   await expect(main.getByRole('textbox', { name: 'Mensaje', exact: true })).toBeVisible();
 });
 
+for (const [path, tab, open, send, failed, tooLong] of [
+  ['/?library=1', /^Messages/, /New Support Message/, 'Send Message', 'The connection failed. Check your network and try again.', 'Enter a message of up to 4,000 characters'],
+  ['/es/?library=1', /^Mensajes/, /Nuevo Mensaje a Soporte/, 'Enviar mensaje', 'La conexión falló. Revisa tu red e inténtalo de nuevo.', 'Escribe un mensaje de hasta 4,000 caracteres.'],
+]) test(`a support message that fails says so in its own window and is sent once: ${path}`, async ({ page }) => {
+  // Its own address, so these sign-ins do not use up the limit per minute of the tests after it.
+  await page.setExtraHTTPHeaders({ 'X-Forwarded-For': '203.0.113.95' });
+  // The list stays in this test, so the shared made-up data does not change.
+  const threads = [];
+  let posts = 0;
+  let offline = true;
+  await page.route('**/api/support', async route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: threads });
+    if (offline) return route.abort();
+    posts += 1;
+    await new Promise(resolve => setTimeout(resolve, 400));
+    const { subject, body } = route.request().postDataJSON();
+    const time = '2026-12-30T15:00:00Z';
+    threads.unshift({ id: 'sent-' + posts, subject, status: 'unread', updatedAt: time, messages: [{ id: 'm' + posts, time, body, sender: 'client', author: 'Ada Learner' }] });
+    return route.fulfill({ status: 201, json: threads[0] });
+  });
+  await page.goto(path);
+  await page.locator('input[name="email"]').fill('learner@example.com');
+  await page.locator('input[name="password"]').fill('correct-horse');
+  await page.locator('main form button.btn-primary').first().click();
+  const main = page.locator('main#main-content');
+  await main.getByRole('button', { name: tab }).click();
+  await main.getByRole('button', { name: open }).first().click();
+  const dialog = page.getByRole('dialog', { name: open });
+  await expect(dialog.locator('#support-subject')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await main.getByRole('button', { name: open }).first().click();
+  await dialog.locator('#support-subject').fill('Letter');
+  await dialog.locator('#support-message').fill('Made-up question.');
+  await dialog.getByRole('button', { name: send }).click();
+  await expect(dialog.getByRole('alert')).toHaveText(failed);
+  await expect(dialog.locator('#support-message')).toHaveValue('Made-up question.');
+  offline = false;
+  await dialog.getByRole('button', { name: send }).dblclick();
+  await expect(dialog).toHaveCount(0);
+  await expect(main.locator('.thread-item')).toHaveCount(1);
+  expect(posts).toBe(1);
+  const reply = main.locator('.card form');
+  await page.route('**/api/support/*/reply', route => route.fulfill({ status: 400, json: { error: 'Enter a message of up to 4,000 characters' } }));
+  await reply.locator('input').fill('Made-up reply');
+  await reply.locator('button[type="submit"]').click();
+  await expect(reply.getByRole('alert')).toHaveText(tooLong);
+  await expect(reply.locator('input')).toHaveValue('Made-up reply');
+});
+
 for (const [path, open, submit, cancel] of [
   ['/?library=1', 'Apply for Refund', 'Submit refund request', 'Cancel'],
   ['/es/?library=1', 'Solicitar un reembolso', 'Enviar solicitud', 'Cancelar'],
