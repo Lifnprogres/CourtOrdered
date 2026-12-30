@@ -17,7 +17,8 @@ import { applyPasswordReset, issuePasswordReset, shouldExposeResetLink } from '.
 
 const root = path.resolve(import.meta.dirname, '..');
 const regulated = new Set(['Substance use education']);
-const today = new Date().toISOString().slice(0, 10);
+// Yesterday, because UTC is already on tomorrow's date during a US evening.
+const receivedOn = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
 
 function certificateOptions(extra = {}) {
   return {
@@ -257,7 +258,7 @@ test('policy pages, refund uploads, and password reset work over HTTP', async ()
     const uploaded = await jsonRequest(base + '/api/order/order1/refund', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie },
       body: JSON.stringify({
-        rejectionDate: today, reason: 'County probation rejected the certificate. Phone is on the letter.',
+        rejectionDate: receivedOn, reason: 'County probation rejected the certificate. Phone is on the letter.',
         evidence: { name: 'letter.jpg', type: 'image/jpeg', data: jpeg.toString('base64') },
       }),
     });
@@ -281,7 +282,7 @@ test('policy pages, refund uploads, and password reset work over HTTP', async ()
     assert.equal(byId.status, 200);
     const duplicate = await jsonRequest(base + '/api/order/order1/refund', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: cookie },
-      body: JSON.stringify({ rejectionDate: today, reason: 'Again', evidence: { name: 'letter.jpg', type: 'image/jpeg', data: jpeg.toString('base64') } }),
+      body: JSON.stringify({ rejectionDate: receivedOn, reason: 'Again', evidence: { name: 'letter.jpg', type: 'image/jpeg', data: jpeg.toString('base64') } }),
     });
     assert.equal(duplicate.data.error, 'Refund request unavailable');
     const unknown = await jsonRequest(base + '/api/password/forgot', {

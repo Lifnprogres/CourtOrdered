@@ -1,5 +1,5 @@
 const refundEn = 'If the authority that ordered the course rejects your certificate after you complete the course, you can request a refund of the full amount paid by uploading the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request. Court acceptance is not guaranteed.';
-const refundEs = 'Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, puedes solicitar el reembolso del monto total pagado subiendo la carta de rechazo en tu portal de cliente dentro de los 30 días posteriores al rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.';
+const refundEs = 'Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, puedes solicitar el reembolso del monto total pagado subiendo la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. La aceptación del tribunal no está garantizada.';
 const confirmEn = 'Confirm with your court, probation officer, or supervising authority before you enroll.';
 const confirmEs = 'Confirma con tu tribunal, oficial de libertad condicional o autoridad supervisora antes de inscribirte.';
 const paceEn = 'This self-paced course is $1 per hour for the length you select. You can read or listen on your schedule.';
