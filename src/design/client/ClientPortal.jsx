@@ -30,6 +30,7 @@ export function ClientPortal({
   onSaveCaseNumber,
   helpApplicationRequest,
   supportDraft,
+  onMessageDraftOpened,
   refundRequestId,
 }) {
   const t = TRANSLATIONS[lang];
@@ -167,15 +168,18 @@ export function ClientPortal({
     setNewBody(label('I am requesting help covering the cost of a required course.\n\nCourse and required hours:\n\nBriefly describe your financial hardship:\n\nI have confirmed that my supervising authority accepts this course format:'));
     setNewMsgError('');
     setShowNewMsgModal(true);
+    // The request is used up, or the window would open again at every later visit to the portal.
+    onMessageDraftOpened?.();
   }, [helpApplicationRequest]);
 
   useEffect(() => {
     if (!supportDraft?.nonce) return;
     setActiveTab('messages');
-    setNewSubject(supportDraft.subject);
-    setNewBody(supportDraft.body);
+    setNewSubject(label(supportDraft.subject));
+    setNewBody(label(supportDraft.body));
     setNewMsgError('');
     setShowNewMsgModal(true);
+    onMessageDraftOpened?.();
   }, [supportDraft]);
 
   useEffect(() => {

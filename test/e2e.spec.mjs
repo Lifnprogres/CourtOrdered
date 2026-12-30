@@ -1624,6 +1624,41 @@ for (const [path, tab, open, send, failed, tooLong] of [
   await expect(reply.locator('input')).toHaveValue('Made-up reply');
 });
 
+for (const [path, title, library, certificates, browse, help, helpSubject, hours, hoursSubject, hoursBody] of [
+  ['/', /New Support Message/, 'Library', 'Certificates', 'Browse courses', 'Apply for Help', 'Course assistance application', 'My hour count isn’t listed', 'My required hour count is not listed', /^The hour count I need[^]*Topic:/],
+  ['/es/', /Nuevo Mensaje a Soporte/, 'Biblioteca', 'Certificados', 'Explorar cursos', 'Solicitar ayuda', 'Solicitud de ayuda para el curso', 'Mi cantidad de horas no aparece', 'La cantidad de horas que me piden no aparece', /^La cantidad de horas que necesito[^]*Tema:/],
+]) test(`a prepared support message opens once, in the page language: ${path}`, async ({ page }) => {
+  // Its own address, so these sign-ins do not use up the limit per minute of the tests after it.
+  await page.setExtraHTTPHeaders({ 'X-Forwarded-For': '203.0.113.97' });
+  const main = page.locator('main#main-content');
+  const dialog = page.getByRole('dialog', { name: title });
+  const header = page.locator('header.site-header');
+  await page.goto(path);
+  // Signed out: the window opens after the sign-in.
+  await main.getByRole('button', { name: help, exact: true }).click();
+  await page.locator('input[name="email"]').fill('learner@example.com');
+  await page.locator('input[name="password"]').fill('correct-horse');
+  await page.locator('main form button.btn-primary').first().click();
+  await expect(dialog.locator('#support-subject')).toHaveValue(helpSubject);
+  for (const [button, subject, body] of [[hours, hoursSubject, hoursBody], [help, helpSubject, /./]]) {
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    // A later visit opens the page that was asked for, without the window.
+    await main.getByRole('button', { name: browse, exact: true }).click();
+    await header.getByRole('button', { name: certificates, exact: true }).click();
+    await expect(main.getByRole('heading', { level: 1 })).toHaveText(certificates);
+    await main.getByRole('button', { name: browse, exact: true }).click();
+    await header.getByRole('button', { name: library, exact: true }).click();
+    await expect(main.locator('.filter-pills')).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    // Asking again opens it again.
+    await main.getByRole('button', { name: browse, exact: true }).click();
+    await main.getByRole('button', { name: button, exact: true }).first().click();
+    await expect(dialog.locator('#support-subject')).toHaveValue(subject);
+    await expect(dialog.locator('#support-message')).toHaveValue(body);
+  }
+});
+
 for (const [path, open, submit, cancel] of [
   ['/?library=1', 'Apply for Refund', 'Submit refund request', 'Cancel'],
   ['/es/?library=1', 'Solicitar un reembolso', 'Enviar solicitud', 'Cancelar'],
