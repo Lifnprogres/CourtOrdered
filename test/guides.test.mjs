@@ -383,3 +383,22 @@ test('the cognitive thinking guide only uses lengths that class is sold in (8 ho
     assert.match(text, /8 (hours|horas) = \$8/);
   }
 });
+
+test('guide and course titles fit in search results and stay unique', () => {
+  const seen = new Set();
+  for (const match of renderSitemap(catalog).matchAll(/<loc>(.*?)<\/loc>/g)) {
+    const { pathname } = new URL(match[1]);
+    const route = classifyDocument(pathname, catalog);
+    const { title } = pageMeta(route);
+    assert.ok(!seen.has(title), title);
+    seen.add(title);
+    if (route.id.startsWith('guide')) assert.ok(title.length <= 65, title);
+    if (route.id !== 'topic') continue;
+    // Two Spanish course names are too long for the limit. The name itself must still fit.
+    const name = route.locale === 'es' ? route.topic.labelEs : route.topic.labelEn;
+    const end = title.toLowerCase().indexOf(name.toLowerCase()) + name.length;
+    assert.ok(end >= name.length && end <= 65, title);
+    if (route.locale === 'es') assert.match(title, /^Curso de [a-záéíóúñ]/);
+  }
+  assert.ok(seen.size > 80);
+});

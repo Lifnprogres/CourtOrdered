@@ -118,6 +118,16 @@ function rangeLabel(topic) {
   return `${topic.min}\u2013${topic.max}`;
 }
 
+// Search results cut titles off at about 65 characters: keep the course name, then the price, then the site name.
+const TITLE_LIMIT = 65;
+function courseTitle(name, price) {
+  return [`${name}${price} | CourtOrdered.me`, `${name}${price}`].find(title => title.length <= TITLE_LIMIT) || name;
+}
+
+function lowerFirst(text) {
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
 export function pageMeta(route) {
   const es = route.locale === 'es';
   const topic = route.topic;
@@ -144,11 +154,11 @@ export function pageMeta(route) {
     const overviewLead = overview ? overview.split('. ')[0] + '.' : '';
     return es
       ? {
-        title: `Curso de ${topicName} en línea — $1 por hora | CourtOrdered.me`,
+        title: courseTitle(`Curso de ${lowerFirst(topicName)} en línea`, ' — $1 por hora'),
         description: `Toma un curso de ${topicName} en línea a tu ritmo por $1 por hora. Elige una duración publicada (${span} horas). ${overviewLead} Confirma con tu tribunal o autoridad supervisora que lo acepta antes de inscribirte.`.replace(/\s+/g, ' ').trim(),
       }
       : {
-        title: `${topicName} Online Course — $1/Hour, Self-Paced | CourtOrdered.me`,
+        title: courseTitle(`${topicName} Online Course`, ' — $1/Hour'),
         description: `Take a self-paced ${topicName} course online at $1 per hour. Choose a listed length (${span} hours). ${overviewLead} Confirm with your court or supervising authority that it is accepted before you enroll.`.replace(/\s+/g, ' ').trim(),
       };
   }

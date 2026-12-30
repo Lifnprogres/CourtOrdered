@@ -364,7 +364,7 @@ export const guidePages = {
     topic: null,
     en: {
       path: '/guides/how-to-confirm-court-acceptance/',
-      title: 'How to Check If Your Court Accepts an Online Court-Ordered Class | CourtOrdered.me',
+      title: 'How to Check If Your Court Accepts an Online Class',
       description: 'Use this 5-question checklist to ask your court, probation officer, attorney, or diversion coordinator whether an online class is allowed, which topic and hours are required, what proof they want, and the deadline. Court acceptance varies by court and jurisdiction.',
       heading: 'How to Check If Your Court Accepts an Online Court-Ordered Class',
       intro: 'Use this 5-question checklist to ask your court, probation officer, attorney, or diversion coordinator whether an online class is allowed, which topic and hours are required, what proof they want, and the deadline. Court acceptance varies by court and jurisdiction.',
@@ -386,7 +386,7 @@ export const guidePages = {
     },
     es: {
       path: '/es/guias/como-confirmar-aceptacion-del-tribunal/',
-      title: 'Cómo comprobar si tu tribunal acepta una clase judicial en línea | CourtOrdered.me',
+      title: 'Cómo comprobar si tu tribunal acepta una clase en línea',
       description: 'Usa esta lista de 5 preguntas para preguntar a tu tribunal, oficial de libertad condicional, abogado o coordinador de desviación si se permite una clase en línea, qué tema y horas se requieren, qué comprobante piden y la fecha límite. La aceptación varía según el tribunal y la jurisdicción.',
       heading: 'Cómo comprobar si tu tribunal acepta una clase judicial en línea',
       intro: 'Usa esta lista de 5 preguntas para preguntar a tu tribunal, oficial de libertad condicional, abogado o coordinador de desviación si se permite una clase en línea, qué tema y horas se requieren, qué comprobante piden y la fecha límite. La aceptación varía según el tribunal y la jurisdicción.',
@@ -411,7 +411,7 @@ export const guidePages = {
     topic: 'Anger Management',
     en: {
       path: '/guides/online-anger-management-class-guide/',
-      title: 'Online Court-Ordered Anger Management Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      title: 'Court-Ordered Anger Management Class Guide | CourtOrdered.me',
       description: 'Match the exact hour count on your court order, study self-paced online in English or Spanish, and review how certificates and the 30-day rejection-letter refund work. Court acceptance varies by court and jurisdiction.',
       heading: 'Online Court-Ordered Anger Management Class: How Hours, Pricing & Certificates Work',
       intro: 'Match the exact hour count on your court order, study self-paced online in English or Spanish, and review how certificates and the 30-day rejection-letter refund work. Court acceptance varies by court and jurisdiction.',
@@ -428,7 +428,7 @@ export const guidePages = {
     },
     es: {
       path: '/es/guias/clase-en-linea-de-manejo-de-la-ira/',
-      title: 'Clase de manejo de la ira en línea ordenada por el tribunal: horas, precio y certificados | CourtOrdered.me',
+      title: 'Clase de manejo de la ira ordenada por el tribunal: guía',
       description: 'Haz coincidir las horas exactas de tu orden judicial, estudia en línea a tu ritmo en inglés o español y revisa cómo funcionan los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
       heading: 'Clase de manejo de la ira en línea ordenada por el tribunal: horas, precio y certificados',
       intro: 'Haz coincidir las horas exactas de tu orden judicial, estudia en línea a tu ritmo en inglés o español y revisa cómo funcionan los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
@@ -448,7 +448,7 @@ export const guidePages = {
     topic: 'Theft & Shoplifting Awareness',
     en: {
       path: '/guides/online-theft-shoplifting-class-guide/',
-      title: 'Online Theft & Shoplifting Awareness Class for Court Orders & Diversion | CourtOrdered.me',
+      title: 'Online Theft & Shoplifting Class for Court Orders & Diversion',
       description: 'A practical guide for people facing a court-ordered or diversion theft or shoplifting class: what to confirm first, how self-paced online lessons work at $1 per hour, and the 30-day rejection-letter refund. Court acceptance varies.',
       heading: 'Online Theft & Shoplifting Awareness Class for Court Orders & Diversion',
       intro: 'A practical guide for people facing a court-ordered or diversion theft or shoplifting class: what to confirm first, how self-paced online lessons work at $1 per hour, and the 30-day rejection-letter refund. Court acceptance varies.',
@@ -465,7 +465,7 @@ export const guidePages = {
     },
     es: {
       path: '/es/guias/clase-en-linea-de-hurto-y-robo-en-tiendas/',
-      title: 'Clase en línea de concientización sobre el hurto para órdenes judiciales y desviación | CourtOrdered.me',
+      title: 'Clase sobre el hurto para órdenes judiciales y desviación',
       description: 'Una guía práctica para quienes enfrentan una clase de hurto o robo en tiendas ordenada por el tribunal o un programa de desviación: qué confirmar primero, cómo funcionan las lecciones en línea a $1 por hora y el reembolso de 30 días con carta de rechazo. La aceptación varía.',
       heading: 'Clase en línea de concientización sobre el hurto para órdenes judiciales y desviación',
       intro: 'Una guía práctica para quienes enfrentan una clase de hurto o robo en tiendas ordenada por el tribunal o un programa de desviación: qué confirmar primero, cómo funcionan las lecciones en línea a $1 por hora y el reembolso de 30 días con carta de rechazo. La aceptación varía.',
@@ -485,7 +485,7 @@ export const guidePages = {
     topic: 'Conflict Resolution',
     en: {
       path: '/guides/online-conflict-resolution-class-guide/',
-      title: 'Online Conflict Resolution Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      title: 'Online Conflict Resolution Class: Hours, Price & Certificates',
       description: 'A practical guide to the Conflict Resolution class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
       heading: 'Online Conflict Resolution Class: How Hours, Pricing & Certificates Work',
       intro: 'A practical guide to the Conflict Resolution class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
@@ -502,7 +502,7 @@ export const guidePages = {
     },
     es: {
       path: '/es/guias/clase-en-linea-de-resolucion-de-conflictos/',
-      title: 'Clase de resolución de conflictos en línea: horas, precio y certificados | CourtOrdered.me',
+      title: 'Clase de resolución de conflictos en línea: horas y precio',
       description: 'Una guía práctica de la clase de resolución de conflictos: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
       heading: 'Clase de resolución de conflictos en línea: horas, precio y certificados',
       intro: 'Una guía práctica de la clase de resolución de conflictos: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
@@ -522,7 +522,7 @@ export const guidePages = {
     topic: 'Impulse Control',
     en: {
       path: '/guides/online-impulse-control-class-guide/',
-      title: 'Online Impulse Control Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      title: 'Online Impulse Control Class: Hours, Price & Certificates',
       description: 'A practical guide to the Impulse Control class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
       heading: 'Online Impulse Control Class: How Hours, Pricing & Certificates Work',
       intro: 'A practical guide to the Impulse Control class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
@@ -539,7 +539,7 @@ export const guidePages = {
     },
     es: {
       path: '/es/guias/clase-en-linea-de-control-de-impulsos/',
-      title: 'Clase de control de impulsos en línea: horas, precio y certificados | CourtOrdered.me',
+      title: 'Clase de control de impulsos en línea: horas y precio',
       description: 'Una guía práctica de la clase de control de impulsos: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
       heading: 'Clase de control de impulsos en línea: horas, precio y certificados',
       intro: 'Una guía práctica de la clase de control de impulsos: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
@@ -559,7 +559,7 @@ export const guidePages = {
     topic: 'Victim Impact Awareness',
     en: {
       path: '/guides/online-victim-impact-awareness-class-guide/',
-      title: 'Online Victim Impact Awareness Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      title: 'Online Victim Impact Awareness Class: Hours, Price & Certificates',
       description: 'Match the exact hour count on your court order, study a self-paced educational class in English or Spanish, and review how certificates and the 30-day rejection-letter refund work. Court acceptance varies by court and jurisdiction.',
       heading: 'Online Victim Impact Awareness Class: How Hours, Pricing & Certificates Work',
       intro: 'Match the exact hour count on your court order, study a self-paced educational class in English or Spanish, and review how certificates and the 30-day rejection-letter refund work. Court acceptance varies by court and jurisdiction.',
@@ -576,7 +576,7 @@ export const guidePages = {
     },
     es: {
       path: '/es/guias/clase-en-linea-de-concientizacion-sobre-el-impacto-en-las-victimas/',
-      title: 'Clase de concientización sobre el impacto en las víctimas en línea: horas, precio y certificados | CourtOrdered.me',
+      title: 'Clase sobre el impacto en las víctimas en línea: horas y precio',
       description: 'Haz coincidir las horas exactas de tu orden judicial, estudia una clase educativa a tu ritmo en inglés o español y revisa cómo funcionan los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
       heading: 'Clase de concientización sobre el impacto en las víctimas en línea: horas, precio y certificados',
       intro: 'Haz coincidir las horas exactas de tu orden judicial, estudia una clase educativa a tu ritmo en inglés o español y revisa cómo funcionan los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
@@ -596,7 +596,7 @@ export const guidePages = {
     topic: 'Life Skills',
     en: {
       path: '/guides/online-life-skills-class-guide/',
-      title: 'Online Life Skills Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      title: 'Online Life Skills Class: Hours, Price & Certificates',
       description: 'A practical guide to the Life Skills class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
       heading: 'Online Life Skills Class: How Hours, Pricing & Certificates Work',
       intro: 'A practical guide to the Life Skills class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
@@ -613,7 +613,7 @@ export const guidePages = {
     },
     es: {
       path: '/es/guias/clase-en-linea-de-habilidades-para-la-vida/',
-      title: 'Clase de habilidades para la vida en línea: horas, precio y certificados | CourtOrdered.me',
+      title: 'Clase de habilidades para la vida en línea: horas y precio',
       description: 'Una guía práctica de la clase de habilidades para la vida: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
       heading: 'Clase de habilidades para la vida en línea: horas, precio y certificados',
       intro: 'Una guía práctica de la clase de habilidades para la vida: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
@@ -633,7 +633,7 @@ export const guidePages = {
     topic: 'Stress Management',
     en: {
       path: '/guides/online-stress-management-class-guide/',
-      title: 'Online Stress Management Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      title: 'Online Stress Management Class: Hours, Price & Certificates',
       description: 'A practical guide to the Stress Management class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
       heading: 'Online Stress Management Class: How Hours, Pricing & Certificates Work',
       intro: 'A practical guide to the Stress Management class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
@@ -650,7 +650,7 @@ export const guidePages = {
     },
     es: {
       path: '/es/guias/clase-en-linea-de-manejo-del-estres/',
-      title: 'Clase de manejo del estrés en línea: horas, precio y certificados | CourtOrdered.me',
+      title: 'Clase de manejo del estrés en línea: horas, precio y certificados',
       description: 'Una guía práctica de la clase de manejo del estrés: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
       heading: 'Clase de manejo del estrés en línea: horas, precio y certificados',
       intro: 'Una guía práctica de la clase de manejo del estrés: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
@@ -670,7 +670,7 @@ export const guidePages = {
     topic: 'Effective Communication',
     en: {
       path: '/guides/online-effective-communication-class-guide/',
-      title: 'Online Effective Communication Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      title: 'Online Effective Communication Class: Hours, Price & Certificates',
       description: 'A practical guide to the Effective Communication class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
       heading: 'Online Effective Communication Class: How Hours, Pricing & Certificates Work',
       intro: 'A practical guide to the Effective Communication class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
@@ -687,7 +687,7 @@ export const guidePages = {
     },
     es: {
       path: '/es/guias/clase-en-linea-de-comunicacion-eficaz/',
-      title: 'Clase de comunicación eficaz en línea: horas, precio y certificados | CourtOrdered.me',
+      title: 'Clase de comunicación eficaz en línea: horas y precio',
       description: 'Una guía práctica de la clase de comunicación eficaz: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
       heading: 'Clase de comunicación eficaz en línea: horas, precio y certificados',
       intro: 'Una guía práctica de la clase de comunicación eficaz: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
@@ -707,7 +707,7 @@ export const guidePages = {
     topic: 'Cognitive Thinking & Decision Making',
     en: {
       path: '/guides/online-cognitive-thinking-class-guide/',
-      title: 'Online Cognitive Thinking & Decision Making Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      title: 'Online Cognitive Thinking & Decision Making Class: Hours & Price',
       description: 'A practical guide to the Cognitive Thinking & Decision Making class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
       heading: 'Online Cognitive Thinking & Decision Making Class: How Hours, Pricing & Certificates Work',
       intro: 'A practical guide to the Cognitive Thinking & Decision Making class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
@@ -724,7 +724,7 @@ export const guidePages = {
     },
     es: {
       path: '/es/guias/clase-en-linea-de-pensamiento-y-toma-de-decisiones/',
-      title: 'Clase de pensamiento y toma de decisiones en línea: horas, precio y certificados | CourtOrdered.me',
+      title: 'Clase de pensamiento y toma de decisiones en línea: guía',
       description: 'Una guía práctica de la clase de pensamiento y toma de decisiones: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
       heading: 'Clase de pensamiento y toma de decisiones en línea: horas, precio y certificados',
       intro: 'Una guía práctica de la clase de pensamiento y toma de decisiones: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
@@ -744,7 +744,7 @@ export const guidePages = {
     topic: 'Emotional Regulation',
     en: {
       path: '/guides/online-emotional-regulation-class-guide/',
-      title: 'Online Emotional Regulation Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      title: 'Online Emotional Regulation Class: Hours, Price & Certificates',
       description: 'A practical guide to the Emotional Regulation class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
       heading: 'Online Emotional Regulation Class: How Hours, Pricing & Certificates Work',
       intro: 'A practical guide to the Emotional Regulation class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
@@ -761,7 +761,7 @@ export const guidePages = {
     },
     es: {
       path: '/es/guias/clase-en-linea-de-regulacion-emocional/',
-      title: 'Clase de regulación emocional en línea: horas, precio y certificados | CourtOrdered.me',
+      title: 'Clase de regulación emocional en línea: horas y precio',
       description: 'Una guía práctica de la clase de regulación emocional: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
       heading: 'Clase de regulación emocional en línea: horas, precio y certificados',
       intro: 'Una guía práctica de la clase de regulación emocional: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
@@ -781,7 +781,7 @@ export const guidePages = {
     topic: 'Accountability & Responsible Choices',
     en: {
       path: '/guides/online-accountability-class-guide/',
-      title: 'Online Accountability & Responsible Choices Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      title: 'Online Accountability & Responsible Choices Class: Hours & Price',
       description: 'A practical guide to the Accountability & Responsible Choices class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
       heading: 'Online Accountability & Responsible Choices Class: How Hours, Pricing & Certificates Work',
       intro: 'A practical guide to the Accountability & Responsible Choices class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
@@ -798,7 +798,7 @@ export const guidePages = {
     },
     es: {
       path: '/es/guias/clase-en-linea-de-responsabilidad-personal-y-decisiones-responsables/',
-      title: 'Clase de responsabilidad personal y decisiones responsables en línea: horas, precio y certificados | CourtOrdered.me',
+      title: 'Clase de responsabilidad y decisiones responsables en línea',
       description: 'Una guía práctica de la clase de responsabilidad personal y decisiones responsables: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
       heading: 'Clase de responsabilidad personal y decisiones responsables en línea: horas, precio y certificados',
       intro: 'Una guía práctica de la clase de responsabilidad personal y decisiones responsables: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
@@ -818,7 +818,7 @@ export const guidePages = {
     topic: 'Bullying & Cyberbullying Prevention',
     en: {
       path: '/guides/online-bullying-cyberbullying-class-guide/',
-      title: 'Online Bullying & Cyberbullying Prevention Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      title: 'Online Bullying & Cyberbullying Prevention Class: Hours & Price',
       description: 'A practical guide to the Bullying & Cyberbullying Prevention class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
       heading: 'Online Bullying & Cyberbullying Prevention Class: How Hours, Pricing & Certificates Work',
       intro: 'A practical guide to the Bullying & Cyberbullying Prevention class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
@@ -835,7 +835,7 @@ export const guidePages = {
     },
     es: {
       path: '/es/guias/clase-en-linea-de-prevencion-del-acoso-y-ciberacoso/',
-      title: 'Clase de prevención del acoso y ciberacoso en línea: horas, precio y certificados | CourtOrdered.me',
+      title: 'Clase de prevención del acoso y ciberacoso en línea: guía',
       description: 'Una guía práctica de la clase de prevención del acoso y ciberacoso: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
       heading: 'Clase de prevención del acoso y ciberacoso en línea: horas, precio y certificados',
       intro: 'Una guía práctica de la clase de prevención del acoso y ciberacoso: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
@@ -855,7 +855,7 @@ export const guidePages = {
     topic: 'Vandalism & Property Responsibility',
     en: {
       path: '/guides/online-vandalism-class-guide/',
-      title: 'Online Vandalism & Property Responsibility Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      title: 'Online Vandalism & Property Responsibility Class: Hours & Price',
       description: 'A practical guide to the Vandalism & Property Responsibility class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
       heading: 'Online Vandalism & Property Responsibility Class: How Hours, Pricing & Certificates Work',
       intro: 'A practical guide to the Vandalism & Property Responsibility class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
@@ -872,7 +872,7 @@ export const guidePages = {
     },
     es: {
       path: '/es/guias/clase-en-linea-de-vandalismo-y-cuidado-de-la-propiedad/',
-      title: 'Clase de vandalismo y cuidado de la propiedad en línea: horas, precio y certificados | CourtOrdered.me',
+      title: 'Clase de vandalismo y cuidado de la propiedad en línea: guía',
       description: 'Una guía práctica de la clase de vandalismo y cuidado de la propiedad: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
       heading: 'Clase de vandalismo y cuidado de la propiedad en línea: horas, precio y certificados',
       intro: 'Una guía práctica de la clase de vandalismo y cuidado de la propiedad: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
@@ -892,7 +892,7 @@ export const guidePages = {
     topic: 'Gambling Awareness',
     en: {
       path: '/guides/online-gambling-awareness-class-guide/',
-      title: 'Online Gambling Awareness Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      title: 'Online Gambling Awareness Class: Hours, Price & Certificates',
       description: 'A practical guide to the Gambling Awareness class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
       heading: 'Online Gambling Awareness Class: How Hours, Pricing & Certificates Work',
       intro: 'A practical guide to the Gambling Awareness class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
@@ -909,7 +909,7 @@ export const guidePages = {
     },
     es: {
       path: '/es/guias/clase-en-linea-de-concientizacion-sobre-los-juegos-de-azar/',
-      title: 'Clase de concientización sobre los juegos de azar en línea: horas, precio y certificados | CourtOrdered.me',
+      title: 'Clase de concientización sobre los juegos de azar en línea: guía',
       description: 'Una guía práctica de la clase de concientización sobre los juegos de azar: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
       heading: 'Clase de concientización sobre los juegos de azar en línea: horas, precio y certificados',
       intro: 'Una guía práctica de la clase de concientización sobre los juegos de azar: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
@@ -929,7 +929,7 @@ export const guidePages = {
     topic: 'Social Media & Digital Responsibility',
     en: {
       path: '/guides/online-social-media-digital-responsibility-class-guide/',
-      title: 'Online Social Media & Digital Responsibility Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      title: 'Online Social Media & Digital Responsibility Class: Hours & Price',
       description: 'A practical guide to the Social Media & Digital Responsibility class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
       heading: 'Online Social Media & Digital Responsibility Class: How Hours, Pricing & Certificates Work',
       intro: 'A practical guide to the Social Media & Digital Responsibility class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
@@ -946,7 +946,7 @@ export const guidePages = {
     },
     es: {
       path: '/es/guias/clase-en-linea-de-redes-sociales-y-responsabilidad-digital/',
-      title: 'Clase de redes sociales y responsabilidad digital en línea: horas, precio y certificados | CourtOrdered.me',
+      title: 'Clase de redes sociales y responsabilidad digital en línea: guía',
       description: 'Una guía práctica de la clase de redes sociales y responsabilidad digital: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
       heading: 'Clase de redes sociales y responsabilidad digital en línea: horas, precio y certificados',
       intro: 'Una guía práctica de la clase de redes sociales y responsabilidad digital: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
@@ -966,7 +966,7 @@ export const guidePages = {
     topic: 'Truancy & School Attendance',
     en: {
       path: '/guides/online-truancy-school-attendance-class-guide/',
-      title: 'Online Truancy & School Attendance Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      title: 'Online Truancy & School Attendance Class: Hours & Price',
       description: 'A practical guide to the Truancy & School Attendance class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
       heading: 'Online Truancy & School Attendance Class: How Hours, Pricing & Certificates Work',
       intro: 'A practical guide to the Truancy & School Attendance class: match the hours on your court order, study self-paced online at $1 per hour, and review certificates and the 30-day rejection-letter refund. Court acceptance varies by court and jurisdiction.',
@@ -983,7 +983,7 @@ export const guidePages = {
     },
     es: {
       path: '/es/guias/clase-en-linea-de-ausentismo-y-asistencia-escolar/',
-      title: 'Clase de ausentismo y asistencia escolar en línea: horas, precio y certificados | CourtOrdered.me',
+      title: 'Clase de ausentismo y asistencia escolar en línea: horas y precio',
       description: 'Una guía práctica de la clase de ausentismo y asistencia escolar: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
       heading: 'Clase de ausentismo y asistencia escolar en línea: horas, precio y certificados',
       intro: 'Una guía práctica de la clase de ausentismo y asistencia escolar: haz coincidir las horas de tu orden judicial, estudia en línea a tu ritmo por $1 la hora y revisa los certificados y el reembolso de 30 días con carta de rechazo. La aceptación varía según el tribunal y la jurisdicción.',
@@ -1003,7 +1003,7 @@ export const guidePages = {
     topic: 'Child Abuse Prevention & Awareness',
     en: {
       path: '/guides/online-child-abuse-prevention-class-guide/',
-      title: 'Online Child Abuse Prevention & Awareness Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      title: 'Online Child Abuse Prevention & Awareness Class: Hours & Price',
       description: 'Match the hours on your order, study Child Abuse Prevention & Awareness online at $1 per hour, and review certificates. Court acceptance varies.',
       heading: 'Online Child Abuse Prevention & Awareness Class: How Hours, Pricing & Certificates Work',
       intro: 'Match the hours on your order, study Child Abuse Prevention & Awareness online at $1 per hour, and review certificates. Court acceptance varies.',
@@ -1020,7 +1020,7 @@ export const guidePages = {
     },
     es: {
       path: '/es/guias/clase-en-linea-de-prevencion-y-concientizacion-sobre-el-maltrato-infantil/',
-      title: 'Clase de prevención y concientización sobre el maltrato infantil en línea: horas, precio y certificados | CourtOrdered.me',
+      title: 'Clase en línea de prevención del maltrato infantil: guía',
       description: 'Haz coincidir las horas de tu orden, estudia prevención del maltrato infantil en línea por $1 la hora y revisa los certificados. La aceptación varía.',
       heading: 'Clase de prevención y concientización sobre el maltrato infantil en línea: horas, precio y certificados',
       intro: 'Haz coincidir las horas de tu orden, estudia prevención del maltrato infantil en línea por $1 la hora y revisa los certificados. La aceptación varía.',
@@ -1040,7 +1040,7 @@ export const guidePages = {
     topic: 'E-Bike & E-Scooter Safety',
     en: {
       path: '/guides/online-e-bike-e-scooter-safety-class-guide/',
-      title: 'Online E-Bike & E-Scooter Safety Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      title: 'Online E-Bike & E-Scooter Safety Class: Hours & Price',
       description: 'Match the hours on your order, study E-Bike & E-Scooter Safety online at $1 per hour, and review certificates and refunds. Court acceptance varies.',
       heading: 'Online E-Bike & E-Scooter Safety Class: How Hours, Pricing & Certificates Work',
       intro: 'Match the hours on your order, study E-Bike & E-Scooter Safety online at $1 per hour, and review certificates and refunds. Court acceptance varies.',
@@ -1057,7 +1057,7 @@ export const guidePages = {
     },
     es: {
       path: '/es/guias/clase-en-linea-de-seguridad-en-bicicletas-y-patinetes-electricos/',
-      title: 'Clase de seguridad en bicicletas y patinetes eléctricos en línea: horas, precio y certificados | CourtOrdered.me',
+      title: 'Clase de seguridad en bicicletas y patinetes eléctricos en línea',
       description: 'Haz coincidir las horas, estudia seguridad en bicicletas y patinetes eléctricos en línea por $1 la hora y revisa certificados. La aceptación varía.',
       heading: 'Clase de seguridad en bicicletas y patinetes eléctricos en línea: horas, precio y certificados',
       intro: 'Haz coincidir las horas, estudia seguridad en bicicletas y patinetes eléctricos en línea por $1 la hora y revisa certificados. La aceptación varía.',
@@ -1077,7 +1077,7 @@ export const guidePages = {
     topic: 'Financial Responsibility',
     en: {
       path: '/guides/online-financial-responsibility-class-guide/',
-      title: 'Online Financial Responsibility Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      title: 'Online Financial Responsibility Class: Hours & Price',
       description: 'Match the hours on your order, study Financial Responsibility online at $1 per hour, and review certificates and refunds. Court acceptance varies.',
       heading: 'Online Financial Responsibility Class: How Hours, Pricing & Certificates Work',
       intro: 'Match the hours on your order, study Financial Responsibility online at $1 per hour, and review certificates and refunds. Court acceptance varies.',
@@ -1094,7 +1094,7 @@ export const guidePages = {
     },
     es: {
       path: '/es/guias/clase-en-linea-de-responsabilidad-financiera/',
-      title: 'Clase de responsabilidad financiera en línea: horas, precio y certificados | CourtOrdered.me',
+      title: 'Clase de responsabilidad financiera en línea: horas y precio',
       description: 'Haz coincidir las horas de tu orden, estudia responsabilidad financiera en línea por $1 la hora y revisa los certificados y reembolsos. La aceptación varía.',
       heading: 'Clase de responsabilidad financiera en línea: horas, precio y certificados',
       intro: 'Haz coincidir las horas de tu orden, estudia responsabilidad financiera en línea por $1 la hora y revisa los certificados y reembolsos. La aceptación varía.',
@@ -1114,7 +1114,7 @@ export const guidePages = {
     topic: 'Healthy Relationships & Boundaries',
     en: {
       path: '/guides/online-healthy-relationships-boundaries-class-guide/',
-      title: 'Online Healthy Relationships & Boundaries Class: How Hours, Pricing & Certificates Work | CourtOrdered.me',
+      title: 'Online Healthy Relationships & Boundaries Class: Hours & Price',
       description: 'Match the hours on your order, study Healthy Relationships & Boundaries online at $1 per hour, and review certificates. Court acceptance varies.',
       heading: 'Online Healthy Relationships & Boundaries Class: How Hours, Pricing & Certificates Work',
       intro: 'Match the hours on your order, study Healthy Relationships & Boundaries online at $1 per hour, and review certificates. Court acceptance varies.',
@@ -1131,7 +1131,7 @@ export const guidePages = {
     },
     es: {
       path: '/es/guias/clase-en-linea-de-relaciones-saludables-y-limites/',
-      title: 'Clase de relaciones saludables y límites en línea: horas, precio y certificados | CourtOrdered.me',
+      title: 'Clase de relaciones saludables y límites en línea: horas y precio',
       description: 'Haz coincidir las horas de tu orden, estudia relaciones saludables y límites en línea por $1 la hora y revisa los certificados. La aceptación varía.',
       heading: 'Clase de relaciones saludables y límites en línea: horas, precio y certificados',
       intro: 'Haz coincidir las horas de tu orden, estudia relaciones saludables y límites en línea por $1 la hora y revisa los certificados. La aceptación varía.',
