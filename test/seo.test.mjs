@@ -252,7 +252,7 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   const anger = classifyDocument('/courses/anger-management', catalog);
   assert.equal(anger.canonicalPath, '/courses/anger-management/');
   const angerHtml = injectDocument(shell, anger, catalog);
-  assert.match(titleOf(angerHtml), /^Anger Management Online Course — \$1\/Hour, Self-Paced \| CourtOrdered\.me$/);
+  assert.match(titleOf(angerHtml), /^Anger Management Online Course — \$1\/Hour \| CourtOrdered\.me$/);
   assert.match(meta(angerHtml, 'description'), /Choose a listed length \(4\u20138 hours\)/);
   assert.match(rootHtml(angerHtml), /<td>4 hours<\/td><td>\$4\.00<\/td>/);
   assert.match(rootHtml(angerHtml), /<td>8 hours<\/td><td>\$8\.00<\/td>/);
