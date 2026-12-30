@@ -8,10 +8,10 @@ import test from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { caseNumberErrors, normalizeCaseNumber } from '../src/case-number.mjs';
-import { buildCertificate, publicCertificate, spanishCourseTitle, verifyCertificateLocale, certificateDisplayLocale } from '../src/certificate-public.mjs';
+import { buildCertificate, certificateLookupAddress, publicCertificate, spanishCourseTitle, verifyCertificateLocale, certificateDisplayLocale } from '../src/certificate-public.mjs';
 import { courseCanIssue, isSellable, legacyRegulatedTopics, orderCanIssue, regulatedDisplayLabel, regulatedTopicSet } from '../src/eligibility.mjs';
 import { embedCatalog, injectDocument, classifyDocument, renderSitemap } from '../src/public-seo.mjs';
-import { sellableTopics } from '../src/site-routes.mjs';
+import { sellableTopics, staticRoute } from '../src/site-routes.mjs';
 import { storeText } from '../src/store-language.js';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -71,6 +71,15 @@ test('certificate language prefers a stored value and verify stays English witho
   assert.equal(english.language, 'en');
   const legacy = buildCertificate({ course: { title: 'Anger Management', hours: 4 } }, { id: 'id', date: '2026-12-01', holderName: 'Sample Client' });
   assert.equal(legacy.language, undefined);
+});
+
+test('the address printed on a certificate opens the lookup page in its language', () => {
+  for (const [locale, address] of [['en', 'CourtOrdered.me/verify'], ['es', 'CourtOrdered.me/es/verificar']]) {
+    assert.equal(certificateLookupAddress(locale), address);
+    const route = staticRoute(address.slice('CourtOrdered.me'.length));
+    assert.equal(route?.id, 'verify');
+    assert.equal(route?.locale, locale);
+  }
 });
 
 test('regulated topics include the flag and current or legacy names', () => {

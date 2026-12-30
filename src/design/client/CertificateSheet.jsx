@@ -1,6 +1,6 @@
 import React from 'react';
 import { OfficialSealSvg } from '../shared/Icons.jsx';
-import { spanishCourseTitle } from '../../certificate-public.mjs';
+import { certificateLookupAddress, spanishCourseTitle } from '../../certificate-public.mjs';
 import { stateLabel } from '../../course-state-gate.mjs';
 import { storeText } from '../../store-language.js';
 
@@ -15,6 +15,11 @@ const gloss = {
 
 function es(label) {
   return storeText('es', label);
+}
+
+// On paper a link is only its words, so the address is printed with it.
+function LookupAddress({ locale }) {
+  return <> <strong className="cert-lookup-address">{certificateLookupAddress(locale)}</strong></>;
 }
 
 function CaseLine({ locale, caseNumber }) {
@@ -56,7 +61,7 @@ export function PortalCertificate({ cert, locale, pageLang }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, borderTop: '1px solid var(--border)', paddingTop: 18, fontSize: 13, color: 'var(--slate-500)' }}>
           <span>Completion Date: <strong style={{ color: 'var(--navy)' }}>{cert.completionDate}</strong></span>
           <span>Certificate ID: <strong style={{ color: 'var(--navy)' }}>{cert.id}</strong></span>
-          <a href={'/?verify=' + cert.id}>Verify this certificate</a>
+          <a href={'/?verify=' + cert.id}>Verify this certificate<LookupAddress locale="en" /></a>
         </div>
       </div>
     </div>;
@@ -110,8 +115,8 @@ export function PortalCertificate({ cert, locale, pageLang }) {
           <strong style={{ display: 'block', color: 'var(--navy)', marginTop: 4 }}>{cert.id}</strong>
         </span>
         <a href={'/?verify=' + cert.id}>
-          <span lang="es">{es('Verify this certificate')}</span>
-          <span lang="en" style={{ ...gloss, fontSize: 11 }}>Verify this certificate</span>
+          <span lang="es">{es('Verify this certificate')}<LookupAddress locale="es" /></span>
+          <span lang="en" style={{ ...gloss, fontSize: 11 }}>Verify this certificate<LookupAddress locale="en" /></span>
         </a>
       </div>
     </div>
