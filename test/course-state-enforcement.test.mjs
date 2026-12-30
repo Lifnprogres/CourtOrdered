@@ -662,3 +662,99 @@ test('postgres saves the block before checkout expiration and cancels the same u
     else process.env.DATABASE_URL = previous;
   }
 });
+
+test('a payment without a court order state is held once and never opens the course', async () => {
+  const { holdStatelessPayment } = await import('../src/course-state-enforcement.mjs');
+  const { cancelUnpaidWithdrawnOrders } = await import('../src/course-state-enforcement.mjs');
+  const { withdrawnCourseIds } = await import('../src/unsellable-courses.mjs');
+  const logs = [];
+  const payment = { method: 'stripe', reference: 'pi_synthetic', sessionId: 'cs_synthetic', amount: 400 };
+  const options = { now: '2026-12-22T07:00:00.000Z', log: line => logs.push(JSON.parse(line)) };
+  for (const courtOrderState of [undefined, null, '', 'ZZ']) {
+    const order = { id: 'o1', course: { id: 'anger-4' }, method: 'stripe', amount: 400, paid: false, courtOrderState };
+    assert.equal(holdStatelessPayment(order, payment, options), true);
+    assert.equal(holdStatelessPayment(order, payment, options), false);
+    assert.equal(order.paid, false);
+    assert.deepEqual(order.heldPayment, { ...payment, receivedAt: options.now });
+  }
+  assert.equal(logs.length, 4);
+  assert.equal(logs[0].event, 'payment_waiting_for_court_state');
+  for (const order of [{ courtOrderState: ' fl ' }, { paid: true }, { refundNeeded: true }, { course: { demo: true } }]) {
+    assert.equal(holdStatelessPayment(order, payment, options), false);
+    assert.equal(order.heldPayment, undefined);
+  }
+  // A bank reference on a waiting Zelle payment cannot confirm a second order.
+  const { zelleReferenceTaken } = await import('../src/course-state-enforcement.mjs');
+  assert.equal(zelleReferenceTaken({ z: { id: 'z', method: 'zelle', paid: false, reference: 'bank-1', heldPayment: { reference: 'bank-1' } } }, 'other', 'bank-1'), true);
+  const id = [...withdrawnCourseIds][0];
+  const waiting = { id: 'o2', course: { id }, method: 'stripe', amount: 400, paid: false, heldPayment: { ...payment } };
+  cancelUnpaidWithdrawnOrders({ o2: waiting });
+  assert.equal(waiting.refundNeeded, true);
+  assert.equal(waiting.blockedPayment.reference, 'pi_synthetic');
+  assert.equal(waiting.heldPayment, undefined);
+});
+
+test('a second payment for a course the buyer already has is flagged once and never opens a copy', async () => {
+  const { DUPLICATE_PAYMENT_REASON, customerDuplicatePayment, flagWaitingDuplicates, paidSibling, recordDuplicatePayment } = await import('../src/course-state-enforcement.mjs');
+  const make = (id, extra = {}) => ({ id, user: 'u1', course: { id: 'anger-4' }, method: 'stripe', amount: 400, paid: false, ...extra });
+  const heldPayment = { method: 'stripe', reference: 'pi_second', sessionId: 'cs_second', amount: 400, receivedAt: '2026-12-01T00:00:00.000Z' };
+  const paid = make('paid', { paid: true });
+  const orders = {
+    paid, waiting: make('waiting', { heldPayment }), unpaid: make('unpaid'),
+    other: make('other', { user: 'u2', heldPayment }), course: make('course', { course: { id: 'theft-4' }, heldPayment }),
+  };
+  assert.equal(paidSibling(orders, orders.waiting), paid);
+  for (const id of ['paid', 'other', 'course']) assert.equal(paidSibling(orders, orders[id]), null);
+  assert.equal(paidSibling(orders, make('demo', { course: { id: 'anger-4', demo: true } })), null);
+  const inTexas = make('tx', { paid: true, courtOrderState: 'TX' });
+  assert.equal(paidSibling({ inTexas }, make('ca', { courtOrderState: 'CA' })), null);
+  assert.equal(paidSibling({ inTexas }, make('tx2', { courtOrderState: ' tx ' })), inTexas);
+  assert.equal(paidSibling({ inTexas }, make('none')), inTexas);
+  const logs = [], options = { log: line => logs.push(JSON.parse(line)) };
+  assert.equal(flagWaitingDuplicates(orders, orders.unpaid, options), false);
+  assert.equal(flagWaitingDuplicates(orders, paid, options), true);
+  assert.equal(flagWaitingDuplicates(orders, paid, options), false);
+  assert.equal(recordDuplicatePayment(orders.waiting, { reference: 'pi_later' }, options), false);
+  assert.equal(orders.waiting.paid, false);
+  assert.equal(orders.waiting.heldPayment, undefined);
+  assert.equal(orders.waiting.cancelReason, DUPLICATE_PAYMENT_REASON);
+  assert.deepEqual(orders.waiting.blockedPayment, heldPayment);
+  assert.equal(orders.waiting.receivedReference, 'pi_second');
+  assert.equal(customerDuplicatePayment(orders.waiting), true);
+  assert.equal(customerDuplicatePayment(paid), false);
+  for (const id of ['other', 'course']) assert.deepEqual(orders[id].heldPayment, heldPayment);
+  assert.deepEqual(logs.map(line => line.event), ['duplicate_payment_refund_needed']);
+});
+
+test('every distinct payment on an order flagged for refund is kept, and a repeat changes nothing', async () => {
+  const { keepLaterPayment, zelleReferenceTaken } = await import('../src/course-state-enforcement.mjs');
+  const logs = [], options = { now: '2026-12-22T00:00:00.000Z', log: line => logs.push(line) };
+  const flagged = { id: 'z1', user: 'u1', course: { id: 'anger-4' }, method: 'zelle', amount: 400, paid: false };
+  assert.equal(keepLaterPayment(flagged, { method: 'zelle', reference: 'bank-a' }, options), false);
+  recordBlockedPayment(flagged, { method: 'zelle', reference: 'bank-a', amount: 400 }, options.now);
+  assert.equal(keepLaterPayment(flagged, { method: 'zelle', reference: 'bank-a' }, options), false);
+  assert.equal(keepLaterPayment(flagged, { method: 'zelle', reference: 'bank-b', amount: 400 }, options), true);
+  assert.equal(keepLaterPayment(flagged, { method: 'zelle', reference: ' bank-b ' }, options), false);
+  assert.equal(keepLaterPayment(flagged, { method: 'zelle', reference: 'bank-c' }, options), true);
+  assert.equal(keepLaterPayment(flagged, { method: 'zelle' }, options), false);
+  assert.deepEqual(flagged.laterPayments.map(later => later.reference), ['bank-b', 'bank-c']);
+  assert.equal(flagged.receivedReference, 'bank-a');
+  assert.equal(zelleReferenceTaken({ flagged }, 'z2', 'bank-b'), true);
+  assert.equal(zelleReferenceTaken({ flagged }, 'z2', 'bank-d'), false);
+  assert.equal(logs.length, 2);
+  assert.equal(logs.join('').includes('bank-'), false);
+  const card = { id: 's1', method: 'stripe', paid: false, refundNeeded: true, blockedPayment: { method: 'stripe', reference: null, sessionId: 'cs_1' } };
+  assert.equal(keepLaterPayment(card, { method: 'stripe', reference: 'pi_1', sessionId: 'cs_1' }, options), false);
+});
+
+test('a waiting payment that names a different state is not a duplicate', async () => {
+  const { flagWaitingDuplicates } = await import('../src/course-state-enforcement.mjs');
+  const make = (id, extra) => ({ id, user: 'u1', course: { id: 'anger-4' }, amount: 400, paid: false, ...extra });
+  const heldPayment = { method: 'stripe', reference: 'pi_ca', amount: 400, receivedAt: '2026-12-01T00:00:00.000Z' };
+  const paid = make('tx', { paid: true, courtOrderState: 'TX' });
+  const orders = { paid, ca: make('ca', { courtOrderState: 'CA', heldPayment }), tx2: make('tx2', { courtOrderState: 'TX', heldPayment }) };
+  assert.equal(flagWaitingDuplicates(orders, paid, { log() {} }), true);
+  assert.deepEqual(orders.ca.heldPayment, heldPayment);
+  assert.equal(orders.ca.refundNeeded, undefined);
+  assert.equal(orders.tx2.refundNeeded, true);
+});

@@ -86,7 +86,7 @@ test('checkout flag, refund anchor, and post-commit refresh are wired', () => {
   assert.match(server, /zelleEnabled:zelleCheckoutEnabled/);
   assert.match(server, /method==='zelle'&&!zelleCheckoutEnabled/);
   const returns = fs.readFileSync(path.join(root, 'src/storefront-return.mjs'), 'utf8');
-  assert.match(server, /stripeReturnUrls\(base,req\.body\.locale/);
+  assert.match(server, /stripeReturnUrls\(base,locale/);
   assert.match(returns, /checkout: 'cancelled'/);
   assert.match(server, /deferUntilCommit/);
   assert.match(storage, /client\.release\(failure \?\? client\.__coConnectionError\)/);

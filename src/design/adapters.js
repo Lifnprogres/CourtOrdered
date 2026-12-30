@@ -4,14 +4,15 @@ export const money = cents => currency.format(Number(cents || 0) / 100);
 export function clientOrder(order) {
   const blocked = order.courseStateBlocked === true;
   const comingSoon = order.comingSoon === true && !blocked;
+  const duplicate = order.duplicatePayment === true;
   return {
     id: order.id, category: order.category, courseTitle: order.title, purchasedHours: order.hours,
-    status: blocked ? 'course_state_blocked' : comingSoon ? 'coming_soon' : (order.cert || order.completed) ? 'completed' : order.paid ? 'in_progress' : 'pending_payment',
+    status: blocked ? 'course_state_blocked' : comingSoon ? 'coming_soon' : duplicate ? 'duplicate_payment' : (order.cert || order.completed) ? 'completed' : order.paid ? 'in_progress' : 'pending_payment',
     completedLessons: order.completedLessons, totalLessons: order.totalLessons, progressPercent: order.progress,
     courseTitleEs: order.titleEs, currentLessonTitle: order.currentLessonTitle, currentLessonTitleEs: order.currentLessonTitleEs,
     completedMinutes: order.completedMinutes ?? 0, amountDue: blocked || comingSoon ? undefined : money(order.amount),
-    ...(blocked ? { courtOrderState: order.courtOrderState } : {}),
-    demo: order.demo, method: order.method, refundStatus: order.refund?.status,
+    courtOrderState: order.courtOrderState,
+    courtStateNeeded: order.courtStateNeeded === true, paymentReceived: order.paymentReceived === true, demo: order.demo, method: order.method, refundStatus: order.refund?.status,
     completedDate: order.cert?.date, certificateId: order.cert?.id,
   };
 }
@@ -21,7 +22,7 @@ export function certificateFromApi(cert, extra = {}) {
     id: cert.id, courseTitle: cert.title, clientName: cert.name, hoursCompleted: cert.hours,
     completionDate: cert.date, verificationCode: cert.id, demo: cert.demo,
     courseTitleEs: cert.titleEs || extra.titleEs, language: cert.language,
-    category: extra.category, caseNumber: extra.caseNumber || null, orderId: extra.orderId,
+    category: extra.category, caseNumber: extra.caseNumber || null, orderId: extra.orderId, courtOrderState: extra.courtOrderState,
   };
 }
 

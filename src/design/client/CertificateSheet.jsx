@@ -1,6 +1,7 @@
 import React from 'react';
 import { OfficialSealSvg } from '../shared/Icons.jsx';
 import { spanishCourseTitle } from '../../certificate-public.mjs';
+import { stateLabel } from '../../course-state-gate.mjs';
 import { storeText } from '../../store-language.js';
 
 const gloss = {
@@ -119,9 +120,11 @@ export function PortalCertificate({ cert, locale, pageLang }) {
 
 export function certificateChipLabel(cert, locale) {
   const hours = cert.hoursCompleted;
+  const issuedIn = stateLabel(cert.courtOrderState, locale);
+  const state = issuedIn ? ` · ${issuedIn}` : '';
   if (locale === 'es') {
     const title = spanishCourseTitle(cert);
-    return <span lang={title.lang}>{title.text} ({hours} h)</span>;
+    return <span lang={title.lang}>{title.text} ({hours} h){state}</span>;
   }
-  return `${cert.courseTitle} (${hours}h)`;
+  return `${cert.courseTitle} (${hours}h)${state}`;
 }
