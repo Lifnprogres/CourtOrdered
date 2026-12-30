@@ -51,6 +51,14 @@ export function ClientPortal({
   const [showNewMsgModal, setShowNewMsgModal] = useState(false);
   const [newSubject, setNewSubject] = useState('');
   const [newBody, setNewBody] = useState('');
+  const [newMsgError, setNewMsgError] = useState('');
+  const [replyError, setReplyError] = useState('');
+  const [sending, setSending] = useState(false);
+  // State changes too late to stop the second click of a double click.
+  const sendingNow = useRef(false);
+  const messageDialog = useRef(null);
+  const messageTrigger = useRef(null);
+  const messageError = useRef(null);
   const [refundEnrollment, setRefundEnrollment] = useState(null);
   const [refundDate, setRefundDate] = useState('');
   const [refundReason, setRefundReason] = useState('');
@@ -98,11 +106,66 @@ export function ClientPortal({
     };
   }, [refundEnrollment]);
 
+  function openNewMessage(event) {
+    messageTrigger.current = event.currentTarget;
+    setNewMsgError('');
+    setShowNewMsgModal(true);
+  }
+
+  useEffect(() => {
+    if (!showNewMsgModal) return undefined;
+    if (!messageTrigger.current || !document.contains(messageTrigger.current)) messageTrigger.current = document.activeElement;
+    const dialog = messageDialog.current;
+    dialogFocusable(dialog)[0]?.focus();
+    function onKey(event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setShowNewMsgModal(false);
+        return;
+      }
+      if (event.key !== 'Tab' || !dialog) return;
+      const next = cycleDialogFocus(dialogFocusable(dialog), document.activeElement, event.shiftKey);
+      if (!next) return;
+      event.preventDefault();
+      next.focus();
+    }
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      const trigger = messageTrigger.current;
+      messageTrigger.current = null;
+      if (trigger && document.contains(trigger)) trigger.focus();
+    };
+  }, [showNewMsgModal]);
+
+  // On a phone the reply box can be at the bottom edge, with the error below it.
+  useEffect(() => {
+    if (newMsgError || replyError) messageError.current?.scrollIntoView({ block: 'nearest' });
+  }, [newMsgError, replyError]);
+
+  // Sends one message at a time. Returns the saved conversation, or null after showing what went wrong.
+  async function sendOnce(send, setError) {
+    if (sendingNow.current) return null;
+    sendingNow.current = true;
+    setSending(true);
+    setError('');
+    try {
+      const result = await send();
+      if (result?.ok) return result.thread;
+      setError(result?.error || 'The connection failed. Check your network and try again.');
+      return null;
+    } finally {
+      sendingNow.current = false;
+      setSending(false);
+    }
+  }
+
   useEffect(() => {
     if (!helpApplicationRequest) return;
     setActiveTab('messages');
     setNewSubject(label('Course assistance application'));
     setNewBody(label('I am requesting help covering the cost of a required course.\n\nCourse and required hours:\n\nBriefly describe your financial hardship:\n\nI have confirmed that my supervising authority accepts this course format:'));
+    setNewMsgError('');
     setShowNewMsgModal(true);
   }, [helpApplicationRequest]);
 
@@ -111,6 +174,7 @@ export function ClientPortal({
     setActiveTab('messages');
     setNewSubject(supportDraft.subject);
     setNewBody(supportDraft.body);
+    setNewMsgError('');
     setShowNewMsgModal(true);
   }, [supportDraft]);
 
@@ -166,7 +230,7 @@ export function ClientPortal({
   const handleSubmitNewThread = async (e) => {
     e.preventDefault();
     if (!newSubject.trim() || !newBody.trim()) return;
-    const created = await onCreateThread({ subject: newSubject.trim(), body: newBody.trim() });
+    const created = await sendOnce(() => onCreateThread({ subject: newSubject.trim(), body: newBody.trim() }), setNewMsgError);
     if (!created) return;
     setActiveThreadId(created.id);
     setNewSubject('');
@@ -177,7 +241,7 @@ export function ClientPortal({
   const handleSubmitReply = async (e) => {
     e.preventDefault();
     if (!replyText.trim() || !activeThread) return;
-    if (await onSendClientReply(activeThread.id, replyText.trim())) setReplyText('');
+    if (await sendOnce(() => onSendClientReply(activeThread.id, replyText.trim()), setReplyError)) setReplyText('');
   };
 
   const handleSubmitRefund = async (e) => {
@@ -443,7 +507,7 @@ export function ClientPortal({
                 <h1 className="page-title">{t.messages}</h1>
                 <p className="page-subtitle">{label("Contact CourtOrdered.me support and track replies.")}</p>
               </div>
-              <button className="btn-primary sm" onClick={() => setShowNewMsgModal(true)}>
+              <button className="btn-primary sm" onClick={openNewMessage}>
                 + {t.contactSupport}
               </button>
             </div>
@@ -453,7 +517,7 @@ export function ClientPortal({
                 title={label('No support conversations yet')}
                 description={label('Have a question about your court paperwork, payment, or lessons? Start a thread with our team.')}
                 actionLabel={t.contactSupport}
-                onAction={() => setShowNewMsgModal(true)}
+                onAction={openNewMessage}
               />
             ) : (
               <div className="inbox-layout">
@@ -462,7 +526,7 @@ export function ClientPortal({
                     <button
                       key={th.id}
                       className={`thread-item ${activeThread?.id === th.id ? 'active' : ''}`}
-                      onClick={() => setActiveThreadId(th.id)}
+                      onClick={() => { setActiveThreadId(th.id); setReplyError(''); }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
                         <span className={`badge ${th.status === 'resolved' ? 'badge-green' : 'badge-teal'}`}>
@@ -496,15 +560,17 @@ export function ClientPortal({
                       </div>
                     </div>
 
-                    <form onSubmit={handleSubmitReply} style={{ borderTop: '1px solid var(--border)', paddingTop: 14, display: 'flex', gap: 10 }}>
+                    <form onSubmit={handleSubmitReply} style={{ borderTop: '1px solid var(--border)', paddingTop: 14, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                       <input
+                        style={{ flex: '1 1 0', minWidth: 0 }}
                         className="form-control"
                         placeholder={label('Write a reply...')}
                         aria-label={label('Write a reply...')}
                         value={replyText}
                         onChange={(e) => setReplyText(e.target.value)}
                       />
-                      <button type="submit" className="btn-primary sm">{t.sendReply}</button>
+                      <button type="submit" className="btn-primary sm" aria-disabled={sending || undefined}>{t.sendReply}</button>
+                      {replyError && !showNewMsgModal && <p ref={messageError} className="design-error" role="alert" style={{ flex: '1 0 100%' }}>{label(replyError)}</p>}
                     </form>
                   </div>
                 )}
@@ -517,8 +583,8 @@ export function ClientPortal({
       {/* New Support Message Modal */}
       {showNewMsgModal && (
         <div className="modal-backdrop">
-          <div className="modal-card">
-            <h2 style={{ fontSize: 20, fontWeight: 800, marginBottom: 14 }}>{t.contactSupport}</h2>
+          <div className="modal-card" ref={messageDialog} role="dialog" aria-modal="true" aria-labelledby="new-message-title">
+            <h2 id="new-message-title" style={{ fontSize: 20, fontWeight: 800, marginBottom: 14 }}>{t.contactSupport}</h2>
             <form onSubmit={handleSubmitNewThread}>
               <div className="form-field">
                 <label className="form-label" htmlFor="support-subject">{label("Subject")}</label>
@@ -544,9 +610,10 @@ export function ClientPortal({
                   onChange={(e) => setNewBody(e.target.value)}
                 />
               </div>
+              {newMsgError && <p ref={messageError} className="design-error" role="alert">{label(newMsgError)}</p>}
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
                 <button type="button" className="btn-secondary sm" onClick={() => setShowNewMsgModal(false)}>{label("Cancel")}</button>
-                <button type="submit" className="btn-primary sm">{label("Send Message")}</button>
+                <button type="submit" className="btn-primary sm" aria-disabled={sending || undefined}>{label("Send Message")}</button>
               </div>
             </form>
           </div>

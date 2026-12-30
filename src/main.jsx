@@ -1086,6 +1086,19 @@ function App() {
     });
   }
 
+  // The client portal shows a failed message next to the form, where the customer is typing.
+  async function sendClientMessage(path, data) {
+    setMessage('');
+    setRetry(null);
+    try {
+      const next = await api(path, data);
+      setThreads(current => [next, ...current.filter(thread => thread.id !== next.id)]);
+      return { ok: true, thread: next };
+    } catch (error) {
+      return { ok: false, error: error.message };
+    }
+  }
+
   async function saveCourse(value) {
     return run(async () => {
       await api('admin/course', adminCourseToApi(value));
@@ -1159,8 +1172,8 @@ function App() {
           return { ok: false, error: clarifyRefundError(error.message) };
         }
       }}
-      onCreateThread={data => updateThread('support', data)}
-      onSendClientReply={(id, body) => updateThread('support/' + id + '/reply', { body })} />}
+      onCreateThread={data => sendClientMessage('support', data)}
+      onSendClientReply={(id, body) => sendClientMessage('support/' + id + '/reply', { body })} />}
     {page === 'admin' && me?.admin && staff && <AdminPortal lang={locale} onChangeLang={setLocale} courses={staff.courses.filter(course => !course.demo).map(adminCourseFromApi)} categories={categories}
       orders={staff.orders} fetchReport={fetchReport}
       onSaveCourse={saveCourse}
