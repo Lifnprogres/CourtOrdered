@@ -126,6 +126,17 @@ function useScrollTrack() {
   return { track, canLeft, canRight, scrollByPage };
 }
 
+// A card the keyboard reaches can be half cut off on a phone. Line it up where a swipe would leave it.
+function showFocusedCard(event) {
+  const shelf = event.currentTarget;
+  const card = event.target;
+  if (card.parentElement !== shelf || !card.matches(':focus-visible')) return;
+  const shelfBox = shelf.getBoundingClientRect();
+  const cardBox = card.getBoundingClientRect();
+  if (cardBox.left >= shelfBox.left - 1 && cardBox.right <= shelfBox.right + 1) return;
+  card.scrollIntoView({ block: 'nearest', inline: 'start' });
+}
+
 function ScrollButtons({ canLeft, canRight, scrollByPage, leftLabel, rightLabel }) {
   return <div className="carousel-arrows">
     <button type="button" className="arrow-btn" aria-label={leftLabel} disabled={!canLeft} onClick={() => scrollByPage(-1)}>
@@ -372,7 +383,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
           </a>
         </div>
       </div>
-      <div className="shelf-scroll" ref={shelfScroll.track}>{recommendations.map(topic => {
+      <div className="shelf-scroll" ref={shelfScroll.track} onFocus={showFocusedCard}>{recommendations.map(topic => {
         const [from, to, badge, badgeEs] = Object.hasOwn(covers, topic.name)
           ? covers[topic.name]
           : ['#075c62', '#10334a', 'Available', 'Disponible'];

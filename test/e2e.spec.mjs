@@ -1298,6 +1298,63 @@ test('homepage recommends at least four available classes without custom covers'
   }
 });
 
+test('a recommended course card is fully in view when the keyboard reaches it', async ({ page }) => {
+  const base = (await (await page.request.get('/api/catalog')).json()).find(course => course.id === 'anger-4');
+  const topics = ['Life Skills', 'Stress Management', 'Impulse Control', 'Anger Management', 'Victim Impact Awareness', 'Conflict Resolution', 'Effective Communication'];
+  const entries = topics.map((category, i) => ({ ...base, id: 'focus-' + i, title: category + ' 4 hours', category, demo: false }));
+  await page.route('**/api/catalog*', route => route.fulfill({ json: entries }));
+  await page.route(/^http:\/\/[^/]+\/(es\/)?$/, async route => {
+    const response = await route.fetch();
+    const html = await response.text();
+    const body = html.replace(/(<script\b[^>]*\bid=["']initial-catalog["'][^>]*>)[\s\S]*?(<\/script>)/i,
+      (_, open, close) => open + JSON.stringify(entries) + close);
+    await route.fulfill({ response, body });
+  });
+  const focusedCard = () => page.evaluate(() => {
+    const card = document.activeElement;
+    const shelf = card.closest('.shelf-scroll');
+    if (!shelf) return { index: -1, visible: 0 };
+    const a = card.getBoundingClientRect();
+    const b = shelf.getBoundingClientRect();
+    const seen = Math.min(a.right, b.right, innerWidth) - Math.max(a.left, b.left, 0);
+    return { index: [...shelf.children].indexOf(card), visible: seen / a.width };
+  });
+  const expectInView = async (index, label) => {
+    await expect.poll(async () => {
+      const card = await focusedCard();
+      return card.index === index && card.visible > 0.98;
+    }, { message: label, timeout: 5_000 }).toBe(true);
+  };
+  for (const path of ['/', '/es/']) {
+    for (const width of [320, 390, 640, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      const cards = page.locator('.shelf-scroll .design-cover-button');
+      await expect(cards).toHaveCount(topics.length);
+      await cards.first().focus();
+      for (let i = 0; i < topics.length; i++) {
+        await expectInView(i, `${path} ${width}px Tab, card ${i + 1}`);
+        if (i < topics.length - 1) await page.keyboard.press('Tab');
+      }
+      for (let i = topics.length - 2; i >= 0; i--) {
+        await page.keyboard.press('Shift+Tab');
+        await expectInView(i, `${path} ${width}px Shift+Tab, card ${i + 1}`);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${path} ${width}px`).toBe(0);
+      // Without keyboard focus a card still settles at the left edge after a swipe.
+      const offset = await page.evaluate(async () => {
+        document.activeElement.blur();
+        const shelf = document.querySelector('.shelf-scroll');
+        const edge = () => Math.min(...[...shelf.children].map(card => Math.abs(card.getBoundingClientRect().left - shelf.getBoundingClientRect().left)));
+        shelf.scrollTo({ left: Math.round(shelf.children[0].getBoundingClientRect().width * 0.7), behavior: 'instant' });
+        await new Promise(resolve => setTimeout(resolve, 300));
+        return edge();
+      });
+      expect(offset, `${path} ${width}px resting card`).toBeLessThan(3);
+    }
+  }
+});
+
 test('guides hub links to courses and a guide opens the matching class', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: 'Guides' }).click();
