@@ -19,7 +19,7 @@ export const faqEs = [
   ['¿Hay una prueba gratis?', 'Sí. Prueba una lección breve sin crear una cuenta. La prueba no otorga crédito judicial ni certificado.'],
   ['¿Qué pasa si necesito otra cantidad de horas?', 'Cada tema ofrece duraciones fijas, como 1, 2, 4, 8, 12, 16, 20, 24, 32, 40 o 52 horas, no todos los números intermedios. Si tu cantidad de horas no aparece, usa Mi cantidad de horas no aparece y envía un mensaje a soporte antes de pagar.'],
   ['¿Cómo funciona la verificación?', 'Cada certificado incluye un código único. Ingrésalo en la página de verificación para confirmar el curso, las horas y la fecha de finalización.'],
-  ['¿Cuál es la política de reembolso?', 'Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, inicia sesión y elige Solicitar un reembolso. Sube la carta de rechazo en tu portal de cliente dentro de los 30 días posteriores al rechazo. El equipo revisa la solicitud. Si se aprueba, reembolsamos el monto total pagado. La aceptación del tribunal no está garantizada.'],
+  ['¿Cuál es la política de reembolso?', 'Si la autoridad que ordenó el curso rechaza tu certificado después de completar el curso, inicia sesión y elige Solicitar un reembolso. Sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud. Si se aprueba, reembolsamos el monto total pagado. La aceptación del tribunal no está garantizada.'],
   ['¿Ofrecen clases en vivo o terapia?', 'No. Todos los cursos son contenido educativo a tu propio ritmo.'],
   ['¿Cuánto cuestan los cursos?', 'Todos cuestan $1.00 por hora para una duración publicada. Pagas la duración que eliges.'],
 ];

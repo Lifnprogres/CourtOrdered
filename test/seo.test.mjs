@@ -266,7 +266,7 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
   assert.match(rootHtml(angerEsHtml), /reconocer desencadenantes/);
   assert.match(rootHtml(angerEsHtml), /\$1 por hora/);
   assert.match(rootHtml(angerEsHtml), /oficial de libertad condicional/);
-  assert.match(rootHtml(angerEsHtml), /portal de cliente dentro de los 30 días/);
+  assert.match(rootHtml(angerEsHtml), /portal de cliente dentro de 30 días de recibir el rechazo/);
   assert.match(rootHtml(angerEsHtml), new RegExp(hourMatchPromptEs.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.doesNotMatch(rootHtml(angerHtml), /1 hour|1-Hour|Official DUI/);
   const angerLd = blocks(angerHtml);
@@ -522,7 +522,7 @@ test('sellable topic overviews stay bilingual, honest, and off withdrawn topics'
     assert.match(es, /\$1 por hora/);
     assert.match(es, /propio ritmo/);
     assert.match(es, /oficial de libertad condicional/);
-    assert.match(es, /portal de cliente dentro de los 30 días/);
+    assert.match(es, /portal de cliente dentro de 30 días de recibir el rechazo/);
     assert.match(es, /aceptación del tribunal no está garantizada/);
     assert.doesNotMatch(en + es, /guaranteed acceptance|court-approved|accepted by all courts|legal defense|defensa legal/i);
     assert.doesNotMatch(es, /\busted\b|\bsu orden\b/i);

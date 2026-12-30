@@ -13,6 +13,21 @@ import { e2eServerEnv } from './e2e-env.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 
+test('Spanish refund deadlines count from receiving the rejection, as in English', () => {
+  const files = ['src/Storefront.jsx', 'src/course-faq.mjs', 'src/enrollment-next.mjs', 'src/faq-copy.mjs', 'src/guide-copy.mjs', 'src/llms-txt.mjs', 'src/policy-copy.mjs', 'src/public-copy.mjs', 'src/public-seo.mjs', 'src/store-language.js', 'src/topic-overviews.mjs'];
+  for (const file of files.filter(name => fs.existsSync(path.join(root, name)))) {
+    assert.doesNotMatch(fs.readFileSync(path.join(root, file), 'utf8'), /posteriores al rechazo/, file);
+  }
+  const start = /30 días de recibir el rechazo/;
+  assert.match(refundParagraphEs, start);
+  assert.match(refundSummaryEs, start);
+  assert.match(policyCopy.accessibility.es.paragraphs[0], start);
+  assert.match(storeText('es', 'Submit within 30 days of receiving the rejection'), start);
+  const consent = [...fs.readFileSync(path.join(root, 'src/main.jsx'), 'utf8').matchAll(/"(I verified that my court[^"]+)"/g)].map(match => match[1]);
+  assert.equal(consent.length, 1);
+  assert.match(storeText('es', consent[0]), start);
+});
+
 test('search folds accents and matches every token', () => {
   assert.equal(foldSearchText('Estres'), 'estres');
   assert.equal(foldSearchText('Manejo del estrés'), 'manejo del estres');

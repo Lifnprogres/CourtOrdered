@@ -6,7 +6,8 @@ import { configureEmail } from '../email.mjs';
 import { prepareRefundUpload } from '../refund-upload.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
-const today = new Date().toISOString().slice(0, 10);
+// Yesterday, because UTC is already on tomorrow's date during a US evening.
+const receivedOn = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
 
 function snapshotFor(order) {
   const token = 'ab'.repeat(32);
@@ -49,7 +50,7 @@ test('refund upload is parsed and stored before the state row is locked', async 
       assert.equal(locked, false);
       events.push('parse');
       return {
-        rejectionDate: today,
+        rejectionDate: receivedOn,
         reason: 'County probation rejected it. The phone number is on the letter.',
         evidence: { name: 'letter.jpg', type: 'image/jpeg', data: jpeg.toString('base64') },
       };
@@ -109,7 +110,7 @@ test('refund upload accepts a user_sessions token that is not in the snapshot', 
       return { user: 'u', expires: Date.now() + 60_000 };
     },
     parseBody: async () => ({
-      rejectionDate: today,
+      rejectionDate: receivedOn,
       reason: 'County probation rejected it. The phone number is on the letter.',
       evidence: { name: 'letter.jpg', type: 'image/jpeg', data: jpeg.toString('base64') },
     }),

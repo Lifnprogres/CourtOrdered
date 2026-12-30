@@ -26,11 +26,31 @@ export function refundFileKind(file) {
   return 'unsupported';
 }
 
-export function validateRejectionDate(value, now = new Date()) {
+// Dates here are in UTC, which is already on the next date during a US evening.
+// Day 30 therefore counts until it has ended in Hawaii (UTC-10), the last US state.
+const LAST_US_STATE_OFFSET_MS = 10 * 3600000;
+// A new date starts first at UTC-4: Eastern daylight time, Puerto Rico and the US Virgin Islands.
+// A rejection date after that is still in the future for the customer.
+const FIRST_US_OFFSET_MS = 4 * 3600000;
+const utcDay = time => Date.parse(new Date(time).toISOString().slice(0, 10) + 'T00:00:00Z');
+
+// The date on the customer's own calendar. Only their browser knows it.
+export function calendarDay(now = new Date()) {
+  const pad = number => String(number).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+// customerToday is given by the refund form. In winter UTC-4 is one hour ahead of Eastern time,
+// so without it the form would take tomorrow's date from 11 pm to midnight Eastern.
+export function validateRejectionDate(value, now = new Date(), customerToday = '') {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ''))) return refundErrors.date;
   const received = Date.parse(String(value) + 'T00:00:00Z');
-  const today = Date.parse(now.toISOString().slice(0, 10) + 'T00:00:00Z');
-  if (!Number.isFinite(received) || received > today || today - received > 30 * 86400000) return refundErrors.window;
+  // JavaScript turns February 29, 2027 into March 1. A date that is not on the calendar is refused.
+  if (!Number.isFinite(received) || new Date(received).toISOString().slice(0, 10) !== String(value)) return refundErrors.date;
+  const today = utcDay(now.getTime() - FIRST_US_OFFSET_MS);
+  const lastOpenDay = utcDay(now.getTime() - LAST_US_STATE_OFFSET_MS);
+  if (received > today || (customerToday && value > customerToday)) return refundErrors.date;
+  if (lastOpenDay - received > 30 * 86400000) return refundErrors.window;
   return '';
 }
 
