@@ -1,5 +1,6 @@
 import { hasSpanishLessonsSql, courseHasSpanishLessons } from './course-library.mjs';
 import { lessonRequiredSeconds, orderCompleted, publicRefund } from './order-progress.mjs';
+import { refundDue } from './src/course-state-enforcement.mjs';
 
 // Read-only admin payloads. The HTTP JSON is built here so the file store and
 // the targeted Postgres reads share one shape. Postgres never selects the whole
@@ -263,6 +264,7 @@ export function adminFeedbackStateFromRow(row, courseId) {
 }
 
 export function adminOrderSummary(order, users) {
+  const due = refundDue(order);
   return {
     id: order.id,
     reference: order.paymentCode ?? (!order.paid ? order.reference : undefined) ?? order.id,
@@ -278,7 +280,7 @@ export function adminOrderSummary(order, users) {
     method: order.method,
     paid: order.paid,
     acceptance: order.acceptance,
-    ...(order.refundNeeded === true ? { refundNeeded: true } : {}),
+    ...(order.refundNeeded === true ? { refundNeeded: true, refundDue: due, ...(due.length ? {} : { refundSettled: true }) } : {}),
     ...(order.refundNeeded === true && order.cancelReason === 'duplicate_payment' ? { duplicatePayment: true } : {}),
     ...(order.heldPayment ? { courtStateNeeded: true, receivedReference: order.heldPayment.reference ?? undefined } : {}),
     ...(order.method === 'paypal' && order.checkout && !order.paid ? { paypalOrder: order.checkout } : {}),

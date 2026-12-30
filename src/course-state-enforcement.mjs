@@ -158,6 +158,28 @@ export function flagWaitingDuplicates(orders, paid, options) {
   return changed;
 }
 
+// The payments on a flagged order that staff have not sent back yet, oldest first.
+export function refundDue(order) {
+  if (!order || order.paid === true || order.refundNeeded !== true) return [];
+  const first = order.blockedPayment || { reference: order.receivedReference };
+  const sent = new Set((order.refundsSent || []).map(item => item.payment));
+  return [first, ...(order.laterPayments || [])].map(payment => ({
+    payment: clip(payment.reference) || clip(payment.sessionId) || order.id,
+    reference: clip(payment.reference) || clip(payment.sessionId),
+    amount: Number.isInteger(payment.amount) ? payment.amount : order.amount,
+  })).filter(item => !sent.has(item.payment));
+}
+
+// Record that staff sent one of those payments back. The order stays flagged, so it can never be opened or paid,
+// its bank reference stays used, and a further payment on it asks for its own refund.
+export function recordRefundSent(order, { payment, reference, by }, now = new Date().toISOString()) {
+  const due = refundDue(order).find(item => item.payment === payment);
+  const sentAs = clip(reference);
+  if (!due || !sentAs) return false;
+  order.refundsSent = [...(order.refundsSent || []), { payment: due.payment, amount: due.amount, reference: sentAs, refundedAt: now, by }];
+  return true;
+}
+
 export function customerDuplicatePayment(order) {
   return order?.paid !== true && order?.refundNeeded === true && order.cancelReason === DUPLICATE_PAYMENT_REASON;
 }

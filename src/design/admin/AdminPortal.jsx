@@ -419,15 +419,15 @@ export function AdminPortal({
                 </div>
               </div>}
 
-              {orders.some(order => !order.demo && order.refundNeeded) && <section aria-label={label('Refund needed')}>
+              {orders.some(order => !order.demo && order.refundNeeded && !order.refundSettled) && <section aria-label={label('Refund needed')}>
                 <h2 className="section-title">{label('Refund needed')}</h2>
                 <ul>
-                  {orders.filter(order => !order.demo && order.refundNeeded).map(order => <li key={order.id}>
+                  {orders.filter(order => !order.demo && order.refundNeeded && !order.refundSettled).map(order => <li key={order.id}>
                     <span className="badge badge-red">{label('Refund needed')}</span>
-                    {' '}{regulatedDisplayLabel(order.title)} · {money(order.amount)}
+                    {' '}{order.name} · {regulatedDisplayLabel(order.title)}
                     {order.duplicatePayment ? <> · {label('Second payment for the same course')}</> : null}
-                    {order.receivedReference ? <> · <code>{order.receivedReference}</code></> : null}
-                    {(order.laterReferences || []).map(reference => <span key={reference}> · {label('Another payment')} <code>{reference}</code></span>)}
+                    {(order.refundDue || []).map(item => <p key={item.payment}>{money(item.amount)}{item.reference && <> · <code>{item.reference}</code></>}{' '}
+                      <button className="btn-secondary sm" aria-label={[label('Record refund'), order.name, money(item.amount), item.reference].filter(Boolean).join(' · ')} onClick={() => onRecordRefund(order.id, item.payment)}>{label('Record refund')}</button></p>)}
                   </li>)}
                 </ul>
               </section>}
@@ -457,7 +457,9 @@ export function AdminPortal({
                     {orders.filter(order => !order.demo).slice().sort((a, b) => (b.created || '').localeCompare(a.created || '')).map(order => <tr key={order.id}>
                       <td><strong>{order.name}</strong></td>
                       <td>{regulatedDisplayLabel(order.title)}</td><td>{order.hours}h</td>
-                      <td>{order.refundNeeded
+                      <td>{order.refundSettled
+                          ? <span className="badge badge-slate">{label('Refunded')} · {money(order.amount)}</span>
+                          : order.refundNeeded
                           ? <span className="badge badge-red">{label('Refund needed')} · {money(order.amount)}</span>
                           : order.courtStateNeeded
                             ? <span className="badge badge-amber">{label('Payment received')} · {label('Waiting for the court-order state')} · {money(order.amount)}</span>

@@ -88,12 +88,13 @@ export function configurePayPal(env) {
       return { id: data.id, url: approval.href };
     },
 
-    async capture(order, { timeout } = {}) {
+    // charge: false looks for a finished payment only. PayPal is then never asked for the money.
+    async capture(order, { timeout, charge = true } = {}) {
       const left = clock(timeout);
       const authorization = { Authorization: 'Bearer ' + await token(left) };
       const path = '/v2/checkout/orders/' + encodeURIComponent(order.checkout);
       const current = await request(left, path, { headers: authorization });
-      if (current.status !== 'APPROVED' && current.status !== 'COMPLETED') return null;
+      if (current.status !== 'COMPLETED' && (current.status !== 'APPROVED' || !charge)) return null;
       // Do not start taking the money unless there is time to hear the answer. Nothing is lost: the next check
       // starts again, and a payment PayPal finished after we stopped waiting is found by the status call above.
       if (current.status === 'APPROVED' && left() < captureMs) throw new Error('PayPal ran out of time');
