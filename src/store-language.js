@@ -521,6 +521,8 @@ const spanish = {
   "No support conversations yet": "Todavía no hay conversaciones con soporte",
   "Have a question about your court paperwork, payment, or lessons? Start a thread with our team.": "¿Tienes una pregunta sobre tus documentos del tribunal, tu pago o tus lecciones? Escríbele a nuestro equipo.",
   "Write a reply...": "Escribe una respuesta...",
+  "My required hour count is not listed": "La cantidad de horas que me piden no aparece",
+  "The hour count I need is not one of the listed course lengths.\n\nTopic:\n\nHours I was asked to complete:\n\n": "La cantidad de horas que necesito no está entre las duraciones publicadas.\n\nTema:\n\nHoras que me pidieron completar:\n\n",
 };
 
 export function storeText(locale, label) {

@@ -1152,6 +1152,7 @@ function App() {
       enrollments={orders.map(clientOrder)} certificates={orders.filter(item => item.cert).map(item => certificateFromApi(item.cert, { caseNumber: item.caseNumber, titleEs: item.titleEs, orderId: item.id, category: item.category, courtOrderState: item.courtOrderState }))}
       helpApplicationRequest={helpApplicationRequest}
       supportDraft={supportDraft}
+      onMessageDraftOpened={() => { setHelpApplicationRequest(0); setSupportDraft(null); }}
       refundRequestId={refundRequestId}
       onRefundClosed={() => setRefundRequestId(null)}
       threads={threads} onBrowse={browse} onRefresh={() => run(() => loadPortal(portalTab), true)}
