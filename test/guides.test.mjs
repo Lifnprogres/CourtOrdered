@@ -402,3 +402,19 @@ test('guide and course titles fit in search results and stay unique', () => {
   }
   assert.ok(seen.size > 80);
 });
+
+test('search descriptions fit, stay unique, and keep the acceptance warning', () => {
+  const seen = new Set();
+  // The refund policy description states the refund terms, so it is not shortened here.
+  const longOnPurpose = ['refunds'];
+  for (const match of renderSitemap(catalog).matchAll(/<loc>(.*?)<\/loc>/g)) {
+    const { pathname } = new URL(match[1]);
+    const route = classifyDocument(pathname, catalog);
+    const { description } = pageMeta(route);
+    assert.ok(!seen.has(description), description);
+    seen.add(description);
+    assert.match(description, /acceptance (varies|is not guaranteed)|aceptación (varía|del tribunal no está garantizada)/i, pathname);
+    if (!longOnPurpose.includes(route.id)) assert.ok(description.length <= 160, `${pathname} ${description.length}`);
+  }
+  assert.ok(seen.size > 80);
+});
