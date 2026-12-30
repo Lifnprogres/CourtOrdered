@@ -26,7 +26,7 @@ import { ClientPortal } from './design/client/ClientPortal.jsx';
 import { AdminPortal } from './design/admin/AdminPortal.jsx';
 import { BrandLogoIcon, SearchIcon, BookIcon, HeadphonesIcon, OfficialSealSvg } from './design/shared/Icons.jsx';
 import { adminCourseFromApi, adminCourseToApi, clientOrder, certificateFromApi, commitRevisionRefresh, money } from './design/adapters.js';
-import { certificateDisplayLocale, spanishCourseTitle, verifyCertificateLocale } from './certificate-public.mjs';
+import { certificateDisplayLocale, certificateLookupAddress, spanishCourseTitle, verifyCertificateLocale } from './certificate-public.mjs';
 import './design/portals.css';
 import './design/store.css';
 import './design/integration.css';
@@ -191,6 +191,7 @@ function Certificate({ cert, locale, pageLocale, caseNumber }) {
       {!cert.demo && <p>{locale === 'es' ? <span lang="es">{cert.hours} {t('instructional hours')}</span> : <>{cert.hours} {t('instructional hours')}</>}{gloss(cert.hours + ' instructional hours')}</p>}<p>{cert.date}</p>
       {caseNumber ? <p>{locale === 'es' ? <span lang="es">{t('Case number')}: {caseNumber}</span> : <>{t('Case number')}: {caseNumber}</>}{gloss('Case number')}</p> : null}
       <p>{locale === 'es' ? <span lang="es">{t('Certificate ID')} · {cert.id}</span> : <>{t('Certificate ID')} · {cert.id}</>}{gloss('Certificate ID')}</p>
+      <p>{locale === 'es' ? <span lang="es">{t('Verify this certificate')} · {certificateLookupAddress('es')}</span> : <>{t('Verify this certificate')} · {certificateLookupAddress('en')}</>}{gloss('Verify this certificate · ' + certificateLookupAddress('en'))}</p>
     </div>
   </div>;
 }

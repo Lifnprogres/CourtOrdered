@@ -662,6 +662,7 @@ a { color: inherit; text-decoration: none; }
   text-transform: none;
   color: var(--slate-500);
 }
+.cert-lookup-address { display: block; margin-top: 4px; color: var(--navy); overflow-wrap: anywhere; }
 .cert-bilingual-meta {
   display: grid;
   grid-template-columns: 1fr 1.35fr 1fr;

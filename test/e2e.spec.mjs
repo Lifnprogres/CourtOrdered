@@ -799,6 +799,13 @@ test('bilingual certificates, case numbers, and focus rings', async ({ page }) =
   await expect(page.getByText('Consulta, imprime o guarda tus certificados de finalización.')).toBeVisible();
   await expect(page.getByText(/court-ready|court-approved/i)).toHaveCount(0);
 
+  // On paper a link is only its words, so both lookup addresses are printed.
+  const lookupEn = sheet.getByText('CourtOrdered.me/verify', { exact: true });
+  const lookupEs = sheet.getByText('CourtOrdered.me/es/verificar', { exact: true });
+  await page.emulateMedia({ media: 'print' });
+  await expect(lookupEs).toBeVisible();
+  await expect(lookupEn).toBeVisible();
+  await page.emulateMedia({ media: null });
   const spanishPdf = await page.pdf({ format: 'Letter', printBackground: true });
   expect(spanishPdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g)).toHaveLength(1);
 
@@ -807,6 +814,10 @@ test('bilingual certificates, case numbers, and focus rings', async ({ page }) =
   await expect(sheet.getByText('Certificate of Completion', { exact: true })).toBeVisible();
   await expect(sheet.getByText('Certificado de finalización')).toHaveCount(0);
   await expect(sheet.getByText('Case number: SAMPLE-2026-0001')).toBeVisible();
+  await page.emulateMedia({ media: 'print' });
+  await expect(lookupEn).toBeVisible();
+  await expect(lookupEs).toHaveCount(0);
+  await page.emulateMedia({ media: null });
   const englishPdf = await page.pdf({ format: 'Letter', printBackground: true });
   expect(englishPdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g)).toHaveLength(1);
 
@@ -814,6 +825,7 @@ test('bilingual certificates, case numbers, and focus rings', async ({ page }) =
   await page.getByLabel('Certificate ID').fill('cert-refund');
   await page.getByRole('button', { name: 'Verify', exact: true }).click();
   await expect(page.locator('.certificate-printable').getByText('Ada Learner')).toBeVisible();
+  await expect(sheet.getByText('Verify this certificate · CourtOrdered.me/verify')).toBeVisible();
   await expect(page.getByText('SAMPLE-2026-0001')).toHaveCount(0);
   await expect(page.getByText('Case number')).toHaveCount(0);
 

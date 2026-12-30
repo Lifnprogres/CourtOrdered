@@ -105,6 +105,11 @@ export function verifyCertificateLocale(cert) {
   return cert?.language === 'es' ? 'es' : 'en';
 }
 
+// The public lookup page, written the way a person would type it from paper.
+export function certificateLookupAddress(locale) {
+  return 'CourtOrdered.me' + (locale === 'es' ? '/es/verificar' : '/verify');
+}
+
 export function storedCaseNumber(value) {
   return typeof value === 'string' && value ? value : null;
 }
