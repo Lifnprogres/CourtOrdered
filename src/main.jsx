@@ -133,6 +133,17 @@ function AccountMenu({ me, googleEnabled, locale, openPortal, onSignOut }) {
   </details>;
 }
 
+// After a page opens inside the site, focus goes to its heading so a screen reader announces it.
+// Focus that is already in the new page or in a dialog stays where it is.
+function focusPageHeading() {
+  const main = document.getElementById('main-content');
+  const active = document.activeElement;
+  if (!main || main.contains(active) || active?.closest('[role="dialog"], dialog')) return;
+  const target = main.querySelector('h1') ?? main;
+  if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+  target.focus({ preventScroll: true });
+}
+
 function skipToMainContent(event) {
   const main = document.getElementById('main-content');
   if (!main) return;
@@ -275,6 +286,13 @@ function Lesson({ order, onSubmit, busy, trial = false, locale, recordedPlayback
   const quizLocked = order.elapsed < order.required;
   const answersReady = questions.every((_, i) => Number.isInteger(choices[i]));
   const progress = Math.min(99, Math.floor(100 * (order.index + order.elapsed / (order.required || 1)) / order.course.lessons.length));
+  // The answer button is disabled while an answer is sent. After a wrong answer, focus goes back to it.
+  const answerButton = useRef(null);
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    if (wasBusy.current && !busy && document.activeElement === document.body) answerButton.current?.focus({ preventScroll: true });
+    wasBusy.current = busy;
+  }, [busy]);
   // The free trial page already supplies the main landmark.
   const Shell = trial ? React.Fragment : 'main';
   return <Shell {...(trial ? {} : { id: 'main-content', tabIndex: -1 })}><div className="container"><div className="lesson-shell">
@@ -308,7 +326,7 @@ function Lesson({ order, onSubmit, busy, trial = false, locale, recordedPlayback
               })} /> {option}
           </label>)}</div>
         </fieldset>)}
-      <button type="submit" className="btn-primary" disabled={busy || !answersReady || quizLocked}>{t("Save & Continue")}</button>
+      <button type="submit" ref={answerButton} className="btn-primary" disabled={busy || !answersReady || quizLocked}>{t("Save & Continue")}</button>
     </form>
     {!trial && !order.course.demo && !quizLocked && <CourseFeedback orderId={order.id} locale={locale} lessonIndex={order.index} />}
   </div></div></Shell>;
@@ -356,6 +374,12 @@ function GuestTrial({ onExit, onRegister, locale }) {
     }, 1000);
     return () => clearInterval(timer);
   }, [index, complete]);
+  const shownIndex = useRef(index);
+  useEffect(() => {
+    if (shownIndex.current === index) return;
+    shownIndex.current = index;
+    focusPageHeading();
+  }, [index]);
   function leave() {
     clearTrialProgress();
     onExit();
@@ -432,6 +456,21 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [verifyId, setVerifyId] = useState('');
   const [verified, setVerified] = useState(null);
+  const [headingFocus, setHeadingFocus] = useState(0);
+  // A direct visit or a refresh starts at the top of the page so Tab reaches the skip link.
+  const arriving = useRef(true);
+
+  useEffect(() => { if (headingFocus) focusPageHeading(); }, [headingFocus]);
+
+  // The next lesson, or the end of the course, replaces the page: start at its top, on its heading.
+  const shownLesson = useRef(null);
+  useEffect(() => {
+    const before = shownLesson.current;
+    shownLesson.current = page === 'lesson' && order ? { id: order.id, index: order.index } : null;
+    if (!before || before.id !== shownLesson.current?.id || before.index === shownLesson.current.index) return;
+    window.scrollTo(0, 0);
+    focusPageHeading();
+  }, [page, order?.id, order?.index]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -454,8 +493,9 @@ function App() {
     catch (error) { setMessage(error.message); if (canRetry) setRetry(() => action); return null; }
   }
 
-  function navigate(next) {
+  function navigate(next, moveFocus = !arriving.current) {
     setPage(next);
+    if (moveFocus) setHeadingFocus(value => value + 1);
     setMessage('');
     setRetry(null);
     window.scrollTo(0, 0);
@@ -544,12 +584,46 @@ function App() {
     navigate('trial');
   }
 
+  // Back and Forward: opens the trial, course, library or sign-in page that belongs to the history entry.
+  // An order is only read here. Payment confirmation stays with openOrder and the Check payment status button.
+  const openHistoryPage = useRef(null);
+  openHistoryPage.current = state => {
+    const params = new URLSearchParams(location.search);
+    const id = params.get('order');
+    if (id) {
+      if (!me) { setIntent({ order: id }); setPage('account'); return true; }
+      if (order?.id === id) { setPage('lesson'); return true; }
+      run(async () => {
+        const next = await api('order/' + encodeURIComponent(id));
+        if (new URLSearchParams(location.search).get('order') !== id) return;
+        setOrder(next);
+        setPaymentChecked(false);
+        setPage('lesson');
+      });
+      return true;
+    }
+    if (params.get('trial') === '1') { setPage('trial'); return true; }
+    if (params.has('verify')) { setPage('verify'); return true; }
+    if (state?.page === 'portal' && me) {
+      setPage('portal');
+      Promise.all([api('orders'), api('support')]).then(([items, conversations]) => { setOrders(items); setThreads(conversations); }).catch(() => {});
+      return true;
+    }
+    if (state?.page === 'account' && !me) { setPage('account'); return true; }
+    return false;
+  };
+
   useEffect(() => {
-    const sync = () => {
+    const sync = event => {
       setHref(location.pathname + location.search + location.hash);
       setLocale(localeFromPath(location.pathname));
       const next = pageFromLocation(location);
+      // A link to a place on the same page also ends up here, without a saved state.
+      const samePageLink = !event.state && location.hash;
       if (next) setPage(next);
+      else if (!samePageLink) {
+        if (!openHistoryPage.current(event.state)) setPage(documentId(location.pathname) === 'not-found' ? 'not-found' : 'catalog');
+      }
       else setPage(current => (
         !(current === 'verify' && new URLSearchParams(location.search).has('verify')) && ['privacy', 'terms', 'accessibility', 'forgot-password', 'reset-password', 'faq', 'about', 'partners', 'refunds', 'verify', 'courses', 'guides', 'guide-confirm', 'guide-anger', 'guide-theft', 'guide-conflict', 'guide-impulse', 'guide-victim', 'guide-life', 'guide-stress', 'guide-communication', 'guide-cognitive', 'guide-emotional', 'guide-accountability', 'guide-bullying', 'guide-vandalism', 'guide-gambling', 'guide-social-media', 'guide-truancy', 'guide-child-abuse', 'guide-ebike', 'guide-financial', 'guide-relationships', 'account', 'not-found'].includes(current)
           ? (documentId(location.pathname) === 'not-found' ? 'not-found' : 'catalog')
@@ -663,7 +737,7 @@ function App() {
     }
   }
 
-  useEffect(() => { run(initialize, true); }, []);
+  useEffect(() => { run(initialize, true).finally(() => { arriving.current = false; }); }, []);
 
   useEffect(() => {
     let active = true;
@@ -844,6 +918,12 @@ function App() {
       setOrders(items);
       setThreads(conversations);
       setPortalTab(tab);
+      if (history.state?.page !== 'portal') {
+        const home = homePath();
+        const replace = history.state?.page === 'account' || new URLSearchParams(location.search).get('library') === '1';
+        history[replace ? 'replaceState' : 'pushState']({ page: 'portal' }, '', home);
+        setHref(home);
+      }
       navigate('portal');
     } finally {
       setLoadingPortal(false);
@@ -1011,7 +1091,7 @@ function App() {
           setHref(home);
           window.dispatchEvent(new Event('hashchange'));
         }
-        setQuery(event.target.value); navigate('catalog');
+        setQuery(event.target.value); navigate('catalog', false);
       }}
       openPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })}
       openAdmin={() => run(async () => { await refreshAdmin(); navigate('admin'); })}
