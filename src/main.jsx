@@ -1202,9 +1202,9 @@ function App() {
         if (reference) run(async () => { await api('admin/confirm', { id, reference }); await refreshAdmin(); });
       }}
       onCheckPayPal={id => run(async () => { const answer = await api('admin/paypal-check', { id }); await refreshAdmin().catch(() => {}); return answer; })}
-      onRecordRefund={id => {
+      onRecordRefund={(id, payment) => {
         const reference = prompt('After sending the refund through the original payment method, enter its transaction reference.');
-        if (reference) run(async () => { await api('admin/refund', { id, reference }); await refreshAdmin(); });
+        if (reference) run(async () => { await api('admin/refund', { id, reference, payment }); await refreshAdmin(); });
       }}
       onViewRefundEvidence={id => window.open('/api/admin/refund/' + encodeURIComponent(id) + '/evidence', '_blank', 'noopener')}
       onLoadCourseStateRules={() => api('admin/course-state-rules')}

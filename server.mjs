@@ -10,7 +10,7 @@ import { googleAuthEnabled, googleRequestSkipsState, mountGoogleAuth } from './g
 import { checkoutCourseTitle, coursePriceCents } from './src/pricing.mjs';
 import { isSellable, orderCanIssue, regulatedDisplayLabel, regulatedTopicSet } from './src/eligibility.mjs';
 import { blockedCourseLine, courseStateDecision, normalizeCounty, normalizeStateCode, parseCourtOrder, publicAvailability, suggestStateFromHeaders, writeCourseStateRule } from './src/course-state-gate.mjs';
-import { applyCourseStateBlock, customerComingSoon, customerCourseStateBlock, customerDuplicatePayment, flagWaitingDuplicates, holdStatelessPayment, keepLaterPayment, logCourseStateRefundNeeded, logWithdrawnRefundNeeded, paidSibling, paymentAccessDenied, paymentIntentReference, recordBlockedPayment, recordDuplicatePayment, reusableOrders, stillPayable, UNCLEAR_UNPAID_ORDERS, unpaidSaleWithdrawn, withdrawUnsellableOpenOrders, WITHDRAWN_SALE_REASON, zelleReferenceTaken } from './src/course-state-enforcement.mjs';
+import { applyCourseStateBlock, customerComingSoon, customerCourseStateBlock, customerDuplicatePayment, flagWaitingDuplicates, holdStatelessPayment, keepLaterPayment, logCourseStateRefundNeeded, logWithdrawnRefundNeeded, paidSibling, paymentAccessDenied, paymentIntentReference, recordBlockedPayment, recordDuplicatePayment, recordRefundSent, reusableOrders, stillPayable, UNCLEAR_UNPAID_ORDERS, unpaidSaleWithdrawn, withdrawUnsellableOpenOrders, WITHDRAWN_SALE_REASON, zelleReferenceTaken } from './src/course-state-enforcement.mjs';
 import { isWithdrawnCourse } from './src/unsellable-courses.mjs';
 import { buildCertificate, certificateDate, publicCertificate, storedCaseNumber } from './src/certificate-public.mjs';
 import { normalizeCaseNumber } from './src/case-number.mjs';
@@ -744,11 +744,15 @@ app.post('/api/order/:id/paypal-confirm',async(req,res)=>{
   const {id,checkout}=o;
   res.once('close',()=>{if(!res.writableFinished||res.statusCode!==200)notePayPalUnconfirmed(id,checkout)});
   try {
-    const capture=await beforeDeadline(limit=>paypal.capture(o,limit),cardCheckoutMs);
+    // Money that would have to be sent straight back is never taken: the buyer already has this course for the
+    // same court order, or it can no longer be sold. A payment PayPal has already completed is still recorded.
+    const owned=paidSibling(db.orders,o);
+    const charge=!owned&&o.refundNeeded!==true&&!unpaidSaleWithdrawn(o)&&!paymentAccessDenied(o,await storage.listCourseStateRules());
+    const capture=await beforeDeadline(limit=>paypal.capture(o,{...limit,charge}),cardCheckoutMs);
     // The buyer left and Postgres has already closed this request. Nothing can be saved here; staff have the note.
     if(res.destroyed&&storage.middleware)return;
     if(capture)await settlePayPal(o,capture,req.user.email);
-    res.json(state(o));
+    res.json(state(!capture&&owned?owned:o));
   }catch{err(res,'PayPal confirmation unavailable. Check payment status again.',503)}
 });
 app.post('/api/order/:id/refund', (req, res) => {
@@ -1103,7 +1107,7 @@ app.post('/api/admin/paypal-check',async(req,res)=>{
     res.json({result:o.refundNeeded?'refund_needed':o.heldPayment?'court_state_needed':result});
   }catch{err(res,'PayPal did not answer. Try again.',503)}
 });
-app.post('/api/admin/refund',(req,res)=>{const o=db.orders[req.body.id],reference=String(req.body.reference||'').trim();if(!o||o.refund?.status!=='requested'||!reference)return err(res,'Pending request and actual refund transaction reference required');o.refund={...o.refund,status:'refunded',reference:reference.slice(0,200),amount:o.amount,refundedAt:new Date().toISOString(),by:req.user.id};save();res.json({ok:true})});
+app.post('/api/admin/refund',(req,res)=>{const o=db.orders[req.body.id],reference=String(req.body.reference||'').trim();if(o?.refundNeeded===true&&o.paid!==true){if(!recordRefundSent(o,{payment:req.body.payment,reference,by:req.user.id}))return err(res,'Payment waiting for a refund and actual refund transaction reference required');save();return res.json({ok:true})}if(!o||o.refund?.status!=='requested'||!reference)return err(res,'Pending request and actual refund transaction reference required');o.refund={...o.refund,status:'refunded',reference:reference.slice(0,200),amount:o.amount,refundedAt:new Date().toISOString(),by:req.user.id};save();res.json({ok:true})});
 app.use('/api',(req,res)=>err(res,'API endpoint not found',404));
 app.use('/api', handleApiError);
 let indexShell;
