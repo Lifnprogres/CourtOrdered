@@ -475,7 +475,8 @@ function App() {
 
   useEffect(() => {
     document.documentElement.lang = locale;
-    localStorage.setItem('courtordered-store-language', locale);
+    // A browser that blocks site data refuses this. The address already carries the language, so the page works without it.
+    try { localStorage.setItem('courtordered-store-language', locale); } catch { /* ignore */ }
   }, [locale]);
 
   useEffect(() => {
