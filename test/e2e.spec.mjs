@@ -1835,3 +1835,27 @@ test('a lesson warning about a lost connection goes away once the time is saved 
   await expect(warning).toHaveCount(0, { timeout: 15_000 });
   await expect(page.locator('.timer-clock')).toBeVisible();
 });
+
+test('the site opens in a browser that refuses to save site data', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const name of ['localStorage', 'sessionStorage']) {
+      Object.defineProperty(window, name, { configurable: true, get() { throw new DOMException('Access is denied for this document.', 'SecurityError'); } });
+    }
+  });
+  let reports = 0;
+  page.on('request', request => { if (request.url().endsWith('/api/client-error')) reports += 1; });
+  for (const [path, heading] of [['/verify/', 'Verify certificate'], ['/es/verificar/', 'Verificar certificado']]) {
+    await page.goto(path);
+    await expect(page.locator('main h1')).toHaveText(heading);
+    await expect(page.locator('.site-header')).toBeVisible();
+  }
+  await page.goto('/?trial=1');
+  await page.getByRole('button', { name: 'Listen', exact: true }).click();
+  await expect(page.locator('.audio-title')).toBeVisible();
+  await page.goto('/');
+  await page.locator('.lang-toggle a[lang="es"]').click();
+  await expect(page).toHaveURL(/\/es\/$/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.locator('.site-header')).toBeVisible();
+  expect(reports).toBe(0);
+});
