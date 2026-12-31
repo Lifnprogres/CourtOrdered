@@ -1812,6 +1812,62 @@ test('Back and Forward open the trial, library, course and sign-in page that bel
   }
 });
 
+test('a page or an answer that arrives late does not replace what was opened since', async ({ page }) => {
+  await signInWhenReady(page, 'learner@example.com');
+  let release;
+  let held = null;
+  const hold = name => { held = name; return new Promise(resolve => { release = () => { held = null; resolve(); }; }); };
+  let gate = Promise.resolve();
+  await page.route('**/api/orders', async route => { if (held === 'orders') await gate; await route.continue(); });
+  await page.route(/\/api\/order\/order-(live|audio)(\/(tick|answer))?$/, async route => {
+    const [, id, , action] = /order-(live|audio)(\/(tick|answer))?$/.exec(route.request().url());
+    if (action === 'answer' && held === 'answer') await gate;
+    const lesson = number => ({ title: id + ' lesson ' + number, text: 'Read this first.', question: 'Ready?', options: ['No', 'Yes'], minutes: 60 });
+    await route.fulfill({ json: {
+      id: 'order-' + id, paid: true, method: 'stripe', amount: 400, required: 3600,
+      index: action === 'answer' ? 1 : 0, elapsed: action === 'answer' ? 0 : 3600,
+      course: { id: 'anger-4', title: 'Anger Management', hours: 2, category: 'Anger Management', lessons: [lesson(1), lesson(2)] },
+    } });
+  });
+  for (const [home, faq] of [['/', '/faq/'], ['/es/', '/es/preguntas-frecuentes/']]) {
+    // The library answers after the visitor has gone on to the FAQ.
+    await page.goto(home);
+    const library = page.locator('.site-header').getByRole('button', { name: home === '/' ? 'Library' : 'Biblioteca', exact: true });
+    await expect(library).toBeVisible();
+    gate = hold('orders');
+    const asked = page.waitForRequest('**/api/support');
+    await library.click();
+    await asked;
+    await page.locator('.footer-links a[href="' + faq + '"]').click();
+    const loaded = page.waitForResponse('**/api/orders');
+    release();
+    await loaded;
+    await expect(page.getByText(home === '/' ? 'Loading your account…' : 'Cargando tu cuenta…')).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(faq + '$'));
+    await expect(page.locator('.portal-tabs')).toHaveCount(0);
+
+    // The answer of one course is saved after another course was opened.
+    await page.goto(home + '?order=order-audio');
+    await expect(page.locator('.lesson-heading')).toHaveText('audio lesson 1');
+    await page.evaluate(target => {
+      history.pushState({ page: 'lesson' }, '', target);
+      dispatchEvent(new PopStateEvent('popstate', { state: { page: 'lesson' } }));
+    }, home + '?order=order-live');
+    await expect(page.locator('.lesson-heading')).toHaveText('live lesson 1');
+    gate = hold('answer');
+    await page.locator('.quiz-opt input').nth(1).check();
+    const submit = page.locator('.checkpoint-card button[type="submit"]');
+    await submit.click();
+    await page.goBack();
+    await expect(page.locator('.lesson-heading')).toHaveText('audio lesson 1');
+    await page.locator('.quiz-opt input').nth(1).check();
+    await expect(submit).toBeDisabled();
+    release();
+    await expect(submit).toBeEnabled();
+    await expect(page.locator('.lesson-heading')).toHaveText('audio lesson 1');
+  }
+});
+
 test('Back to an order only reads it, and shows nothing private after sign-out', async ({ page }) => {
   await signInWhenReady(page, 'learner@example.com');
   // A made-up unpaid PayPal order, so the test does not depend on what earlier tests did to the shared ones.

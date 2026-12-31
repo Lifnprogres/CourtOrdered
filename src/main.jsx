@@ -495,7 +495,13 @@ function App() {
     catch (error) { setMessage(error.message); if (canRetry) setRetry(() => action); return null; }
   }
 
+  // These count the pages and the library tabs the visitor opened.
+  // A page that finishes loading late must not replace the one opened since.
+  const visit = useRef(0);
+  const tabChoice = useRef(0);
+
   function navigate(next, moveFocus = !arriving.current) {
+    visit.current++;
     setPage(next);
     if (moveFocus) setHeadingFocus(value => value + 1);
     setMessage('');
@@ -617,6 +623,7 @@ function App() {
 
   useEffect(() => {
     const sync = event => {
+      visit.current++;
       setHref(location.pathname + location.search + location.hash);
       setLocale(localeFromPath(location.pathname));
       const next = pageFromLocation(location);
@@ -691,8 +698,17 @@ function App() {
     setHref(target);
     clearTrialProgress();
     const path = 'order/' + encodeURIComponent(id);
-    const next = await api(path);
+    const mine = ++visit.current;
+    let next;
+    try {
+      next = await api(path);
+    } catch (error) {
+      if (visit.current !== mine && !paypalReturn) return;
+      throw error;
+    }
     if (next.paid) clearStoredCheckout();
+    // The return from PayPal always goes on, so the payment is confirmed.
+    if (visit.current !== mine && !paypalReturn) return;
     setOrder(next);
     setPaymentChecked(false);
     navigate('lesson');
@@ -941,12 +957,15 @@ function App() {
     .sort((first, second) => (second.lastActivity || 0) - (first.lastActivity || 0) || second.progress - first.progress)[0];
 
   async function loadPortal(tab) {
+    const mine = ++visit.current;
+    const choice = tabChoice.current;
     setLoadingPortal(true);
     try {
       const [items, conversations] = await Promise.all([api('orders'), api('support')]);
+      if (visit.current !== mine) return false;
       setOrders(items);
       setThreads(conversations);
-      setPortalTab(tab);
+      if (tabChoice.current === choice) setPortalTab(tab);
       if (history.state?.page !== 'portal') {
         const home = homePath();
         const replace = history.state?.page === 'account' || new URLSearchParams(location.search).get('library') === '1';
@@ -954,6 +973,10 @@ function App() {
         setHref(home);
       }
       navigate('portal');
+      return true;
+    } catch (error) {
+      if (visit.current !== mine) return false;
+      throw error;
     } finally {
       setLoadingPortal(false);
     }
@@ -961,19 +984,16 @@ function App() {
 
   function applyForHelp() {
     if (!me) { openSignIn({ help: true }); return; }
-    setHelpApplicationRequest(value => value + 1);
-    return run(() => loadPortal('messages'), true);
+    return run(async () => { if (await loadPortal('messages')) setHelpApplicationRequest(value => value + 1); }, true);
   }
 
   function requestCustomHours() {
     if (!me) { openSignIn({ supportDraft: customHourDraft }); return; }
-    setSupportDraft({ ...customHourDraft, nonce: Date.now() });
-    return run(() => loadPortal('messages'), true);
+    return run(async () => { if (await loadPortal('messages')) setSupportDraft({ ...customHourDraft, nonce: Date.now() }); }, true);
   }
 
   async function openRefund(id) {
-    await loadPortal('classes');
-    setRefundRequestId(id);
+    if (await loadPortal('classes')) setRefundRequestId(id);
   }
 
   async function refreshAdmin() {
@@ -1082,7 +1102,17 @@ function App() {
     if (busy || order.elapsed < order.required) return;
     setBusy(true);
     const response = { ...(Array.isArray(choice) ? { choices: choice } : { choice }), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
-    await run(async () => setOrder(await api('order/' + order.id + '/answer', response)));
+    const id = order.id;
+    const mine = visit.current;
+    await run(async () => {
+      try {
+        const next = await api('order/' + id + '/answer', response);
+        // Another course may be open by now. The saved answer shows when this one is opened again.
+        setOrder(current => current?.id === id ? next : current);
+      } catch (error) {
+        if (visit.current === mine) throw error;
+      }
+    });
     setBusy(false);
   }
 
@@ -1136,7 +1166,7 @@ function App() {
         setQuery(event.target.value); navigate('catalog', false);
       }}
       openPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })}
-      openAdmin={() => run(async () => { await refreshAdmin(); navigate('admin'); })}
+      openAdmin={() => run(async () => { const mine = ++visit.current; await refreshAdmin(); if (visit.current === mine) navigate('admin'); })}
       onVerify={() => openPublic(siblingUrl('/verify/', '', '', locale))} onSignIn={() => openSignIn()}
       onSignOut={() => run(async () => { await api('logout', {}); clearStoredCheckout(); setMe(null); setOrders([]); setOrder(null); setThreads([]); setStaffThreads([]); setStaff(null); setPending(null); browse(); })} />}
     {loadingPortal && <p className="container" role="status">{t('Loading your account…')}</p>}
@@ -1156,7 +1186,7 @@ function App() {
     {!showNotFound && page === 'guides' && <GuidesIndexPage locale={locale} onNavigate={openPublic} />}
     {!showNotFound && (page === 'guide-confirm' || page === 'guide-anger' || page === 'guide-theft' || page === 'guide-conflict' || page === 'guide-impulse' || page === 'guide-victim' || page === 'guide-life' || page === 'guide-stress' || page === 'guide-communication' || page === 'guide-cognitive' || page === 'guide-emotional' || page === 'guide-accountability' || page === 'guide-bullying' || page === 'guide-vandalism' || page === 'guide-gambling' || page === 'guide-social-media' || page === 'guide-truancy' || page === 'guide-child-abuse' || page === 'guide-ebike' || page === 'guide-financial' || page === 'guide-relationships') && <GuidePage locale={locale} guideId={page} onNavigate={openPublic} />}
     {page === 'trial' && <GuestTrial locale={locale} onExit={browse} onRegister={() => { if (me) {browse(); return;} setIntent(null); setRegister(true); navigate('account'); }} />}
-    {page === 'portal' && me && <ClientPortal lang={locale} activeTab={portalTab} setActiveTab={setPortalTab}
+    {page === 'portal' && me && <ClientPortal lang={locale} activeTab={portalTab} setActiveTab={tab => { tabChoice.current++; setPortalTab(tab); }}
       enrollments={orders.map(clientOrder)} certificates={orders.filter(item => item.cert).map(item => certificateFromApi(item.cert, { caseNumber: item.caseNumber, titleEs: item.titleEs, orderId: item.id, category: item.category, courtOrderState: item.courtOrderState }))}
       helpApplicationRequest={helpApplicationRequest}
       supportDraft={supportDraft}
