@@ -26,7 +26,7 @@ export function ClientPortal({
   onCreateThread,
   onSendClientReply,
   onRequestRefund,
-  onRefundClosed,
+  onRefundOpened,
   onSaveCaseNumber,
   helpApplicationRequest,
   supportDraft,
@@ -69,15 +69,12 @@ export function ClientPortal({
   const [caseDraft, setCaseDraft] = useState('');
   const [caseError, setCaseError] = useState('');
   const [caseBusy, setCaseBusy] = useState(false);
-  const openedRefund = useRef(null);
   const refundDialog = useRef(null);
   const refundTrigger = useRef(null);
 
   function closeRefund() {
-    openedRefund.current = null;
     setRefundEnrollment(null);
     setRefundError('');
-    onRefundClosed?.();
   }
 
   useEffect(() => {
@@ -183,10 +180,11 @@ export function ClientPortal({
   }, [supportDraft]);
 
   useEffect(() => {
-    if (!refundRequestId || openedRefund.current === refundRequestId) return;
+    if (!refundRequestId) return;
+    // The request is used up, or the form would open again at a later visit to the portal.
+    onRefundOpened?.();
     const item = enrollments.find(entry => entry.id === refundRequestId);
     if (!item || item.demo || item.refundStatus) return;
-    openedRefund.current = refundRequestId;
     setRefundEnrollment(item);
     setRefundDate('');
     setRefundReason('');
