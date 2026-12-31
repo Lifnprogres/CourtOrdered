@@ -5,8 +5,7 @@ const typedId = new RegExp('(?<![0-9a-z])[0-9a-f](?:' + gap + '[0-9a-f]){31}(?![
 
 export function readCertificateId(value) {
   const text = String(value ?? '').trim();
-  // Truncating a long paste can hide a second ID and select the first certificate.
-  if (text.length > 500) return text;
+  // Check the entire paste so a later distinct ID cannot be overlooked.
   const matches = [...text.matchAll(new RegExp(typedId.source, 'gi'))];
   if (!matches.length) return text;
   const ids = new Set(matches.map(match => match[0].replace(/[^0-9a-f]/gi, '').toLowerCase()));

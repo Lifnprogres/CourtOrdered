@@ -10,6 +10,8 @@ import { readCertificateId } from '../src/certificate-id.mjs';
 const id = '3f9a1c20-7b4e-4d15-9e08-c1d2e3f4a5b6';
 const typed = {
   'as printed': id,
+  'a long text around it': id + '\n' + 'Issued by CourtOrdered.me for the course shown. '.repeat(20),
+  'at the end of a long text': 'Issued by CourtOrdered.me for the course shown. '.repeat(20) + id,
   'repeated equivalent ID': id + ' / ' + id.toUpperCase().replaceAll('-', ''),
   capitals: id.toUpperCase(),
   'spaces around it': '  ' + id + ' ',
