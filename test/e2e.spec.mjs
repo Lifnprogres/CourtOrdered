@@ -1998,7 +1998,18 @@ test('narration comes back with Try again after a short loss of connection', asy
   });
   await page.route('**/api/narration/voices*', route => recording ? route.fulfill({ json: { chirp: false } })
     : online ? route.fulfill({ json: { chirp: true } }) : route.abort());
-  await page.route('**/api/order/order-live/audio/**', route => online ? route.fulfill({ contentType: 'audio/wav', body: wav }) : route.abort());
+  await page.route('**/api/order/order-live/audio/**', route => {
+    if (!online) return route.abort();
+    // Model a seekable recording. Chromium needs byte ranges to restore a position.
+    const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range || '');
+    const start = range ? Number(range[1]) : 0;
+    const end = range?.[2] ? Math.min(Number(range[2]), wav.length - 1) : wav.length - 1;
+    return route.fulfill({
+      status: 206,
+      headers: { 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes', 'Content-Range': 'bytes ' + start + '-' + end + '/' + wav.length },
+      body: wav.subarray(start, end + 1),
+    });
+  });
   for (const [home, listen, retry] of [['/', 'Listen', 'Try again'], ['/es/', 'Escuchar', 'Volver a intentar']]) {
     for (recording of [true, false]) {
       online = false;
