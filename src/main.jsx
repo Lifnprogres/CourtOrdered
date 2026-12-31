@@ -1444,7 +1444,7 @@ function App() {
       <div className="container footer-inner">
         <p className="footer-crisis">
           {locale === 'es'
-            ? '¿Necesitas hablar con alguien ahora? Llama o envía un mensaje al 988 — Veteranos: llama al 988 y marca 1, o envía un mensaje al 838255'
+            ? '¿Necesitas hablar con alguien ahora? Llama al 988 y marca 2 para español, o envía la palabra AYUDA al 988 — Veteranos: llama al 988 y marca 1, o envía un mensaje al 838255'
             : 'Need to talk to someone now? Call or text 988 — Veterans: call 988 and press 1, or text 838255'}
           {' '}<a href="tel:988">{locale === 'es' ? 'Llamar al 988' : 'Call 988'}</a>
           {' · '}<a href="sms:988">{locale === 'es' ? 'Enviar mensaje al 988' : 'Text 988'}</a>
