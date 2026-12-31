@@ -308,6 +308,49 @@ test('completed-course refund upload, staff review, and sandbox refund', async (
   await expect(page.getByText('Refunded').first()).toBeVisible();
 });
 
+test('a refund form left with Back does not open again, and a saved request is not shown as failed', async ({ page }) => {
+  // Its own address, so this sign-in does not use up the limit for the tests after it.
+  await page.setExtraHTTPHeaders({ 'X-Forwarded-For': '203.0.113.99' });
+  // The shared order already has a refund here, so the list and the answers are filled in for this page only.
+  let requested = false;
+  let listDown = false;
+  const refund = { status: 'requested' };
+  await page.route('**/api/orders', async route => {
+    if (listDown) return route.abort();
+    const items = await (await route.fetch()).json();
+    await route.fulfill({ json: items.map(item => item.id === 'order-refund' ? { ...item, refund: requested ? refund : undefined } : item) });
+  });
+  await page.route('**/api/order/order-refund', async route => {
+    const item = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...item, refund: undefined } });
+  });
+  await page.route('**/api/order/order-refund/refund', route => {
+    requested = true;
+    listDown = true;
+    return route.fulfill({ json: { id: 'order-refund', refund } });
+  });
+  const main = page.locator('#main-content');
+  const dialog = page.getByRole('dialog', { name: 'Apply for Refund' });
+  await signIn(page, 'learner@example.com');
+  await page.goto('/?order=order-refund');
+  await main.getByRole('button', { name: 'Apply for Refund' }).click();
+  await expect(dialog).toBeVisible();
+  await page.goBack();
+  await expect(dialog).toHaveCount(0);
+  await page.locator('header').getByRole('button', { name: 'Library' }).click();
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('My Classes');
+  await expect(main.getByRole('button', { name: 'Apply for Refund' })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+
+  await main.getByRole('button', { name: 'Apply for Refund' }).click();
+  await page.locator('#refund-date').fill(new Date(Date.now() - 86400000).toISOString().slice(0, 10));
+  await page.locator('#refund-reason').fill('Made-up court office, phone 555-0100.');
+  await page.locator('#refund-evidence').setInputFiles({ name: 'letter.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.1\n%%EOF\n') });
+  await dialog.getByRole('button', { name: 'Submit refund request' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(main.getByText('Refund request under review')).toBeVisible();
+});
+
 test('existing Zelle admin confirmation still works while new checkout is hidden', async ({ page }) => {
   await openAnger(page);
   await expect(page.getByRole('button', { name: 'Enroll with Zelle' })).toHaveCount(0);

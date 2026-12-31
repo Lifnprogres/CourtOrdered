@@ -964,8 +964,8 @@ function App() {
   }
 
   async function openRefund(id) {
-    setRefundRequestId(id);
     await loadPortal('classes');
+    setRefundRequestId(id);
   }
 
   async function refreshAdmin() {
@@ -1154,7 +1154,7 @@ function App() {
       supportDraft={supportDraft}
       onMessageDraftOpened={() => { setHelpApplicationRequest(0); setSupportDraft(null); }}
       refundRequestId={refundRequestId}
-      onRefundClosed={() => setRefundRequestId(null)}
+      onRefundOpened={() => setRefundRequestId(null)}
       threads={threads} onBrowse={browse} onRefresh={() => run(() => loadPortal(portalTab), true)}
       onResumeCourse={item => run(() => openOrder(item.id))} onPayPending={id => run(() => openOrder(id))}
       onManageCertificate={id => run(() => openOrder(id))}
@@ -1166,12 +1166,14 @@ function App() {
       }}
       onRequestRefund={async (id, request) => {
         try {
-          await api('order/' + encodeURIComponent(id) + '/refund', request);
-          await loadPortal('classes');
-          return { ok: true };
+          const saved = await api('order/' + encodeURIComponent(id) + '/refund', request);
+          setOrders(current => current.map(item => item.id === id ? { ...item, refund: saved.refund } : item));
         } catch (error) {
           return { ok: false, error: clarifyRefundError(error.message) };
         }
+        // The request is saved. A failed refresh of the list must not look like a failed request.
+        await loadPortal('classes').catch(() => {});
+        return { ok: true };
       }}
       onCreateThread={data => sendClientMessage('support', data)}
       onSendClientReply={(id, body) => sendClientMessage('support/' + id + '/reply', { body })} />}
