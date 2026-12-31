@@ -254,12 +254,12 @@ function CourseFeedback({ orderId, locale, lessonIndex }) {
     <summary>{t(survey ? 'Rate this course (optional)' : 'Reflect on this hour (optional)')}</summary>
     <p>{t('Your feedback does not affect your score or completion. Leave out names, case details, and other personal information.')}</p>
     <form onSubmit={save}>
-      {survey && <label>{t('Course rating')} <select value={rating} disabled={!loaded} onChange={event => edit(() => setRating(event.target.value))}>
+      {survey && <label>{t('Course rating')} <select value={rating} disabled={!loaded || saving} onChange={event => edit(() => setRating(event.target.value))}>
         <option value="">{t('Choose a rating')}</option>
         {[1, 2, 3, 4, 5].map(value => <option key={value} value={value}>{value} / 5</option>)}
       </select></label>}
       <label>{t(survey ? 'What worked well or could improve?' : 'What was useful or unclear in this hour?')}
-        <textarea rows={3} maxLength={survey ? 1500 : 1000} value={text} disabled={!loaded} onChange={event => edit(() => setText(event.target.value))} />
+        <textarea rows={3} maxLength={survey ? 1500 : 1000} value={text} disabled={!loaded || saving} onChange={event => edit(() => setText(event.target.value))} />
       </label>
       <button type="submit" className="btn-secondary sm" disabled={!loaded || saving || (!text.trim() && (!survey || rating === ''))}>{t('Save feedback')}</button>
       {status && <p role={status === 'Feedback saved.' ? 'status' : 'alert'}>{t(status)}</p>}

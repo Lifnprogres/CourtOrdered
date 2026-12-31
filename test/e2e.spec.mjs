@@ -1992,6 +1992,7 @@ test('a case number that is still being saved does not land on another certifica
   let answer;
   const held = new Promise(resolve => { answer = resolve; });
   await page.route('**/api/order/one/case-number', async route => {
+    expect(route.request().postDataJSON().caseNumber).toBe('ONE-1');
     await held;
     return route.fulfill({ json: { caseNumber: 'ONE-1' } });
   });
@@ -2000,7 +2001,8 @@ test('a case number that is still being saved does not land on another certifica
   await page.locator('.portal-tabs').getByRole('button', { name: /Certificates/ }).click();
   await page.getByRole('button', { name: /Course One/ }).click();
   await page.getByLabel('Case number').fill('ONE-1');
-  await page.getByRole('button', { name: 'Save case number' }).click();
+  await page.getByRole('button', { name: 'Save case number' }).press('Enter');
+  await expect(page.getByLabel('Case number')).toBeDisabled();
   await page.getByRole('button', { name: /Course Two/ }).click();
   await expect(page.getByLabel('Case number')).toHaveValue('');
   answer();
@@ -2008,6 +2010,7 @@ test('a case number that is still being saved does not land on another certifica
   await expect(page.getByLabel('Case number')).toHaveValue('');
   await page.getByRole('button', { name: /Course One/ }).click();
   await expect(page.getByLabel('Case number')).toHaveValue('ONE-1');
+  await expect(page.getByLabel('Case number')).toBeEnabled();
 });
 
 test('lesson feedback that could not load can be loaded again', async ({ page }) => {
@@ -2018,8 +2021,15 @@ test('lesson feedback that could not load can be loaded again', async ({ page })
     const order = await response.json();
     await route.fulfill({ response, json: { ...order, elapsed: order.required } });
   });
-  await page.route('**/api/order/order-live/feedback', route => {
-    if (route.request().method() === 'POST') return route.fulfill({ json: {} });
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  const submissions = [];
+  await page.route('**/api/order/order-live/feedback', async route => {
+    if (route.request().method() === 'POST') {
+      submissions.push(route.request().postDataJSON().reflection);
+      await pending;
+      return route.fulfill({ json: {} });
+    }
     return offline ? route.abort() : route.fulfill({ json: { reflections: { 0: 'Saved earlier' } } });
   });
   await page.goto('/?order=order-live');
@@ -2032,8 +2042,13 @@ test('lesson feedback that could not load can be loaded again', async ({ page })
   await expect(card.locator('textarea')).toHaveValue('Saved earlier');
   await expect(card.getByRole('alert')).toHaveCount(0);
   await card.locator('textarea').fill('Changed');
-  await card.getByRole('button', { name: 'Save feedback' }).click();
+  await card.getByRole('button', { name: 'Save feedback' }).press('Enter');
+  await expect(card.locator('textarea')).toBeDisabled();
+  await expect(card.getByRole('status')).toHaveCount(0);
+  release();
   await expect(card.getByRole('status')).toHaveText('Feedback saved.');
+  expect(submissions).toEqual(['Changed']);
+  await expect(card.locator('textarea')).toBeEnabled();
   await card.locator('textarea').fill('Changed again');
   await expect(card.getByRole('status')).toHaveCount(0);
 });

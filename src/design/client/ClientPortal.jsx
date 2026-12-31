@@ -498,7 +498,7 @@ export function ClientPortal({
 
                     <form className="no-print card" onSubmit={saveCaseNumber} style={{ padding: 16 }}>
                       <label htmlFor="case-number">{label('Case number')}</label>
-                      <input className="form-control" id="case-number" value={caseDraft} maxLength={40} autoComplete="off" aria-invalid={caseError ? 'true' : undefined} aria-describedby={caseError ? 'case-number-help case-number-error' : 'case-number-help'} onChange={event => { setCaseDraft(event.target.value); setCaseError(''); }} />
+                      <input className="form-control" id="case-number" disabled={caseBusy} value={caseDraft} maxLength={40} autoComplete="off" aria-invalid={caseError ? 'true' : undefined} aria-describedby={caseError ? 'case-number-help case-number-error' : 'case-number-help'} onChange={event => { setCaseDraft(event.target.value); setCaseError(''); }} />
                       <p id="case-number-help" style={{ marginTop: 8, fontSize: 13, color: 'var(--slate-500)' }}>{label('Optional. If you enter one, it is printed on your certificate. Use letters (including accented letters), digits, spaces, and - / . # ( ) :.')}</p>
                       {caseError && <p id="case-number-error" role="alert" style={{ color: 'var(--red)', fontSize: 13, marginTop: 8 }}>{label(caseError)}</p>}
                       <button className="btn-primary sm" type="submit" disabled={caseBusy} style={{ marginTop: 12 }}>{label('Save case number')}</button>
