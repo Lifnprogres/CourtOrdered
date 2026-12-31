@@ -1984,6 +1984,39 @@ test('a lesson warning about a lost connection goes away once the time is saved 
   await expect(page.locator('.timer-clock')).toBeVisible();
 });
 
+test('narration comes back with Try again after a short loss of connection', async ({ page }) => {
+  test.setTimeout(150_000);
+  await signInWhenReady(page, 'learner@example.com');
+  const wav = fs.readFileSync('demo-audio/demo-1-female.wav');
+  let recording = true;
+  let online = false;
+  await page.route(/\/api\/order\/order-live(\/tick)?$/, async route => {
+    const response = await route.fetch();
+    const order = await response.json();
+    const narration = recording ? { provider: 'google', female: 'wavenet-sample.mp3' } : undefined;
+    return route.fulfill({ response, json: { ...order, course: { ...order.course, lessons: order.course.lessons.map(lesson => ({ ...lesson, narration })) } } });
+  });
+  await page.route('**/api/narration/voices*', route => recording ? route.fulfill({ json: { chirp: false } })
+    : online ? route.fulfill({ json: { chirp: true } }) : route.abort());
+  await page.route('**/api/order/order-live/audio/**', route => online ? route.fulfill({ contentType: 'audio/wav', body: wav }) : route.abort());
+  for (const [home, listen, retry] of [['/', 'Listen', 'Try again'], ['/es/', 'Escuchar', 'Volver a intentar']]) {
+    for (recording of [true, false]) {
+      online = false;
+      await page.goto(home + '?order=order-live');
+      await page.getByRole('button', { name: listen, exact: true }).click();
+      const player = page.locator('.audio-player');
+      if (recording) await page.locator('audio').evaluate(media => { media.play().catch(() => {}); });
+      await expect(player.getByRole('alert')).toBeVisible();
+      online = true;
+      await player.getByRole('button', { name: retry }).click();
+      await expect(player.getByRole('alert')).toHaveCount(0);
+      await expect(player.getByRole('button', { name: retry })).toHaveCount(0);
+      if (recording) await expect(page.locator('audio')).toBeFocused();
+      else await expect(player.locator('.narration-controls .btn-primary')).toBeFocused();
+    }
+  }
+});
+
 test('the site opens in a browser that refuses to save site data', async ({ page }) => {
   await page.addInitScript(() => {
     for (const name of ['localStorage', 'sessionStorage']) {

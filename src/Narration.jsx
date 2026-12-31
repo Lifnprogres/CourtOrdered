@@ -67,6 +67,12 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
   const readAlong = useRef(null);
   const activeWord = useRef(null);
   const [failedTracks, setFailedTracks] = useState({});
+  const [voicesFailed, setVoicesFailed] = useState(false);
+  const [voicesAttempt, setVoicesAttempt] = useState(0);
+  const player = useRef(null);
+  const engine = useRef('');
+  const resumeAt = useRef(null);
+  const refocus = useRef(false);
   const audio = useRef(null);
   const utterance = useRef(null);
   const generation = useRef(0);
@@ -109,21 +115,40 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
   const stored = Boolean(file && !failedTracks[recording]);
   const paragraph = readAlongParagraph(transcript, reading.position);
   const word = paragraph && reading.word?.start >= paragraph.index ? reading.word : null;
+  const recordingFailed = Object.keys(failedTracks).length > 0;
+  const needsRetry = recordingFailed || (voicesFailed && !stored && !canPlay);
   const recordingLanguage = language === 'es' ? '?lang=es' : '';
 
   useEffect(() => {
     let active = true;
     if (cloudEligible || trialIndex !== null) {
       const url = '/api/narration/voices' + (trialIndex === null ? '' : '?trial=' + trialIndex);
-      fetch(url).then(response => response.json()).then(data => {
+      fetch(url).then(response => {
+        if (!response.ok) throw new Error('Narration voices unavailable');
+        return response.json();
+      }).then(data => {
         if (active) {
+          setVoicesFailed(false);
           setHasChirp(data.chirp === true);
           setTrialGoogleFemale(data.googleFemale ?? null);
         }
-      }).catch(() => {});
+      }).catch(() => { if (active) setVoicesFailed(true); });
     }
     return () => { active = false; };
-  }, [cloudEligible, trialIndex]);
+  }, [cloudEligible, trialIndex, voicesAttempt]);
+
+  // A recording has its own controls, so a device voice that is still speaking could not be stopped any more.
+  useEffect(() => {
+    if (stored) stop();
+  }, [stored]);
+
+  // "Try again" disappears once it worked. Keyboard focus then goes to the player instead of the top of the page.
+  useEffect(() => {
+    if (!refocus.current || needsRetry) return;
+    refocus.current = false;
+    if (document.activeElement !== document.body) return;
+    (audio.current || player.current?.querySelector('.narration-controls button:not(:disabled), .narration-profiles button'))?.focus({ preventScroll: true });
+  });
 
   useEffect(() => () => {
     generation.current++;
@@ -207,6 +232,14 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
     setPaused(false);
   }
 
+  // A short loss of connection must not take the narration away until the page is reloaded.
+  function tryAgain() {
+    refocus.current = true;
+    setStatus('');
+    setFailedTracks({});
+    if (voicesFailed) setVoicesAttempt(attempt => attempt + 1);
+  }
+
   function select(change) {
     stop();
     update(change);
@@ -277,6 +310,7 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
       media.playbackRate = rate;
       media.play().catch(fail);
     }
+    engine.current = 'chirp';
     setPlaying(true);
     playSegment(first);
   }
@@ -366,6 +400,7 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
       };
       synth.speak(speech);
     }
+    engine.current = 'device';
     setPlaying(true);
     playChunk(preview ? 0 : offset.current);
   }
@@ -375,18 +410,18 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
       speak();
     } else if (paused) {
       speechPaused.current = false;
-      if (useChirp) cloudAudio.current?.play().catch(() => stop());
+      if (engine.current === 'chirp') cloudAudio.current?.play().catch(() => stop());
       else window.speechSynthesis.resume();
       setPaused(false);
     } else {
       speechPaused.current = true;
-      if (useChirp) cloudAudio.current?.pause();
+      if (engine.current === 'chirp') cloudAudio.current?.pause();
       else window.speechSynthesis.pause();
       setPaused(true);
     }
   }
 
-  return <div className="audio-player">
+  return <div className="audio-player" ref={player}>
     <h3>{t('Choose your narrator')}</h3>
     {!useChirp && <div className="narration-profiles" role="group" aria-label={t('Narration voices')}>
       {profiles.map(item => <button key={item.id} type="button"
@@ -400,12 +435,19 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
             onClick={() => select({ recording: key })}>{key === 'googleFemale' ? t('Google voice · Woman') : `${t('Recorded narration')} · ${t(key === 'female' ? 'Woman' : 'Man')}`}</button>)}
       </div>}
     {stored ? <audio key={file} ref={audio} controls preload={prefs.recording == null ? 'none' : 'metadata'}
-      onError={() => {
+      onError={event => {
+        // A second failure starts at 0, so the earlier place is kept.
+        const earlier = resumeAt.current?.file === file ? resumeAt.current.time : 0;
+        resumeAt.current = { file, time: event.currentTarget.currentTime || earlier };
         setFailedTracks(tracks => ({ ...tracks, [recording]: true }));
         setStatusRole('alert');
         setStatus(t('Recording unavailable. You can use device narration or read the transcript.'));
       }}
-      onLoadedMetadata={event => { event.currentTarget.playbackRate = rate; }}
+      onLoadedMetadata={event => {
+        event.currentTarget.playbackRate = rate;
+        if (resumeAt.current?.file === file && resumeAt.current.time > 0) event.currentTarget.currentTime = resumeAt.current.time;
+        resumeAt.current = null;
+      }}
       src={(trialIndex !== null ? '/api/trial/audio/' + trialIndex + '/' + recording
         : '/api/order/' + encodeURIComponent(orderId) + '/audio/' + recording) + recordingLanguage} />
       : !useChirp && <p className="narration-help">{t(voice
@@ -437,6 +479,8 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
     <p className="narration-help">{t('Voice settings are saved on this device. Playback speed does not shorten the required instructional timer.')}</p>
     {stored && recordedPlayback && <p className="narration-help">{t("Recorded audio counts while it plays. If you are driving, wait until safely parked to answer the quiz.")}</p>}
     {status && <p role={statusRole}>{status}</p>}
+    {voicesFailed && !stored && !canPlay && <p role="alert">{t('The connection failed. Check your network and try again.')}</p>}
+    {needsRetry && <p><button type="button" className="btn-secondary" onClick={tryAgain}>{t('Try again')}</button></p>}
     {!stored && paragraph && <section className="narration-read-along" aria-label={t('Follow along')}>
       <h4>{t('Follow along')}</h4>
       <div className="narration-lyrics-viewport" ref={readAlong}>
