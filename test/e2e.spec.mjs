@@ -1984,6 +1984,70 @@ test('a lesson warning about a lost connection goes away once the time is saved 
   await expect(page.locator('.timer-clock')).toBeVisible();
 });
 
+test('narration comes back with Try again after a short loss of connection', async ({ page }) => {
+  test.setTimeout(150_000);
+  await signInWhenReady(page, 'learner@example.com');
+  const wav = fs.readFileSync('demo-audio/demo-1-female.wav');
+  let recording = true;
+  let online = false;
+  await page.route(/\/api\/order\/order-live(\/tick)?$/, async route => {
+    const response = await route.fetch();
+    const order = await response.json();
+    const narration = recording ? { provider: 'google', female: 'wavenet-sample.mp3', ...(recording === 'switch' ? { male: 'second.mp3' } : {}) } : undefined;
+    return route.fulfill({ response, json: { ...order, course: { ...order.course, lessons: order.course.lessons.map(lesson => ({ ...lesson, narration })) } } });
+  });
+  await page.route('**/api/narration/voices*', route => recording ? route.fulfill({ json: { chirp: false } })
+    : online ? route.fulfill({ json: { chirp: true } }) : route.abort());
+  await page.route('**/api/order/order-live/audio/**', route => {
+    if (!online) return route.abort();
+    // Model a seekable recording. Chromium needs byte ranges to restore a position.
+    const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range || '');
+    const start = range ? Number(range[1]) : 0;
+    const end = range?.[2] ? Math.min(Number(range[2]), wav.length - 1) : wav.length - 1;
+    return route.fulfill({
+      status: 206,
+      headers: { 'Content-Type': 'audio/wav', 'Accept-Ranges': 'bytes', 'Content-Range': 'bytes ' + start + '-' + end + '/' + wav.length },
+      body: wav.subarray(start, end + 1),
+    });
+  });
+  for (const [home, listen, retry] of [['/', 'Listen', 'Try again'], ['/es/', 'Escuchar', 'Volver a intentar']]) {
+    for (recording of [true, false]) {
+      online = false;
+      await page.goto(home + '?order=order-live');
+      await page.getByRole('button', { name: listen, exact: true }).click();
+      const player = page.locator('.audio-player');
+      if (recording) await page.locator('audio').evaluate(media => { media.play().catch(() => {}); });
+      await expect(player.getByRole('alert')).toBeVisible();
+      online = true;
+      await player.getByRole('button', { name: retry }).click();
+      await expect(player.getByRole('alert')).toHaveCount(0);
+      await expect(player.getByRole('button', { name: retry })).toHaveCount(0);
+      if (recording) await expect(page.locator('audio')).toBeFocused();
+      else await expect(player.locator('.narration-controls .btn-primary')).toBeFocused();
+    }
+  }
+  recording = 'switch';
+  online = true;
+  await page.goto('/?order=order-live');
+  await page.getByRole('button', { name: 'Listen', exact: true }).click();
+  const audio = page.locator('.audio-player audio');
+  await audio.evaluate(el => el.load());
+  await expect.poll(() => audio.evaluate(el => el.readyState)).toBeGreaterThan(0);
+  await audio.evaluate(el => {
+    el.currentTime = 2;
+    el.dispatchEvent(new Event('error'));
+  });
+  const profiles = page.getByRole('group', { name: 'Recorded narration' });
+  await profiles.getByRole('button', { name: 'Recorded narration · Man', exact: true }).click();
+  await expect(audio).toHaveAttribute('src', /\/male/);
+  await expect.poll(() => audio.evaluate(el => el.readyState)).toBeGreaterThan(0);
+  expect(await audio.evaluate(el => el.currentTime)).toBe(0);
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await profiles.getByRole('button', { name: 'Recorded narration · Woman', exact: true }).click();
+  await expect(audio).toHaveAttribute('src', /\/female/);
+  await expect.poll(() => audio.evaluate(el => el.currentTime)).toBeCloseTo(2, 1);
+});
+
 test('the site opens in a browser that refuses to save site data', async ({ page }) => {
   await page.addInitScript(() => {
     for (const name of ['localStorage', 'sessionStorage']) {
