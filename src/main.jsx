@@ -822,6 +822,14 @@ function App() {
           body = { recorded: { session, index, voice, language, seconds: seconds / maxRate } };
         }
         const next = await api('order/' + id + '/tick', body);
+        // The server is already past this lesson: the answer was saved but its reply was lost, or the lesson was
+        // finished in another window. Show where the student really is instead of a lesson that is over.
+        if (active && next.index > order.index) {
+          setMessage('');
+          setRetry(null);
+          setOrder(current => current?.id === id && current.index < next.index ? next : current);
+          return;
+        }
         if (active) setOrder(current => current?.id === id && current.index === next.index ? next : current);
         // The lesson time is saved again, so the warning about the failed save goes away. Other messages stay.
         if (active && tickError) {

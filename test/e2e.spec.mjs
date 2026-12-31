@@ -1934,6 +1934,26 @@ test('a wrong answer keeps focus on the answer button, the next lesson moves it 
   await expect(page.locator('#main-content h1')).toBeFocused();
 });
 
+test('a lesson moves on when the answer was saved but its reply was lost', async ({ page }) => {
+  await signInWhenReady(page, 'learner@example.com');
+  let saved = false;
+  const open = order => ({ ...order, index: saved ? 1 : 0, elapsed: saved ? 0 : order.required, course: { ...order.course, lessons: [order.course.lessons[0], { ...order.course.lessons[0], title: 'Second lesson' }] } });
+  await page.route(/\/api\/order\/order-live(\/tick)?$/, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: open(await response.json()) });
+  });
+  await page.route(/\/api\/order\/order-live\/answer$/, route => { saved = true; return route.abort(); });
+  await page.goto('/?order=order-live');
+  await page.locator('.checkpoint-card input[type="radio"]').nth(1).check();
+  await page.locator('.checkpoint-card button').click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  const heading = page.locator('#main-content h1');
+  await expect(heading).toHaveText('Second lesson');
+  await expect(heading).toBeFocused();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.locator('.checkpoint-card input:checked')).toHaveCount(0);
+});
+
 test('text pages keep a side margin on phones and tablets', async ({ page }) => {
   for (const [width, margin] of [[320, 16], [768, 24]]) {
     await page.setViewportSize({ width, height: 850 });
