@@ -10,7 +10,7 @@ const CRISIS = {
     veterans: 'Text 838255',
   },
   es: {
-    text: '¿Necesitas hablar con alguien ahora? Llama o envía un mensaje al 988 — Veteranos: llama al 988 y marca 1, o envía un mensaje al 838255',
+    text: '¿Necesitas hablar con alguien ahora? Llama al 988 y marca 2 para español, o envía la palabra AYUDA al 988 — Veteranos: llama al 988 y marca 1, o envía un mensaje al 838255',
     call: 'Llamar al 988',
     text988: 'Enviar mensaje al 988',
     veterans: 'Mensaje para veteranos al 838255',

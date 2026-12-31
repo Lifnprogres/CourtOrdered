@@ -124,7 +124,7 @@ test('guide routes prerender bilingual pages with Article and FAQPage JSON-LD', 
     assert.match(html, /hreflang="en"/);
     assert.match(html, /hreflang="es"/);
     assert.match(html, /hreflang="x-default"/);
-    assert.match(html, /property="og:image" content="https:\/\/courtordered\.me\/og-share\.png"/);
+    assert.ok(html.includes(`property="og:image" content="https://courtordered.me/${locale === 'es' ? 'og-share-es' : 'og-share'}.png"`), pathname);
     assert.match(html, /<main id="main-content" tabindex="-1">/);
     assert.match(html, /href="#main-content"/);
     assert.equal((visible.match(/<h1[\s>]/g) || []).length, 1, pathname);
@@ -168,7 +168,7 @@ test('guide routes prerender bilingual pages with Article and FAQPage JSON-LD', 
     assert.equal(article.headline, copy.heading);
     assert.equal(article.description, copy.description);
     assert.equal(article.inLanguage, locale);
-    assert.equal(article.image, 'https://courtordered.me/og-share.png');
+    assert.equal(article.image, `https://courtordered.me/${locale === 'es' ? 'og-share-es' : 'og-share'}.png`);
     assert.match(visible, new RegExp(copy.heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     assert.match(visible, new RegExp(copy.description.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     assert.equal(faq.mainEntity.length, copy.faqs.length);

@@ -87,7 +87,7 @@ export const policyCopy = {
         'Las páginas usan encabezados, etiquetas de formulario y un contorno visible al navegar con el teclado. Los mensajes de error se marcan para que la tecnología de asistencia pueda anunciarlos. Puedes cambiar la tienda entre English y Español.',
         'Las lecciones se pueden leer o escuchar. La narración grabada incluye una transcripción. El temporizador se pausa cuando la pantalla está apagada o la página está oculta, salvo que el audio grabado siga reproduciéndose. En ese caso, la lección muestra “Tiempo en pausa — pantalla apagada”.',
         'Si una carga de archivo, un temporizador o un control te impide continuar, escribe a ' + support + ' e indica la página, el dispositivo y qué intentabas hacer.',
-        '¿Necesitas hablar con alguien ahora? Llama o envía un mensaje al 988 — Veteranos: llama al 988 y marca 1, o envía un mensaje al 838255. Marcar 1 funciona en la llamada, no en el mensaje de texto. El 838255 es la línea de texto para veteranos. CourtOrdered.me no ofrece consejería de crisis, atención médica ni tratamiento clínico.',
+        '¿Necesitas hablar con alguien ahora? Llama al 988 y marca 2 para español, o envía la palabra AYUDA al 988 — Veteranos: llama al 988 y marca 1, o envía un mensaje al 838255. Marcar 1 o 2 funciona en la llamada, no en el mensaje de texto. El 838255 es la línea de texto para veteranos. CourtOrdered.me no ofrece consejería de crisis, atención médica ni tratamiento clínico.',
       ],
     },
   },

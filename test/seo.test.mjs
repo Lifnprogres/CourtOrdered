@@ -236,13 +236,14 @@ test('public HTML, hreflang, and JSON-LD include only sellable courses', () => {
     const flat = JSON.stringify(linked);
     assert.doesNotMatch(titleOf(html) + meta(html, 'description') + flat, forbidden);
     assert.doesNotMatch(flat, /Official DUI|1-Hour Anger|Parenting Education|planned/);
-    assert.match(html, /property="og:image" content="https:\/\/courtordered\.me\/og-share\.png"/);
+    const shareFile = route.locale === 'es' ? 'og-share-es.png' : 'og-share.png';
+    assert.ok(html.includes(`property="og:image" content="https://courtordered.me/${shareFile}"`), pathname);
     assert.match(html, /property="og:image:width" content="1200"/);
     assert.match(html, /property="og:image:height" content="630"/);
     assert.match(html, /name="twitter:card" content="summary_large_image"/);
     assert.match(html, /name="twitter:title"/);
     assert.match(html, /name="twitter:description"/);
-    assert.match(html, /name="twitter:image" content="https:\/\/courtordered\.me\/og-share\.png"/);
+    assert.ok(html.includes(`name="twitter:image" content="https://courtordered.me/${shareFile}"`), pathname);
     assert.match(html, /rel="icon" href="\/favicon\.svg"/);
     assert.match(html, /rel="icon" href="\/favicon\.ico"/);
     assert.match(html, /rel="describedby" href="https:\/\/courtordered\.me\/llms\.txt"/);

@@ -389,7 +389,7 @@ export function jsonLdBlocks(route, catalog = []) {
         description: copy.description,
         inLanguage: es ? 'es' : 'en',
         url: pageUrl,
-        image: 'https://courtordered.me/og-share.png',
+        image: shareImage(route.locale).url,
         datePublished: GUIDE_UPDATED,
         dateModified: GUIDE_UPDATED,
         author: { '@type': 'Organization', name: 'CourtOrdered.me', url: 'https://courtordered.me/' },
@@ -547,7 +547,7 @@ function policyBody(page, locale) {
 function crisisFooter(locale) {
   const es = locale === 'es';
   const text = es
-    ? '¿Necesitas hablar con alguien ahora? Llama o envía un mensaje al 988 — Veteranos: llama al 988 y marca 1, o envía un mensaje al 838255'
+    ? '¿Necesitas hablar con alguien ahora? Llama al 988 y marca 2 para español, o envía la palabra AYUDA al 988 — Veteranos: llama al 988 y marca 1, o envía un mensaje al 838255'
     : 'Need to talk to someone now? Call or text 988 — Veterans: call 988 and press 1, or text 838255';
   return `<footer><p>${escapeHtml(text)} <a href="tel:988">${es ? 'Llamar al 988' : 'Call 988'}</a> · <a href="sms:988">${es ? 'Enviar mensaje al 988' : 'Text 988'}</a> · <a href="sms:838255">${es ? 'Mensaje para veteranos al 838255' : 'Text 838255'}</a></p></footer>`;
 }
@@ -675,7 +675,14 @@ export function renderBody(route, catalog = []) {
   return skip + body + crisisFooter(route.locale);
 }
 
+function shareImage(locale) {
+  return locale === 'es'
+    ? { url: 'https://courtordered.me/og-share-es.png', alt: 'CourtOrdered.me — Cursos en línea a tu ritmo · $1 por hora · 100% propiedad de veteranos' }
+    : { url: 'https://courtordered.me/og-share.png', alt: 'CourtOrdered.me — Self-Paced Online Courses · $1/Hour · 100% Veteran-Owned' };
+}
+
 function headTags(route, meta, catalog = []) {
+  const share = shareImage(route.locale);
   const tags = [`<meta name="description" content="${escapeHtml(meta.description)}" data-seo="description">`];
   if (route.robots) tags.push(`<meta name="robots" content="${escapeHtml(route.robots)}" data-seo="robots">`);
   else if (route.status === 200) tags.push('<meta name="robots" content="index,follow" data-seo="robots">');
@@ -702,14 +709,14 @@ function headTags(route, meta, catalog = []) {
   tags.push('<link rel="icon" href="/favicon.svg" type="image/svg+xml" data-seo="icon">');
   tags.push('<link rel="icon" href="/favicon.ico" sizes="any" data-seo="icon">');
   tags.push('<link rel="apple-touch-icon" href="/icon-192.png" data-seo="icon">');
-  tags.push('<meta property="og:image" content="https://courtordered.me/og-share.png" data-seo="og">');
-  tags.push('<meta property="og:image:alt" content="CourtOrdered.me — Self-Paced Online Courses · $1/Hour · 100% Veteran-Owned" data-seo="og">');
+  tags.push(`<meta property="og:image" content="${escapeHtml(share.url)}" data-seo="og">`);
+  tags.push(`<meta property="og:image:alt" content="${escapeHtml(share.alt)}" data-seo="og">`);
   tags.push('<meta property="og:image:width" content="1200" data-seo="og">');
   tags.push('<meta property="og:image:height" content="630" data-seo="og">');
   tags.push('<meta name="twitter:card" content="summary_large_image" data-seo="twitter">');
   tags.push(`<meta name="twitter:title" content="${escapeHtml(meta.title)}" data-seo="twitter">`);
   tags.push(`<meta name="twitter:description" content="${escapeHtml(meta.description)}" data-seo="twitter">`);
-  tags.push('<meta name="twitter:image" content="https://courtordered.me/og-share.png" data-seo="twitter">');
+  tags.push(`<meta name="twitter:image" content="${escapeHtml(share.url)}" data-seo="twitter">`);
   for (const block of jsonLdBlocks(route, catalog)) tags.push(jsonScript(block));
   return tags.join('');
 }
