@@ -71,7 +71,7 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
   const [voicesAttempt, setVoicesAttempt] = useState(0);
   const player = useRef(null);
   const engine = useRef('');
-  const resumeAt = useRef(null);
+  const resumeAt = useRef(new Map());
   const refocus = useRef(false);
   const audio = useRef(null);
   const utterance = useRef(null);
@@ -437,16 +437,18 @@ export default function Narration({ lesson, orderId, trialIndex = null, locale =
     {stored ? <audio key={file} ref={audio} controls preload={prefs.recording == null ? 'none' : 'metadata'}
       onError={event => {
         // A second failure starts at 0, so the earlier place is kept.
-        const earlier = resumeAt.current?.file === file ? resumeAt.current.time : 0;
-        resumeAt.current = { file, time: event.currentTarget.currentTime || earlier };
+        const earlier = resumeAt.current.get(file) || 0;
+        resumeAt.current.set(file, event.currentTarget.currentTime || earlier);
         setFailedTracks(tracks => ({ ...tracks, [recording]: true }));
         setStatusRole('alert');
         setStatus(t('Recording unavailable. You can use device narration or read the transcript.'));
       }}
       onLoadedMetadata={event => {
         event.currentTarget.playbackRate = rate;
-        if (resumeAt.current?.file === file && resumeAt.current.time > 0) event.currentTarget.currentTime = resumeAt.current.time;
-        resumeAt.current = null;
+        // Another recording can load before the learner retries this one.
+        const position = resumeAt.current.get(file);
+        if (position > 0) event.currentTarget.currentTime = position;
+        resumeAt.current.delete(file);
       }}
       src={(trialIndex !== null ? '/api/trial/audio/' + trialIndex + '/' + recording
         : '/api/order/' + encodeURIComponent(orderId) + '/audio/' + recording) + recordingLanguage} />

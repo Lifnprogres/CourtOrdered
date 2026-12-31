@@ -1993,7 +1993,7 @@ test('narration comes back with Try again after a short loss of connection', asy
   await page.route(/\/api\/order\/order-live(\/tick)?$/, async route => {
     const response = await route.fetch();
     const order = await response.json();
-    const narration = recording ? { provider: 'google', female: 'wavenet-sample.mp3' } : undefined;
+    const narration = recording ? { provider: 'google', female: 'wavenet-sample.mp3', ...(recording === 'switch' ? { male: 'second.mp3' } : {}) } : undefined;
     return route.fulfill({ response, json: { ...order, course: { ...order.course, lessons: order.course.lessons.map(lesson => ({ ...lesson, narration })) } } });
   });
   await page.route('**/api/narration/voices*', route => recording ? route.fulfill({ json: { chirp: false } })
@@ -2015,6 +2015,26 @@ test('narration comes back with Try again after a short loss of connection', asy
       else await expect(player.locator('.narration-controls .btn-primary')).toBeFocused();
     }
   }
+  recording = 'switch';
+  online = true;
+  await page.goto('/?order=order-live');
+  await page.getByRole('button', { name: 'Listen', exact: true }).click();
+  const audio = page.locator('.audio-player audio');
+  await audio.evaluate(el => el.load());
+  await expect.poll(() => audio.evaluate(el => el.readyState)).toBeGreaterThan(0);
+  await audio.evaluate(el => {
+    el.currentTime = 2;
+    el.dispatchEvent(new Event('error'));
+  });
+  const profiles = page.getByRole('group', { name: 'Recorded narration' });
+  await profiles.getByRole('button', { name: 'Recorded narration · Man', exact: true }).click();
+  await expect(audio).toHaveAttribute('src', /\/male/);
+  await expect.poll(() => audio.evaluate(el => el.readyState)).toBeGreaterThan(0);
+  expect(await audio.evaluate(el => el.currentTime)).toBe(0);
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await profiles.getByRole('button', { name: 'Recorded narration · Woman', exact: true }).click();
+  await expect(audio).toHaveAttribute('src', /\/female/);
+  await expect.poll(() => audio.evaluate(el => el.currentTime)).toBeCloseTo(2, 1);
 });
 
 test('the site opens in a browser that refuses to save site data', async ({ page }) => {
