@@ -10,6 +10,7 @@ import { readCertificateId } from '../src/certificate-id.mjs';
 const id = '3f9a1c20-7b4e-4d15-9e08-c1d2e3f4a5b6';
 const typed = {
   'as printed': id,
+  'repeated equivalent ID': id + ' / ' + id.toUpperCase().replaceAll('-', ''),
   capitals: id.toUpperCase(),
   'spaces around it': '  ' + id + ' ',
   'a line break from a PDF': '3f9a1c20-7b4e-\r\n4d15-9e08-c1d2e3f4a5b6',
@@ -60,6 +61,19 @@ test('the public lookup finds the certificate in every form and refuses another 
     }
     assert.equal((await look(id.replace('3f9a', '3f9b'))).status, 404);
     assert.equal((await look(id.slice(0, -1))).status, 404);
+    const other = id.replace('3f9a', '3f9b');
+    for (const value of [
+      'Certificate ID: ' + id + ' / ' + other,
+      'ID del certificado: ' + other + ' y ' + id,
+      id + '\n' + other.toUpperCase().replaceAll('-', ''),
+      id + ' '.repeat(500) + other,
+    ]) {
+      assert.equal(readCertificateId(value), value);
+      const response = await look(value);
+      assert.equal(response.status, 404);
+      assert.doesNotMatch(await response.text(), /Ada Learner/);
+    }
+    assert.equal((await look(id)).status, 200);
   } finally {
     child.kill();
   }
