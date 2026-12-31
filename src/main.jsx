@@ -499,9 +499,17 @@ function App() {
   // A page that finishes loading late must not replace the one opened since.
   const visit = useRef(0);
   const tabChoice = useRef(0);
+  const portalRequest = useRef(0);
+
+  function beginVisit() {
+    // Navigation cancels the previous library request even if it never returns.
+    portalRequest.current++;
+    setLoadingPortal(false);
+    return ++visit.current;
+  }
 
   function navigate(next, moveFocus = !arriving.current) {
-    visit.current++;
+    beginVisit();
     setPage(next);
     if (moveFocus) setHeadingFocus(value => value + 1);
     setMessage('');
@@ -623,7 +631,7 @@ function App() {
 
   useEffect(() => {
     const sync = event => {
-      visit.current++;
+      beginVisit();
       setHref(location.pathname + location.search + location.hash);
       setLocale(localeFromPath(location.pathname));
       const next = pageFromLocation(location);
@@ -698,7 +706,7 @@ function App() {
     setHref(target);
     clearTrialProgress();
     const path = 'order/' + encodeURIComponent(id);
-    const mine = ++visit.current;
+    const mine = beginVisit();
     let next;
     try {
       next = await api(path);
@@ -957,6 +965,7 @@ function App() {
     .sort((first, second) => (second.lastActivity || 0) - (first.lastActivity || 0) || second.progress - first.progress)[0];
 
   async function loadPortal(tab) {
+    const request = ++portalRequest.current;
     const mine = ++visit.current;
     const choice = tabChoice.current;
     setLoadingPortal(true);
@@ -978,7 +987,7 @@ function App() {
       if (visit.current !== mine) return false;
       throw error;
     } finally {
-      setLoadingPortal(false);
+      if (request === portalRequest.current) setLoadingPortal(false);
     }
   }
 
@@ -1166,7 +1175,7 @@ function App() {
         setQuery(event.target.value); navigate('catalog', false);
       }}
       openPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })}
-      openAdmin={() => run(async () => { const mine = ++visit.current; await refreshAdmin(); if (visit.current === mine) navigate('admin'); })}
+      openAdmin={() => run(async () => { const mine = beginVisit(); await refreshAdmin(); if (visit.current === mine) navigate('admin'); })}
       onVerify={() => openPublic(siblingUrl('/verify/', '', '', locale))} onSignIn={() => openSignIn()}
       onSignOut={() => run(async () => { await api('logout', {}); clearStoredCheckout(); setMe(null); setOrders([]); setOrder(null); setThreads([]); setStaffThreads([]); setStaff(null); setPending(null); browse(); })} />}
     {loadingPortal && <p className="container" role="status">{t('Loading your account…')}</p>}

@@ -2127,3 +2127,45 @@ test('the site opens in a browser that refuses to save site data', async ({ page
   await expect(page.locator('.site-header')).toBeVisible();
   expect(reports).toBe(0);
 });
+
+for (const es of [false, true]) {
+  test('portal busy state follows the latest keyboard request ' + (es ? 'ES' : 'EN'), async ({ page }) => {
+    await signIn(page, 'learner@example.com');
+    await page.goto(es ? '/es/' : '/', { waitUntil: 'networkidle' });
+    const library = page.locator('.site-header .link-action').filter({ hasText: /^(Library|Biblioteca|Mis clases)$/ }).first();
+    const busy = page.getByRole('status').filter({ hasText: es ? 'Cargando tu cuenta…' : 'Loading your account…' });
+    const pending = [];
+    await page.route('**/api/orders', route => { pending.push(route); });
+    async function open(n) {
+      await library.press('Enter');
+      await expect.poll(() => pending.length).toBe(n);
+      await expect(busy).toBeVisible();
+    }
+    async function settle(i, ok) {
+      const done = page.waitForEvent(ok ? 'requestfinished' : 'requestfailed', r => r === pending[i].request());
+      if (ok) await pending[i].fulfill({ json: [] });
+      else await pending[i].abort();
+      await done;
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    }
+    await open(1);
+    await open(2);
+    await open(3);
+    await settle(0, true);
+    await expect(busy).toBeVisible();
+    await settle(1, false);
+    await expect(busy).toBeVisible();
+    await settle(2, true);
+    await expect(busy).toHaveCount(0);
+    await expect(page.locator('.portal-tabs').first()).toBeVisible();
+    await open(4);
+    await settle(3, false);
+    await expect(busy).toHaveCount(0);
+    await open(5);
+    const faq = es ? '/es/preguntas-frecuentes/' : '/faq/';
+    await page.locator('.footer-links a[href="' + faq + '"]').press('Enter');
+    await expect(busy).toHaveCount(0);
+    await settle(4, true);
+    await expect(page).toHaveURL(faq);
+  });
+}
