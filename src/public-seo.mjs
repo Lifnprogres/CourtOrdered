@@ -827,6 +827,33 @@ export function renderRobots() {
 
 export const SITEMAP_LASTMOD = '2026-12-28';
 
+// When the text, links or structured data of a page last changed. Search engines
+// ignore these dates once they are wrong, so change the entry with the page.
+const COURSE_PAGES_LASTMOD = '2026-12-30';
+const SPANISH_GUIDES_LASTMOD = '2026-12-31';
+const PAGE_LASTMOD = {
+  '/': '2026-12-29',
+  '/es/': '2026-12-29',
+  '/about/': '2026-12-29',
+  '/es/acerca-de/': '2026-12-29',
+  '/partners/': '2026-12-29',
+  '/es/aliados/': '2026-12-30',
+  '/faq/': '2026-12-30',
+  '/es/preguntas-frecuentes/': '2026-12-30',
+  '/refunds/': '2026-12-30',
+  '/es/reembolsos/': '2026-12-30',
+  '/terms/': '2026-12-30',
+  '/es/terminos/': '2026-12-30',
+  '/es/accesibilidad/': '2026-12-31',
+};
+
+export function pageLastmod(pathname) {
+  if (Object.hasOwn(PAGE_LASTMOD, pathname)) return PAGE_LASTMOD[pathname];
+  if (/^\/(courses|es\/cursos)\/[^/]+\/$/.test(pathname)) return COURSE_PAGES_LASTMOD;
+  if (/^\/es\/guias\/[^/]+\/$/.test(pathname)) return SPANISH_GUIDES_LASTMOD;
+  return SITEMAP_LASTMOD;
+}
+
 export function renderSitemap(catalog = []) {
   const urls = sitemapPairs(catalog).flatMap(pair => [pair.en, pair.es].map(loc => ({ loc, pair })));
   const body = urls.map(({ loc, pair }) => {
@@ -835,7 +862,7 @@ export function renderSitemap(catalog = []) {
       `    <xhtml:link rel="alternate" hreflang="es" href="${escapeXml(absoluteUrl(pair.es))}"/>`,
       `    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(absoluteUrl(pair.en))}"/>`,
     ].join('\n');
-    return `  <url>\n    <loc>${escapeXml(absoluteUrl(loc))}</loc>\n    <lastmod>${SITEMAP_LASTMOD}</lastmod>\n${links}\n  </url>`;
+    return `  <url>\n    <loc>${escapeXml(absoluteUrl(loc))}</loc>\n    <lastmod>${pageLastmod(loc)}</lastmod>\n${links}\n  </url>`;
   }).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${body}\n</urlset>\n`;
 }

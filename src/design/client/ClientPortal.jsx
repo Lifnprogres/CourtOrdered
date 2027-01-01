@@ -3,7 +3,7 @@ import { cancelledOrderNotice, stateLabel } from '../../course-state-gate.mjs';
 import { prepareRefundEvidence } from '../../prepare-refund-file.js';
 import { calendarDay, validateRefundReason, validateRejectionDate } from '../../refund-evidence.mjs';
 import { cycleDialogFocus, dialogFocusable } from '../../dialog-focus.js';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { EmptyState } from '../shared/StateViews';
 import { TRANSLATIONS } from '../translations.js';
 import { normalizeCaseNumber } from '../../case-number.mjs';
@@ -77,7 +77,8 @@ export function ClientPortal({
     setRefundError('');
   }
 
-  useEffect(() => {
+  // Before the window is painted, or Escape and Tab do nothing for the first moment it is on screen.
+  useLayoutEffect(() => {
     if (!refundEnrollment) return undefined;
     if (!refundTrigger.current || !document.contains(refundTrigger.current)) refundTrigger.current = document.activeElement;
     const dialog = refundDialog.current;
@@ -110,7 +111,8 @@ export function ClientPortal({
     setShowNewMsgModal(true);
   }
 
-  useEffect(() => {
+  // Before the window is painted, or Escape and Tab do nothing for the first moment it is on screen.
+  useLayoutEffect(() => {
     if (!showNewMsgModal) return undefined;
     if (!messageTrigger.current || !document.contains(messageTrigger.current)) messageTrigger.current = document.activeElement;
     const dialog = messageDialog.current;

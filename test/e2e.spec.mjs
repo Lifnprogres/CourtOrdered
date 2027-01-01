@@ -1702,6 +1702,28 @@ for (const [path, title, library, certificates, browse, help, helpSubject, hours
   }
 });
 
+for (const [path, help] of [['/', 'Apply for Help'], ['/es/', 'Solicitar ayuda']]) test(`Escape closes a support window from its first moment: ${path}`, async ({ page }) => {
+  // Its own address, so these sign-ins do not use up the limit per minute of the tests after it.
+  await page.setExtraHTTPHeaders({ 'X-Forwarded-For': '203.0.113.98' });
+  // Presses Escape as soon as the window is in the page. A person or a slow computer can be that quick.
+  await page.addInitScript(() => {
+    window.escapes = 0;
+    new MutationObserver(() => {
+      if (window.escapes || !document.querySelector('[role="dialog"]')) return;
+      window.escapes += 1;
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto(path);
+  await page.locator('main#main-content').getByRole('button', { name: help, exact: true }).click();
+  await page.locator('input[name="email"]').fill('learner@example.com');
+  await page.locator('input[name="password"]').fill('correct-horse');
+  await page.locator('main form button.btn-primary').first().click();
+  await page.waitForFunction(() => window.escapes === 1);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('main#main-content').getByRole('heading', { level: 1 })).toBeVisible();
+});
+
 for (const [path, open, submit, cancel] of [
   ['/?library=1', 'Apply for Refund', 'Submit refund request', 'Cancel'],
   ['/es/?library=1', 'Solicitar un reembolso', 'Enviar solicitud', 'Cancelar'],
