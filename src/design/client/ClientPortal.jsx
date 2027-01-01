@@ -48,7 +48,8 @@ export function ClientPortal({
 
   // Messaging state
   const [activeThreadId, setActiveThreadId] = useState(threads[0]?.id || null);
-  const [replyText, setReplyText] = useState('');
+  // One unsent reply per conversation, so it never goes to another one.
+  const [replyDrafts, setReplyDrafts] = useState({});
   const [showNewMsgModal, setShowNewMsgModal] = useState(false);
   const [newSubject, setNewSubject] = useState('');
   const [newBody, setNewBody] = useState('');
@@ -200,8 +201,12 @@ export function ClientPortal({
   );
 
   const activeThread = threads.find((th) => th.id === activeThreadId) || threads[0];
+  const replyText = replyDrafts[activeThread?.id] ?? '';
+  const setReplyDraft = (id, text) => setReplyDrafts(current => ({ ...current, [id]: text }));
 
+  const shownCertId = useRef(null);
   useEffect(() => {
+    shownCertId.current = selectedCert?.id;
     setCaseDraft(selectedCert?.caseNumber || '');
     setCaseError('');
   }, [selectedCert?.id, selectedCert?.caseNumber]);
@@ -216,11 +221,13 @@ export function ClientPortal({
     }
     setCaseError('');
     setCaseBusy(true);
+    // The student may open another certificate before the answer arrives. It must not get this number.
+    const stillShown = () => shownCertId.current === selectedCert.id;
     try {
       const result = await onSaveCaseNumber(selectedCert.orderId, parsed.value);
-      setCaseDraft(result?.caseNumber || '');
+      if (stillShown()) setCaseDraft(result?.caseNumber || '');
     } catch (error) {
-      setCaseError(error?.message || 'The connection failed. Check your network and try again.');
+      if (stillShown()) setCaseError(error?.message || 'The connection failed. Check your network and try again.');
     } finally {
       setCaseBusy(false);
     }
@@ -245,7 +252,11 @@ export function ClientPortal({
   const handleSubmitReply = async (e) => {
     e.preventDefault();
     if (!replyText.trim() || !activeThread) return;
-    if (await sendOnce(() => onSendClientReply(activeThread.id, replyText.trim()), setReplyError)) setReplyText('');
+    const { id } = activeThread;
+    const showError = text => setReplyError(text && { id, text });
+    if (!await sendOnce(() => onSendClientReply(id, replyText.trim()), showError)) return;
+    // Text written while the reply was on its way stays.
+    setReplyDrafts(current => current[id] === replyText ? { ...current, [id]: '' } : current);
   };
 
   const handleSubmitRefund = async (e) => {
@@ -489,7 +500,7 @@ export function ClientPortal({
 
                     <form className="no-print card" onSubmit={saveCaseNumber} style={{ padding: 16 }}>
                       <label htmlFor="case-number">{label('Case number')}</label>
-                      <input className="form-control" id="case-number" value={caseDraft} maxLength={40} autoComplete="off" aria-invalid={caseError ? 'true' : undefined} aria-describedby={caseError ? 'case-number-help case-number-error' : 'case-number-help'} onChange={event => { setCaseDraft(event.target.value); setCaseError(''); }} />
+                      <input className="form-control" id="case-number" disabled={caseBusy} value={caseDraft} maxLength={40} autoComplete="off" aria-invalid={caseError ? 'true' : undefined} aria-describedby={caseError ? 'case-number-help case-number-error' : 'case-number-help'} onChange={event => { setCaseDraft(event.target.value); setCaseError(''); }} />
                       <p id="case-number-help" style={{ marginTop: 8, fontSize: 13, color: 'var(--slate-500)' }}>{label('Optional. If you enter one, it is printed on your certificate. Use letters (including accented letters), digits, spaces, and - / . # ( ) :.')}</p>
                       {caseError && <p id="case-number-error" role="alert" style={{ color: 'var(--red)', fontSize: 13, marginTop: 8 }}>{label(caseError)}</p>}
                       <button className="btn-primary sm" type="submit" disabled={caseBusy} style={{ marginTop: 12 }}>{label('Save case number')}</button>
@@ -571,10 +582,10 @@ export function ClientPortal({
                         placeholder={label('Write a reply...')}
                         aria-label={label('Write a reply...')}
                         value={replyText}
-                        onChange={(e) => setReplyText(e.target.value)}
+                        onChange={(e) => setReplyDraft(activeThread.id, e.target.value)}
                       />
                       <button type="submit" className="btn-primary sm" aria-disabled={sending || undefined}>{t.sendReply}</button>
-                      {replyError && !showNewMsgModal && <p ref={messageError} className="design-error" role="alert" style={{ flex: '1 0 100%' }}>{label(replyError)}</p>}
+                      {replyError?.id === activeThread.id && !showNewMsgModal && <p ref={messageError} className="design-error" role="alert" style={{ flex: '1 0 100%' }}>{label(replyError.text)}</p>}
                     </form>
                   </div>
                 )}

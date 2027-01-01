@@ -2032,6 +2032,105 @@ test('a lesson moves on when the answer was saved but its reply was lost', async
   await expect(page.locator('.checkpoint-card input:checked')).toHaveCount(0);
 });
 
+test('an unsent reply stays with its own conversation', async ({ page }) => {
+  const time = '2026-12-30T15:00:00Z';
+  const threads = ['first', 'second'].map(id => ({ id, subject: 'Topic ' + id, status: 'open', updatedAt: time, messages: [{ id: id + '-1', time, body: 'Made-up', sender: 'client', author: 'Ada Learner' }] }));
+  const sent = [];
+  await page.route('**/api/support', route => route.fulfill({ json: threads }));
+  await page.route('**/api/support/*/reply', route => {
+    const id = route.request().url().split('/').at(-2);
+    sent.push([id, route.request().postDataJSON().body]);
+    return route.fulfill({ json: threads.find(thread => thread.id === id) });
+  });
+  await signInWhenReady(page, 'learner@example.com');
+  await page.goto('/?library=1');
+  await page.locator('.portal-tabs').getByRole('button', { name: /Messages/ }).click();
+  const box = page.getByRole('textbox', { name: 'Write a reply...' });
+  await box.fill('Only for the first');
+  await page.locator('.thread-item', { hasText: 'Topic second' }).click();
+  await expect(box).toHaveValue('');
+  await box.fill('Only for the second');
+  await page.locator('.thread-item', { hasText: 'Topic first' }).click();
+  await expect(box).toHaveValue('Only for the first');
+  await box.press('Enter');
+  await expect(box).toHaveValue('');
+  expect(sent).toEqual([['first', 'Only for the first']]);
+  await page.locator('.thread-item', { hasText: 'Topic second' }).click();
+  await expect(box).toHaveValue('Only for the second');
+});
+
+test('a case number that is still being saved does not land on another certificate', async ({ page }) => {
+  await page.route('**/api/orders', async route => {
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const done = (await response.json()).find(order => order.cert);
+    const copy = (id, title) => ({ ...done, id, caseNumber: '', cert: { ...done.cert, id: 'cert-' + id, title } });
+    return route.fulfill({ response, json: [copy('one', 'Course One'), copy('two', 'Course Two')] });
+  });
+  let answer;
+  const held = new Promise(resolve => { answer = resolve; });
+  await page.route('**/api/order/one/case-number', async route => {
+    expect(route.request().postDataJSON().caseNumber).toBe('ONE-1');
+    await held;
+    return route.fulfill({ json: { caseNumber: 'ONE-1' } });
+  });
+  await signInWhenReady(page, 'learner@example.com');
+  await page.goto('/?library=1');
+  await page.locator('.portal-tabs').getByRole('button', { name: /Certificates/ }).click();
+  await page.getByRole('button', { name: /Course One/ }).click();
+  await page.getByLabel('Case number').fill('ONE-1');
+  await page.getByRole('button', { name: 'Save case number' }).press('Enter');
+  await expect(page.getByLabel('Case number')).toBeDisabled();
+  await page.getByRole('button', { name: /Course Two/ }).click();
+  await expect(page.getByLabel('Case number')).toHaveValue('');
+  answer();
+  await expect(page.getByRole('button', { name: 'Save case number' })).toBeEnabled();
+  await expect(page.getByLabel('Case number')).toHaveValue('');
+  await page.getByRole('button', { name: /Course One/ }).click();
+  await expect(page.getByLabel('Case number')).toHaveValue('ONE-1');
+  await expect(page.getByLabel('Case number')).toBeEnabled();
+});
+
+test('lesson feedback that could not load can be loaded again', async ({ page }) => {
+  await signInWhenReady(page, 'learner@example.com');
+  let offline = true;
+  await page.route(/\/api\/order\/order-live(\/tick)?$/, async route => {
+    const response = await route.fetch();
+    const order = await response.json();
+    await route.fulfill({ response, json: { ...order, elapsed: order.required } });
+  });
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  const submissions = [];
+  await page.route('**/api/order/order-live/feedback', async route => {
+    if (route.request().method() === 'POST') {
+      submissions.push(route.request().postDataJSON().reflection);
+      await pending;
+      return route.fulfill({ json: {} });
+    }
+    return offline ? route.abort() : route.fulfill({ json: { reflections: { 0: 'Saved earlier' } } });
+  });
+  await page.goto('/?order=order-live');
+  const card = page.locator('details.card');
+  await card.locator('summary').click();
+  await expect(card.getByRole('alert')).toHaveText('Feedback is temporarily unavailable.');
+  await expect(card.locator('textarea')).toBeDisabled();
+  offline = false;
+  await card.getByRole('button', { name: 'Try again' }).click();
+  await expect(card.locator('textarea')).toHaveValue('Saved earlier');
+  await expect(card.getByRole('alert')).toHaveCount(0);
+  await card.locator('textarea').fill('Changed');
+  await card.getByRole('button', { name: 'Save feedback' }).press('Enter');
+  await expect(card.locator('textarea')).toBeDisabled();
+  await expect(card.getByRole('status')).toHaveCount(0);
+  release();
+  await expect(card.getByRole('status')).toHaveText('Feedback saved.');
+  expect(submissions).toEqual(['Changed']);
+  await expect(card.locator('textarea')).toBeEnabled();
+  await card.locator('textarea').fill('Changed again');
+  await expect(card.getByRole('status')).toHaveCount(0);
+});
+
 test('text pages keep a side margin on phones and tablets', async ({ page }) => {
   for (const [width, margin] of [[320, 16], [768, 24]]) {
     await page.setViewportSize({ width, height: 850 });
