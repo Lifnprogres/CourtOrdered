@@ -230,7 +230,9 @@ export function AdminPortal({
   // Inbox state
   const [inboxFilter, setInboxFilter] = useState('all'); // 'all' | 'unread' | 'open' | 'resolved'
   const [selectedThreadId, setSelectedThreadId] = useState(threads[0]?.id || null);
-  const [adminReplyText, setAdminReplyText] = useState('');
+  // One unsent reply per conversation, so text for one customer never reaches another.
+  const [adminReplies, setAdminReplies] = useState({});
+  const sendingReplies = useRef(new Set());
 
   const unreadCount = threads.filter((th) => th.status === 'unread').length;
   const filteredThreads = threads.filter((th) => (inboxFilter === 'all' ? true : th.status === inboxFilter));
@@ -317,8 +319,16 @@ export function AdminPortal({
 
   const handleSendAdminReply = async (e) => {
     e.preventDefault();
-    if (!adminReplyText.trim() || !activeThread) return;
-    if (await onAdminReply(activeThread.id, adminReplyText.trim())) setAdminReplyText('');
+    const id = activeThread?.id;
+    const text = adminReplies[id] || '';
+    if (!text.trim() || sendingReplies.current.has(id)) return;
+    sendingReplies.current.add(id);
+    try {
+      // Text changed while the reply was on its way is a new reply, so it stays.
+      if (await onAdminReply(id, text.trim())) setAdminReplies(current => current[id] === text ? { ...current, [id]: '' } : current);
+    } finally {
+      sendingReplies.current.delete(id);
+    }
   };
 
   return (
@@ -865,10 +875,11 @@ export function AdminPortal({
 
                       <form onSubmit={handleSendAdminReply} style={{ borderTop: '1px solid var(--border)', paddingTop: 14, display: 'flex', gap: 10 }}>
                         <input
+                          key={activeThread.id}
                           className="form-control"
                           placeholder="Reply to client..."
-                          value={adminReplyText}
-                          onChange={(e) => setAdminReplyText(e.target.value)}
+                          value={adminReplies[activeThread.id] || ''}
+                          onChange={(e) => setAdminReplies(current => ({ ...current, [activeThread.id]: e.target.value }))}
                         />
                         <button type="submit" className="btn-primary sm">{label("Send Reply")}</button>
                       </form>
