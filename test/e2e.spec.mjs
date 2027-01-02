@@ -1702,55 +1702,6 @@ for (const [path, title, library, certificates, browse, help, helpSubject, hours
   }
 });
 
-test('a staff reply stays with the customer it was written for and is sent once', async ({ page }) => {
-  const thread = (id, clientName, status = 'unread') => ({
-    id, subject: 'Question from ' + clientName, status, updatedAt: '2026-12-31T12:00:00.000Z', clientName, clientEmail: id + '@example.com',
-    messages: [{ id: id + '-1', time: '2026-12-31T12:00:00.000Z', body: 'Made-up question.', sender: 'client', author: clientName }],
-  });
-  const ada = thread('ada', 'Ada');
-  const ben = thread('ben', 'Ben');
-  const sent = [];
-  let release;
-  await page.route(/\/api\/admin\/support(?:\?|$)/, route => route.fulfill({ json: [ada, ben] }));
-  await page.route('**/api/admin/support/*/reply', async route => {
-    const id = route.request().url().split('/').at(-2);
-    sent.push([id, route.request().postDataJSON().body]);
-    await new Promise(resolve => { release = resolve; });
-    await route.fulfill({ json: { ...(id === 'ada' ? ada : ben), status: 'open' } });
-  });
-  await signInWhenReady(page, 'admin@example.com');
-  await page.getByRole('button', { name: 'Admin', exact: true }).click();
-  await page.locator('.admin-nav-btn').filter({ hasText: 'Support Inbox' }).click();
-  const box = page.getByPlaceholder('Reply to client...');
-  const open = name => page.locator('.thread-item').filter({ hasText: 'Question from ' + name }).click();
-
-  await open('Ada');
-  await box.fill('For Ada only');
-  await open('Ben');
-  await expect(box).toHaveValue('');
-  await box.press('Enter');
-  expect(sent).toEqual([]);
-  await open('Ada');
-  await expect(box).toHaveValue('For Ada only');
-
-  // With the Unread filter the answered conversation leaves the list and the next one opens.
-  await page.locator('.filter-pill').filter({ hasText: 'Unread' }).click();
-  await box.press('Enter');
-  await box.press('Enter');
-  await expect.poll(() => sent.length).toBe(1);
-  await box.press('End');
-  await box.pressSequentially(', more');
-  release();
-  await expect(page.locator('.inbox-layout h2')).toHaveText('Question from Ben');
-  await expect(box).toHaveValue('');
-  await page.keyboard.type('typed on');
-  await expect(box).toHaveValue('');
-  await page.locator('.filter-pill').filter({ hasText: 'All' }).click();
-  await open('Ada');
-  await expect(box).toHaveValue('For Ada only, more');
-  expect(sent).toEqual([['ada', 'For Ada only']]);
-});
-
 for (const [path, help] of [['/', 'Apply for Help'], ['/es/', 'Solicitar ayuda']]) test(`Escape closes a support window from its first moment: ${path}`, async ({ page }) => {
   // Its own address, so these sign-ins do not use up the limit per minute of the tests after it.
   await page.setExtraHTTPHeaders({ 'X-Forwarded-For': '203.0.113.98' });
@@ -2240,3 +2191,53 @@ for (const es of [false, true]) {
     await expect(page).toHaveURL(faq);
   });
 }
+
+// Run after the navigation cases so this extra login does not consume their shared sign-in allowance.
+test('a staff reply stays with the customer it was written for and is sent once', async ({ page }) => {
+  const thread = (id, clientName, status = 'unread') => ({
+    id, subject: 'Question from ' + clientName, status, updatedAt: '2026-12-31T12:00:00.000Z', clientName, clientEmail: id + '@example.com',
+    messages: [{ id: id + '-1', time: '2026-12-31T12:00:00.000Z', body: 'Made-up question.', sender: 'client', author: clientName }],
+  });
+  const ada = thread('ada', 'Ada');
+  const ben = thread('ben', 'Ben');
+  const sent = [];
+  let release;
+  await page.route(/\/api\/admin\/support(?:\?|$)/, route => route.fulfill({ json: [ada, ben] }));
+  await page.route('**/api/admin/support/*/reply', async route => {
+    const id = route.request().url().split('/').at(-2);
+    sent.push([id, route.request().postDataJSON().body]);
+    await new Promise(resolve => { release = resolve; });
+    await route.fulfill({ json: { ...(id === 'ada' ? ada : ben), status: 'open' } });
+  });
+  await signInWhenReady(page, 'admin@example.com');
+  await page.getByRole('button', { name: 'Admin', exact: true }).click();
+  await page.locator('.admin-nav-btn').filter({ hasText: 'Support Inbox' }).click();
+  const box = page.getByPlaceholder('Reply to client...');
+  const open = name => page.locator('.thread-item').filter({ hasText: 'Question from ' + name }).click();
+
+  await open('Ada');
+  await box.fill('For Ada only');
+  await open('Ben');
+  await expect(box).toHaveValue('');
+  await box.press('Enter');
+  expect(sent).toEqual([]);
+  await open('Ada');
+  await expect(box).toHaveValue('For Ada only');
+
+  // With the Unread filter the answered conversation leaves the list and the next one opens.
+  await page.locator('.filter-pill').filter({ hasText: 'Unread' }).click();
+  await box.press('Enter');
+  await box.press('Enter');
+  await expect.poll(() => sent.length).toBe(1);
+  await box.press('End');
+  await box.pressSequentially(', more');
+  release();
+  await expect(page.locator('.inbox-layout h2')).toHaveText('Question from Ben');
+  await expect(box).toHaveValue('');
+  await page.keyboard.type('typed on');
+  await expect(box).toHaveValue('');
+  await page.locator('.filter-pill').filter({ hasText: 'All' }).click();
+  await open('Ada');
+  await expect(box).toHaveValue('For Ada only, more');
+  expect(sent).toEqual([['ada', 'For Ada only']]);
+});
