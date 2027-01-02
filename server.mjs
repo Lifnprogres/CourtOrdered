@@ -19,7 +19,8 @@ import { prepareRefundUpload } from './refund-upload.mjs';
 import { completePasswordReset, issuePasswordReset, shouldExposeResetLink } from './password-reset.mjs';
 import { mountLockFreeAuth, originRejected } from './session-auth.mjs';
 import { clientAddress, trustProxySetting } from './src/client-address.mjs';
-import { applySecurityHeaders, STRICT_TRANSPORT_SECURITY } from './src/security-headers.mjs';
+import { applySecurityHeaders, contentSecurityPolicy, STRICT_TRANSPORT_SECURITY } from './src/security-headers.mjs';
+import { clarityAllowedDocument, clarityDocumentTags, clarityEnabled, clarityProjectId, requestSearch } from './src/clarity.mjs';
 import { stripeReturnUrls } from './src/storefront-return.mjs';
 import { trailingSlashLocation } from './src/trailing-slash.mjs';
 import { configureEmail } from './email.mjs';
@@ -1142,11 +1143,23 @@ function sendCatalogOutage(res, type = 'html', locale = 'en', route = '/catalog'
   }));
   res.type('html').send(withAlertFlag(renderStatusPage({ kind: 'oops', locale, refId, path: route, alerts: alertsConfigured() }), alertsConfigured()));
 }
-async function sendDocument(res, status, route, catalog) {
+async function sendDocument(req, res, status, route, catalog) {
   const shell = await readIndexShell();
   const alerts = alertsConfigured();
+  let signedIn = false;
+  try {
+    signedIn = Boolean(await storage.readIdentity(sessionToken(req)));
+  } catch {
+    signedIn = false;
+  }
+  const allowClarity = clarityEnabled() && clarityAllowedDocument(route, {
+    search: requestSearch(req),
+    signedIn,
+  });
+  if (allowClarity) res.set('Content-Security-Policy', contentSecurityPolicy({ allowClarity: true }));
+  const clarityTags = allowClarity ? clarityDocumentTags(clarityProjectId()) : '';
   res.status(status).set('Cache-Control', 'no-store').set('Content-Type', 'text/html; charset=utf-8');
-  res.send(withAlertFlag(withTestHooks(injectDocument(shell, route, catalog, { alerts })), alerts));
+  res.send(withAlertFlag(withTestHooks(injectDocument(shell, route, catalog, { alerts, clarityTags })), alerts));
 }
 slashRedirect = async req => {
   const raw = String(req.originalUrl || '/');
@@ -1205,17 +1218,17 @@ app.get('*', async (req, res, next) => {
   if (!wantsDocument(req.path)) return next();
   const preview = classifyDocument(req.path, [], { catalogReady: false });
   if (preview.id === 'forgot-password' || preview.id === 'reset-password') {
-    try { await sendDocument(res, 200, preview, []); }
+    try { await sendDocument(req, res, 200, preview, []); }
     catch (error) { next(error); }
     return;
   }
   try {
     const catalog = await loadPublicCatalog();
     const route = classifyDocument(req.path, catalog);
-    await sendDocument(res, route.status, route, catalog);
+    await sendDocument(req, res, route.status, route, catalog);
   } catch (error) {
     if (preview.id === 'not-found') {
-      try { await sendDocument(res, 404, preview, []); }
+      try { await sendDocument(req, res, 404, preview, []); }
       catch (sendError) { next(sendError); }
       return;
     }

@@ -1,0 +1,60 @@
+.clarity-consent {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 40;
+  width: min(420px, calc(100vw - 32px));
+  padding: 16px 18px;
+  border: 1px solid #d5dde6;
+  border-radius: 12px;
+  background: #fff;
+  color: #192637;
+  box-shadow: 0 12px 28px rgba(18, 38, 58, 0.16);
+  font: 15px/1.45 "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.clarity-consent h2 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+
+.clarity-consent p {
+  margin: 0 0 12px;
+}
+
+.clarity-consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.clarity-consent button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid #c5d0db;
+  background: #f4f7f8;
+  color: #192637;
+  font: inherit;
+  cursor: pointer;
+}
+
+.clarity-consent button.clarity-accept {
+  border-color: #0d7377;
+  background: #0d7377;
+  color: #fff;
+}
+
+.clarity-consent a {
+  color: #0d7377;
+}
+
+.clarity-choices {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

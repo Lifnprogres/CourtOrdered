@@ -2241,3 +2241,124 @@ test('a staff reply stays with the customer it was written for and is sent once'
   await expect(box).toHaveValue('For Ada only, more');
   expect(sent).toEqual([['ada', 'For Ada only']]);
 });
+
+async function startClarityServer() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'co-clarity-e2e-'));
+  const dataFile = path.join(dir, 'db.json');
+  const salt = crypto.randomBytes(16).toString('hex');
+  const passwordHash = crypto.scryptSync(password, salt, 64).toString('hex');
+  fs.writeFileSync(dataFile, JSON.stringify({
+    users: {
+      learner: { id: 'learner', name: 'Ada Learner', email: 'learner@example.com', salt, password: passwordHash },
+    },
+    sessions: {},
+    courses: {},
+    orders: {},
+    supportThreads: {},
+  }));
+  const port = 3012;
+  const child = spawn(process.execPath, ['server.mjs'], {
+    cwd: path.resolve('.'),
+    env: {
+      PATH: process.env.PATH,
+      HOME: process.env.HOME,
+      NODE_ENV: 'production',
+      PORT: String(port),
+      BASE_URL: 'http://127.0.0.1:' + port,
+      DATA_FILE: dataFile,
+      DEMO: 'false',
+      CLARITY_PROJECT_ID: 'abcd1234',
+    },
+    stdio: 'ignore',
+  });
+  const base = 'http://127.0.0.1:' + port;
+  const started = Date.now();
+  while (Date.now() - started < 15000) {
+    try {
+      const health = await fetch(base + '/api/health');
+      if (health.ok) return { child, base, stop: () => child.kill('SIGTERM') };
+    } catch { /* retry */ }
+    await new Promise(resolve => setTimeout(resolve, 150));
+  }
+  child.kill('SIGTERM');
+  throw new Error('Clarity production server did not start');
+}
+
+test('Clarity stays off by default and public pages keep the strict CSP', async ({ page, request }) => {
+  const home = await request.get('/');
+  expect(home.headers()['content-security-policy'] || '').not.toMatch(/clarity\.ms|c\.bing\.com/);
+  expect(home.headers()['content-security-policy'] || '').not.toMatch(/script-src[^;]*unsafe-inline/);
+  expect(await home.text()).not.toMatch(/co-clarity-id|\/clarity\.js/);
+  await page.goto('/');
+  await expect(page.getByRole('dialog', { name: /analytics/i })).toHaveCount(0);
+  await expect(page.locator('script[src="/clarity.js"]')).toHaveCount(0);
+  await page.goto('/privacy');
+  await expect(page.getByText(/Microsoft Clarity/)).toBeVisible();
+  await page.goto('/es/privacidad/');
+  await expect(page.getByText(/Microsoft Clarity/)).toBeVisible();
+});
+
+test('Clarity consent gates the recorder and private routes stay excluded', async ({ page, browser }) => {
+  const server = await startClarityServer();
+  const context = await browser.newContext();
+  const clarityPage = await context.newPage();
+  const loaded = [];
+  await clarityPage.route('https://www.clarity.ms/**', route => {
+    loaded.push(route.request().url());
+    return route.fulfill({ status: 200, contentType: 'application/javascript', body: 'window.clarity=window.clarity||function(){(window.clarity.q=window.clarity.q||[]).push(arguments)};' });
+  });
+  try {
+    const home = await clarityPage.goto(server.base + '/');
+    expect(home.headers()['content-security-policy'] || '').toMatch(/clarity\.ms/);
+    await expect(clarityPage.getByRole('dialog', { name: 'Optional analytics' })).toBeVisible();
+    expect(loaded).toEqual([]);
+    await clarityPage.getByRole('button', { name: 'Decline' }).click();
+    await expect(clarityPage.getByRole('dialog', { name: 'Optional analytics' })).toHaveCount(0);
+    expect(loaded).toEqual([]);
+
+    await clarityPage.evaluate(() => localStorage.removeItem('courtordered-clarity-consent'));
+    await clarityPage.goto(server.base + '/faq/');
+    await expect(clarityPage.getByRole('dialog', { name: 'Optional analytics' })).toBeVisible();
+    await clarityPage.getByRole('button', { name: 'Accept analytics' }).click();
+    await expect.poll(() => loaded.length).toBeGreaterThan(0);
+    await expect(clarityPage.locator('form')).toHaveCount(0);
+
+    await clarityPage.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(clarityPage).toHaveURL(/app=signin/);
+    await expect(clarityPage.locator('script[src="/clarity.js"]')).toHaveCount(0);
+    await expect(clarityPage.locator('form.card')).toHaveAttribute('data-clarity-mask', 'true');
+
+    await clarityPage.goto(server.base + '/verify/');
+    expect((await clarityPage.goto(server.base + '/verify/')).headers()['content-security-policy'] || '').not.toMatch(/clarity\.ms/);
+    await expect(clarityPage.locator('script[src="/clarity.js"]')).toHaveCount(0);
+
+    await clarityPage.goto(server.base + '/?trial=1');
+    await expect(clarityPage.locator('script[src="/clarity.js"]')).toHaveCount(0);
+
+    await clarityPage.goto(server.base + '/courses/official-dui-dwi-school/');
+    await expect(clarityPage.locator('script[src="/clarity.js"]')).toHaveCount(0);
+
+    await clarityPage.goto(server.base + '/');
+    await clarityPage.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await clarityPage.locator('input[name="email"]').fill('learner@example.com');
+    await clarityPage.locator('input[name="password"]').fill(password);
+    await clarityPage.locator('form.card').getByRole('button', { name: 'Sign in' }).click();
+    await expect(clarityPage.getByRole('button', { name: 'Library' })).toBeVisible();
+    await clarityPage.goto(server.base + '/');
+    await expect(clarityPage.locator('script[src="/clarity.js"]')).toHaveCount(0);
+    const signedInHome = await clarityPage.request.get(server.base + '/');
+    expect(await signedInHome.text()).not.toMatch(/co-clarity-id/);
+    expect(signedInHome.headers()['content-security-policy'] || '').not.toMatch(/clarity\.ms/);
+
+    const spanishContext = await browser.newContext();
+    const spanish = await spanishContext.newPage();
+    await spanish.goto(server.base + '/es/');
+    await expect(spanish.getByRole('dialog', { name: 'Analítica opcional' })).toBeVisible();
+    await spanishContext.close();
+  } finally {
+    await context.close();
+    server.stop();
+  }
+});
+
+

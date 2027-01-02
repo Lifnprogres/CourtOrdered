@@ -766,6 +766,7 @@ export function injectDocument(shell, route, catalog = [], options = {}) {
   const meta = pageMeta(route);
   const lang = route.locale === 'es' ? 'es' : 'en';
   let html = String(shell || '');
+  const clarityTags = typeof options.clarityTags === 'string' ? options.clarityTags : '';
   if (!/<html\b/i.test(html)) {
     html = '<!doctype html><html><head></head><body><div id="root"></div></body></html>';
   }
@@ -781,7 +782,7 @@ export function injectDocument(shell, route, catalog = [], options = {}) {
   const catalogJson = JSON.stringify(embedCatalog(catalog)).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   const head = headTags(route, meta, catalog);
   const alertMeta = `<meta name="co-error-alerts" content="${options.alerts === true ? 'on' : 'off'}">`;
-  html = html.replace(/<\/head>/i, () => `${head}${alertMeta}<script id="initial-catalog" type="application/json">${catalogJson}</script></head>`);
+  html = html.replace(/<\/head>/i, () => `${head}${alertMeta}${clarityTags}<script id="initial-catalog" type="application/json">${catalogJson}</script></head>`);
   const body = renderBody(route, catalog);
   if (/<div id="root">[\s\S]*?<\/div>/.test(html)) {
     html = html.replace(/<div id="root">[\s\S]*?<\/div>/, () => `<div id="root">${body}</div>`);
@@ -845,6 +846,8 @@ const PAGE_LASTMOD = {
   '/terms/': '2026-12-30',
   '/es/terminos/': '2026-12-30',
   '/es/accesibilidad/': '2026-12-31',
+  '/privacy/': '2027-01-02',
+  '/es/privacidad/': '2027-01-02',
 };
 
 export function pageLastmod(pathname) {

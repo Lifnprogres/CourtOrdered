@@ -53,7 +53,7 @@ export function CourseStateAdmin({ lang, onLoad, onSave, onDelete }) {
   return <section className="course-state-admin">
     <h1 className="page-title">{t('Course availability')}</h1>
     <p className="page-subtitle">{t('Block or allow a course for one state. Customers never see the internal note. An empty list allows every course.')}</p>
-    <form className="card" onSubmit={save} style={{ maxWidth: 640, display: 'grid', gap: 12 }}>
+    <form className="card" data-clarity-mask="true" onSubmit={save} style={{ maxWidth: 640, display: 'grid', gap: 12 }}>
       <label>{t('Course id')}
         <input className="form-control" value={courseId} onChange={event => setCourseId(event.target.value)} required maxLength={80} pattern="[a-z0-9-]{1,80}" />
       </label>

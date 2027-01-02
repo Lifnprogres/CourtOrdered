@@ -19,5 +19,6 @@ test('the sitemap gives each page the date its content last changed', () => {
   assert.equal(dates['/es/cursos/manejo-de-la-ira/'], '2026-12-30');
   assert.equal(dates['/es/accesibilidad/'], '2026-12-31');
   assert.equal(dates['/courses/'], SITEMAP_LASTMOD);
-  assert.equal(dates['/privacy/'], SITEMAP_LASTMOD);
+  assert.equal(dates['/privacy/'], '2027-01-02');
+  assert.equal(dates['/es/privacidad/'], '2027-01-02');
 });

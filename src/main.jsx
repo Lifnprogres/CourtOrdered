@@ -27,6 +27,7 @@ import { AdminPortal } from './design/admin/AdminPortal.jsx';
 import { BrandLogoIcon, SearchIcon, BookIcon, HeadphonesIcon, OfficialSealSvg } from './design/shared/Icons.jsx';
 import { adminCourseFromApi, adminCourseToApi, clientOrder, certificateFromApi, commitRevisionRefresh, money } from './design/adapters.js';
 import { certificateDisplayLocale, certificateLookupAddress, spanishCourseTitle, verifyCertificateLocale } from './certificate-public.mjs';
+import { clarityAllowedBrowserLocation, privateClarityUrl } from './clarity.mjs';
 import './design/portals.css';
 import './design/store.css';
 import './design/integration.css';
@@ -159,7 +160,7 @@ function SkipLink({ locale }) {
 
 function Header({ locale, setLocale, enHref, esHref, query, onSearch, me, googleEnabled, browse, openPortal, openAdmin, onVerify, onSignIn, onSignOut }) {
   const t = label => storeText(locale, label);
-  const search = <div className="search-wrap"><SearchIcon /><input className="search-input" type="search" aria-label={t('Search courses')} placeholder={t('Search courses')} value={query} onChange={onSearch} /></div>;
+  const search = <div className="search-wrap"><SearchIcon /><input className="search-input" type="search" data-clarity-mask="true" aria-label={t('Search courses')} placeholder={t('Search courses')} value={query} onChange={onSearch} /></div>;
   return <header className="site-header no-print">
     <div className="container header-inner">
       <button className="brand design-reset" onClick={browse}><span className="brand-mark"><BrandLogoIcon /></span><span>CourtOrdered<span className="dot">.me</span></span></button>
@@ -235,7 +236,7 @@ function CourseFeedback({ orderId, locale, lessonIndex }) {
   return <details className="card no-print" open={survey || undefined}>
     <summary>{t(survey ? 'Rate this course (optional)' : 'Reflect on this hour (optional)')}</summary>
     <p>{t('Your feedback does not affect your score or completion. Leave out names, case details, and other personal information.')}</p>
-    <form onSubmit={save}>
+    <form onSubmit={save} data-clarity-mask="true">
       {survey && <label>{t('Course rating')} <select value={rating} onChange={event => setRating(event.target.value)}>
         <option value="">{t('Choose a rating')}</option>
         {[1, 2, 3, 4, 5].map(value => <option key={value} value={value}>{value} / 5</option>)}
@@ -308,7 +309,7 @@ function Lesson({ order, onSubmit, busy, trial = false, locale, recordedPlayback
       <button className={'mode-tab' + (mode === 'listen' ? ' active' : '')} aria-pressed={mode === 'listen'} onClick={() => setMode('listen')}><HeadphonesIcon /> {t('Listen')}</button>
     </div><span className="shared-timer-note">{t("Both modes count toward the same timed lesson.")}</span></div>
     <div className="lesson-card">{mode === 'read' ? <div className="read-body lesson-reading">{lesson.text}</div> : <div><div className="audio-narrator">{t('Audio Narration')} · {t('Chapter')} {order.index + 1}</div><div className="audio-title">{lesson.title}</div><Narration key={order.id + ':' + order.index + ':' + (lesson.language ?? 'en')} locale={locale} lesson={lesson} orderId={order.id} trialIndex={trial ? order.index : null} recordedPlayback={recordedPlayback} lessonIndex={order.index} /></div>}</div>
-    <form className="checkpoint-card" onSubmit={event => {
+    <form className="checkpoint-card" data-clarity-mask="true" onSubmit={event => {
       event.preventDefault();
       if (!quizLocked && answersReady && !busy) onSubmit(lesson.quiz ? choices : choices[0]);
     }}>
@@ -517,6 +518,16 @@ function App() {
     window.scrollTo(0, 0);
   }
 
+  function clarityRecorderActive() {
+    return window.courtorderedClarity?.active?.() === true;
+  }
+
+  function leavePublicClarity(reason) {
+    if (!clarityRecorderActive()) return false;
+    location.assign(privateClarityUrl(location, reason));
+    return true;
+  }
+
   function homePath(search = '') {
     const prefix = locale === 'es' ? '/es/' : '/';
     if (!search) return prefix;
@@ -526,7 +537,7 @@ function App() {
   function browse() {
     clearStoredCheckout();
     clearTrialProgress();
-    const params = new URLSearchParams(location.search); params.delete('trial');
+    const params = new URLSearchParams(location.search); params.delete('trial'); params.delete('app');
     const home = homePath(params.size ? '?' + params.toString() : '');
     history.replaceState({ page: 'catalog' }, '', home);
     setHref(home);
@@ -589,6 +600,7 @@ function App() {
   }
 
   function openTrial() {
+    if (leavePublicClarity('trial')) return;
     const params = new URLSearchParams(location.search);
     params.delete('order');
     params.delete('google');
@@ -769,8 +781,34 @@ function App() {
     } else if (params.has('order')) {
       if (user) await openOrder(params.get('order'));
       else { setIntent({ order: params.get('order') }); navigate('account'); }
+    } else if (['signin', 'checkout', 'library', 'admin', 'trial', 'account', 'app'].includes(params.get('app'))) {
+      const appMode = params.get('app');
+      let resume = null;
+      try { resume = JSON.parse(sessionStorage.getItem('courtordered-clarity-resume') || 'null'); } catch { resume = null; }
+      try { sessionStorage.removeItem('courtordered-clarity-resume'); } catch { /* ignore */ }
+      if (resume?.page === 'account' || appMode === 'signin') {
+        setIntent(resume?.intent || null);
+        setRegister(false);
+        navigate('account');
+      } else if ((resume?.page === 'checkout' || appMode === 'checkout') && user) {
+        await resumeStoredCheckout(user);
+      } else if (appMode === 'trial') {
+        navigate('trial');
+      } else if (appMode === 'library' && user) {
+        await loadPortal('classes');
+      }
     }
   }
+
+  useEffect(() => {
+    window.courtorderedClarity?.maskForms?.(document);
+    if (!clarityRecorderActive()) return undefined;
+    const privatePage = ['account', 'lesson', 'portal', 'admin', 'trial', 'acceptance'].includes(page);
+    if (me || privatePage || !clarityAllowedBrowserLocation(location, { signedIn: Boolean(me) })) {
+      location.assign(privateClarityUrl(location, me ? 'account' : 'app'));
+    }
+    return undefined;
+  }, [page, me]);
 
   useEffect(() => { run(initialize, true).finally(() => { arriving.current = false; }); }, []);
 
@@ -944,6 +982,10 @@ function App() {
   }, [hasPendingLibraryOrders]);
 
   function openSignIn(next = null) {
+    if (leavePublicClarity('signin')) {
+      try { sessionStorage.setItem('courtordered-clarity-resume', JSON.stringify({ page: 'account', intent: next })); } catch { /* ignore */ }
+      return;
+    }
     setIntent(next);
     setRegister(false);
     if (page !== 'account') {
@@ -1044,6 +1086,10 @@ function App() {
     if (course.demo) { openTrial(); return; }
     if (!isPurchasable(course)) return;
     if (course?.id) rememberCheckout(course.id, method);
+    if (leavePublicClarity(user ? 'checkout' : 'signin')) {
+      try { sessionStorage.setItem('courtordered-clarity-resume', JSON.stringify({ page: user ? 'checkout' : 'account', intent: user ? null : { course, method } })); } catch { /* ignore */ }
+      return;
+    }
     if (!user) { openSignIn({ course, method }); return; }
     setPending({ course, method });
     navigate('acceptance');
@@ -1174,8 +1220,8 @@ function App() {
         }
         setQuery(event.target.value); navigate('catalog', false);
       }}
-      openPortal={tab => me ? run(() => loadPortal(tab), true) : openSignIn({ tab })}
-      openAdmin={() => run(async () => { const mine = beginVisit(); await refreshAdmin(); if (visit.current === mine) navigate('admin'); })}
+      openPortal={tab => me ? run(() => { if (leavePublicClarity('library')) return; return loadPortal(tab); }, true) : openSignIn({ tab })}
+      openAdmin={() => run(async () => { if (leavePublicClarity('admin')) return; const mine = beginVisit(); await refreshAdmin(); if (visit.current === mine) navigate('admin'); })}
       onVerify={() => openPublic(siblingUrl('/verify/', '', '', locale))} onSignIn={() => openSignIn()}
       onSignOut={() => run(async () => { await api('logout', {}); clearStoredCheckout(); setMe(null); setOrders([]); setOrder(null); setThreads([]); setStaffThreads([]); setStaff(null); setPending(null); browse(); })} />}
     {loadingPortal && <p className="container" role="status">{t('Loading your account…')}</p>}
@@ -1291,7 +1337,7 @@ function App() {
         <img src="/google-g.svg" width="18" height="18" alt="" />
         <span>{t('Continue with Google')}</span>
       </a>}
-      <form className="card" onSubmit={signIn}>
+      <form className="card" data-clarity-mask="true" onSubmit={signIn}>
         {register && <label>{t("Legal name")}<input className="form-control" name="name" autoComplete="name" required /></label>}
         <label>{t("Email")}<input className="form-control" name="email" type="email" autoComplete="email" required /></label>
         <label>{t("Password")}<input className="form-control" name="password" type="password" minLength={register ? 8 : undefined} autoComplete={register ? 'new-password' : 'current-password'} required /></label>
@@ -1302,7 +1348,7 @@ function App() {
     </main>}
     {page === 'acceptance' && pending && <main id="main-content" tabIndex={-1} className="container design-form"><h1>{t("Client information & court acceptance")}</h1><p>{checkoutCourseTitle(pending.course, locale)} · {money(pending.course.paidCents ?? coursePriceCents(pending.course, pending.method))}</p>
       <p>{t(pending.course.paymentReceived ? "We received your payment. You won't be charged again. Tell us which state issued your court order to open your course." : "Confirm with your court or supervising authority that it will accept this specific online course and certificate before you pay.")}</p>
-      <form className="card" onSubmit={submitAcceptance}>
+      <form className="card" data-clarity-mask="true" onSubmit={submitAcceptance}>
         <CourtOrderFields locale={locale} state={courtDraft.state} county={courtDraft.county} prompt={!me?.courtOrderState} blockedLine={draftBlocked ? blockedCourseLine(courtDraft.state, locale) : ''} onState={state => setCourtDraft(current => ({ ...current, state }))} onCounty={county => setCourtDraft(current => ({ ...current, county }))} />
         {repeat && <div className="repeat-purchase" role="status">{repeat.lines.map(line => <p key={line}>{line}</p>)}
           {repeat.ownedId && <button type="button" className="btn-primary" disabled={busy} onClick={() => run(() => openOrder(repeat.ownedId))}>{t('Open my course')}</button>}</div>}
@@ -1390,7 +1436,7 @@ function App() {
     {(page === 'privacy' || page === 'terms' || page === 'accessibility') && <Policies page={page} locale={locale} onNavigate={(event, href) => { event.preventDefault(); openPublic(href); }} />}
     {page === 'forgot-password' && <main id="main-content" tabIndex={-1} className="container design-form"><h1>{t('Reset your password')}</h1>
       <p>{t('Enter the email on your CourtOrdered.me account. If email delivery is available, we will send a one-hour reset link.')}</p>
-      <form className="card" onSubmit={event => {
+      <form className="card" data-clarity-mask="true" onSubmit={event => {
         event.preventDefault();
         const email = new FormData(event.currentTarget).get('email');
         run(async () => {
@@ -1412,7 +1458,7 @@ function App() {
       <button type="button" className="link-action" onClick={() => openSignIn()}>{t('Back to sign in')}</button>
     </main>}
     {page === 'reset-password' && <main id="main-content" tabIndex={-1} className="container design-form"><h1>{t('Choose a new password')}</h1>
-      <form className="card" onSubmit={event => {
+      <form className="card" data-clarity-mask="true" onSubmit={event => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
         const password = String(form.get('password') || '');
@@ -1436,7 +1482,7 @@ function App() {
       {!new URLSearchParams(location.search).get('token') && <p role="alert">{t('This reset link is missing or incomplete. Request a new password reset.')}</p>}
       <button type="button" className="link-action" onClick={() => openPublic(siblingUrl('/forgot-password', '', '', locale))}>{t('Request a new reset link')}</button>
     </main>}
-    {page === 'verify' && <main id="main-content" tabIndex={-1} className="container design-form"><h1>{t("Verify certificate")}</h1><form className="card no-print" onSubmit={event => {
+    {page === 'verify' && <main id="main-content" tabIndex={-1} className="container design-form"><h1>{t("Verify certificate")}</h1><form className="card no-print" data-clarity-mask="true" onSubmit={event => {
       event.preventDefault(); setVerified(null);
       run(async () => setVerified(await api('verify/' + encodeURIComponent(verifyId.trim()))));
     }}><label>{t("Certificate ID")}<input className="form-control" required value={verifyId} onChange={event => setVerifyId(event.target.value)} /></label><button className="btn-primary">{t("Verify")}</button></form>{verified && <Certificate locale={verifyCertificateLocale(verified)} pageLocale={locale} cert={verified} />}</main>}
