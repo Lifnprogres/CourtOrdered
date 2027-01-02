@@ -198,18 +198,21 @@ test('db driver keeps course_mp3 reads and spaces playback falls back once', asy
 });
 
 test('spaces privacy check expects an anonymous denial and does not sign that request', async () => {
+  let signedStatus = 404;
   const seen = [];
   const server = http.createServer((req, res) => {
     seen.push({ signed: Boolean(req.headers.authorization), url: req.url });
     if (!req.headers.authorization) return res.writeHead(403).end();
-    res.writeHead(404).end();
+    res.writeHead(signedStatus).end();
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   try {
     const store = createAudioStore(spacesEnv(server.address().port), { now: fixed });
-    assert.deepEqual(await store.probePrivacy(), { anonymousDenied: true });
+    assert.deepEqual(await store.probePrivacy(), { anonymousDenied: true, probeExists: false });
+    signedStatus = 200;
+    assert.deepEqual(await store.probePrivacy(), { anonymousDenied: true, probeExists: true });
     const anonymous = seen.filter(request => !request.signed);
-    assert.equal(anonymous.length, 1);
+    assert.equal(anonymous.length, 2);
     assert.equal(anonymous[0].url.includes('private-probe'), true);
   } finally {
     await new Promise(resolve => server.close(resolve));

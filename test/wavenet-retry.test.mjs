@@ -86,6 +86,8 @@ function ledgerClient(state) {
 function memoryStore(state) {
   const objects = new Map();
   return {
+    kind: 'spaces',
+    async probePrivacy() { return { anonymousDenied: true, probeExists: true }; },
     async has(file) { return objects.has(file); },
     async hasAll(files) { return files.every(file => objects.has(file)); },
     async put(file, body) {
