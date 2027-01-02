@@ -4,7 +4,7 @@ export const policyCopy = {
   privacy: {
     en: {
       title: 'Privacy Policy',
-      updated: 'December 13, 2026',
+      updated: 'January 2, 2027',
       paragraphs: [
         'This policy describes how CourtOrdered.me handles information when you use this education website. It is not legal advice.',
         'CourtOrdered.me offers self-paced educational courses priced at $1 per hour for a listed course length. We are an independent education provider. Completing a course does not guarantee that a court or supervising authority will accept the certificate.',
@@ -18,11 +18,12 @@ export const policyCopy = {
         'We use this information to provide courses, certificates, payment matching, refund review, account recovery, and support. We do not sell your personal information.',
         'We keep account, course, certificate, payment, and refund records for as long as needed to provide the service, verify certificates, review refunds, and meet legal obligations. You can email ' + support + ' to ask about your account information.',
         'Password reset links are single-use, expire after one hour, and are stored only as a hash. The raw link is not kept in the server mail queue. If email delivery is not configured on a server, that server cannot send the reset message.',
+        'Optional Microsoft Clarity analytics may run only on public marketing pages, FAQ pages, and sellable course-information pages in English and Spanish. Clarity stays off until you opt in. It never runs on signed-in sessions, lessons, quizzes, certificates, account pages, checkout or payments, admin pages, or pages for courses that are not offered. We do not send your name, email address, user ID, or other personal account details to Clarity. Advertising storage stays denied. You can decline analytics or withdraw consent at any time from Analytics choices. If your browser sends a Global Privacy Control or Do Not Track signal, we treat that as an opt-out. Microsoft receives the analytics data that Clarity collects; Microsoft’s privacy statement applies to that data.',
       ],
     },
     es: {
       title: 'Política de privacidad',
-      updated: '13 de diciembre de 2026',
+      updated: '2 de enero de 2027',
       paragraphs: [
         'Esta política describe cómo CourtOrdered.me maneja la información cuando usas este sitio educativo. No es asesoría legal.',
         'CourtOrdered.me ofrece cursos educativos a tu propio ritmo a $1 por hora para una duración publicada. Somos un proveedor educativo independiente. Completar un curso no garantiza que un tribunal o autoridad supervisora acepte el certificado.',
@@ -35,6 +36,7 @@ export const policyCopy = {
         'Los mensajes de soporte que envías desde tu cuenta se guardan para poder responderte. No incluyas números de caso ni otros datos sensibles que no necesites compartir.',
         'No vendemos tu información personal. Conservamos los registros de la cuenta, el curso, el certificado, el pago y el reembolso el tiempo necesario para prestar el servicio, verificar certificados, revisar reembolsos y cumplir obligaciones legales. Puedes escribir a ' + support + ' para preguntar por la información de tu cuenta.',
         'Los enlaces para restablecer la contraseña se usan una sola vez, vencen en una hora y se guardan solo como hash. El enlace no se guarda en la bandeja de correo del servidor. Si el envío de correo no está configurado, ese servidor no puede enviar el mensaje.',
+        'La analítica opcional de Microsoft Clarity puede funcionar solo en páginas públicas de marketing, preguntas frecuentes e información de cursos a la venta, en inglés y en español. Clarity permanece apagado hasta que aceptas. Nunca funciona en sesiones con la cuenta iniciada, lecciones, cuestionarios, certificados, páginas de la cuenta, pago, administración ni páginas de cursos que no se ofrecen. No enviamos a Clarity tu nombre, correo, identificador de usuario ni otros datos personales de la cuenta. El almacenamiento publicitario permanece denegado. Puedes rechazar la analítica o retirar el consentimiento en cualquier momento desde Opciones de analítica. Si tu navegador envía una señal de Global Privacy Control o Do Not Track, la tratamos como una exclusión. Microsoft recibe los datos de analítica que Clarity recopila; la declaración de privacidad de Microsoft aplica a esos datos.',
       ],
     },
   },

@@ -487,7 +487,7 @@ export function ClientPortal({
                       </button>
                     </div>
 
-                    <form className="no-print card" onSubmit={saveCaseNumber} style={{ padding: 16 }}>
+                    <form className="no-print card" data-clarity-mask="true" onSubmit={saveCaseNumber} style={{ padding: 16 }}>
                       <label htmlFor="case-number">{label('Case number')}</label>
                       <input className="form-control" id="case-number" value={caseDraft} maxLength={40} autoComplete="off" aria-invalid={caseError ? 'true' : undefined} aria-describedby={caseError ? 'case-number-help case-number-error' : 'case-number-help'} onChange={event => { setCaseDraft(event.target.value); setCaseError(''); }} />
                       <p id="case-number-help" style={{ marginTop: 8, fontSize: 13, color: 'var(--slate-500)' }}>{label('Optional. If you enter one, it is printed on your certificate. Use letters (including accented letters), digits, spaces, and - / . # ( ) :.')}</p>
@@ -564,7 +564,7 @@ export function ClientPortal({
                       </div>
                     </div>
 
-                    <form onSubmit={handleSubmitReply} style={{ borderTop: '1px solid var(--border)', paddingTop: 14, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                    <form data-clarity-mask="true" onSubmit={handleSubmitReply} style={{ borderTop: '1px solid var(--border)', paddingTop: 14, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                       <input
                         style={{ flex: '1 1 0', minWidth: 0 }}
                         className="form-control"
@@ -589,7 +589,7 @@ export function ClientPortal({
         <div className="modal-backdrop">
           <div className="modal-card" ref={messageDialog} role="dialog" aria-modal="true" aria-labelledby="new-message-title">
             <h2 id="new-message-title" style={{ fontSize: 20, fontWeight: 800, marginBottom: 14 }}>{t.contactSupport}</h2>
-            <form onSubmit={handleSubmitNewThread}>
+            <form data-clarity-mask="true" onSubmit={handleSubmitNewThread}>
               <div className="form-field">
                 <label className="form-label" htmlFor="support-subject">{label("Subject")}</label>
                 <input
@@ -628,7 +628,7 @@ export function ClientPortal({
           <div className="modal-card" ref={refundDialog} role="dialog" aria-modal="true" aria-labelledby="refund-title">
             <h2 id="refund-title" style={{ fontSize: 20, fontWeight: 800, marginBottom: 8 }}>{label('Apply for Refund')}</h2>
             <p className="page-subtitle">{label('Course')}: {courseName(refundEnrollment)}. {label('A refund request is available only after you complete the course.')} {label('Submit within 30 days of receiving the rejection. Requests are reviewed; approved requests receive a full refund of the amount paid.')}</p>
-            <form onSubmit={handleSubmitRefund}>
+            <form data-clarity-mask="true" onSubmit={handleSubmitRefund}>
               <div className="form-field">
                 <label className="form-label" htmlFor="refund-date">{label('Date you received the rejection')}</label>
                 <input className="form-control" id="refund-date" type="date" required aria-describedby="refund-date-help" value={refundDate} onChange={e => setRefundDate(e.target.value)} />

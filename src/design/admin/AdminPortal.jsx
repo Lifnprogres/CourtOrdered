@@ -873,7 +873,7 @@ export function AdminPortal({
                         </div>
                       </div>
 
-                      <form onSubmit={handleSendAdminReply} style={{ borderTop: '1px solid var(--border)', paddingTop: 14, display: 'flex', gap: 10 }}>
+                      <form data-clarity-mask="true" onSubmit={handleSendAdminReply} style={{ borderTop: '1px solid var(--border)', paddingTop: 14, display: 'flex', gap: 10 }}>
                         <input
                           key={activeThread.id}
                           className="form-control"
@@ -899,7 +899,7 @@ export function AdminPortal({
             <h2 style={{ fontSize: 20, fontWeight: 800, marginBottom: 16 }}>
               {editingCourse.id ? 'Edit Course' : 'Create New Course'}
             </h2>
-            <form onSubmit={handleSubmitCourse}>
+            <form data-clarity-mask="true" onSubmit={handleSubmitCourse}>
               <div className="form-field">
                 <label className="form-label">{label("Course Title")}</label>
                 <input
