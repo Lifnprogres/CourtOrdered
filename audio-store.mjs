@@ -361,7 +361,7 @@ function createSpacesStore(config, { pool, readPool, fetchImpl, now }) {
         throw new Error('Narration storage check failed');
       }
       await release(anonymous);
-      return { anonymousDenied: anonymous.status === 403 };
+      return { anonymousDenied: anonymous.status === 403, probeExists: signed.status === 200 };
     },
     async writeLedger(record) {
       const month = String(record?.month || '');

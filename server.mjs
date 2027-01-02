@@ -139,7 +139,7 @@ if (command === 'wavenet' || command === 'wavenet-status' || command === 'wavene
       }
       const result = await runWaveNetBatch(storage, course => sellable(course) && !course.demo &&
         narrationLengthAllowed(course.hours) && (!courseIds.length || courseIds.includes(course.id)),
-      cap, target === 'demo' ? seed : undefined, { store: audioStore });
+      cap, target === 'demo' ? seed : undefined, { store: audioStore, requested: courseIds });
       if (result?.ok === false) exitCode = 1;
     }
   } finally {

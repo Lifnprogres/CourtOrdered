@@ -125,12 +125,27 @@ export async function availableTrialWaveNet(store, lessons, index) {
 
 async function missingTracks(store, tracks) {
   const unique = [...new Map(tracks.map(item => [item.file, item])).values()];
-  if (await store.hasAll(unique.map(item => item.file))) return [];
   const missing = [];
   for (const item of unique) {
-    if (!(await store.has(item.file))) missing.push(item);
+    const meta = await store.head(item.file);
+    if (meta === null) missing.push(item);
+    else if (!Number.isSafeInteger(meta?.size) || meta.size <= 0) {
+      throw new Error('Invalid stored narration size. Inspect the object before retrying.');
+    }
   }
   return missing;
+}
+
+// Characters a run would still send to Google, before retries. Null means the stored files
+// could not be checked, or a lesson has no text and the batch would skip the course.
+async function remainingCharacters(store, course) {
+  const tracks = (course.lessons || []).map(waveNetTrack);
+  if (!store || !tracks.length || tracks.some(item => !item.text)) return null;
+  try {
+    return (await missingTracks(store, tracks)).reduce((sum, item) => sum + Buffer.byteLength(item.text), 0);
+  } catch {
+    return null;
+  }
 }
 
 async function chargeUsage(client, month, bytes, reason) {
@@ -180,6 +195,7 @@ function synthesisFailureReason(error) {
 }
 
 async function putVerified(store, file, body) {
+  if (!body.length) throw new Error('Empty narration');
   let last;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
@@ -202,13 +218,24 @@ export async function runWaveNetBatch(storage, eligible, cap, trial, options = {
   const sleep = options.sleep || delay;
   const random = options.random || Math.random;
   const courses = trial ? [trial] : await eligibleCourses(storage, eligible);
+  const found = new Set(courses.map(course => course.id));
+  const notEligible = trial ? [] : [...new Set(options.requested || [])].filter(id => !found.has(id));
+  if (notEligible.length) {
+    log(JSON.stringify({ notEligible }));
+    if (limit > 0) throw new Error('A requested course ID is not eligible. Nothing was generated.');
+  }
   if (limit === 0) {
+    let remainingTotal = 0;
     for (const item of planNarrationMonths(courses)) {
+      const remaining = await remainingCharacters(options.store, item.course);
+      if (remaining === null) remainingTotal = null;
+      else if (remainingTotal !== null) remainingTotal += remaining;
       log(JSON.stringify({
         course: item.course.title, id: item.course.id, hours: item.course.hours,
         characters: item.characters, regulated: item.regulated === true,
         month: item.month, monthCharacters: item.monthCharacters || 0,
         ceiling: WAVENET_MONTHLY_CEILING, deferred: item.deferred || undefined,
+        remaining, remainingTotal,
       }));
     }
     return;
@@ -216,6 +243,7 @@ export async function runWaveNetBatch(storage, eligible, cap, trial, options = {
   if (wavenetMonthBlackout(now())) throw new Error('WaveNet batch is paused during the first and last 24 hours of the UTC month');
   if (!storage.pool) throw new Error('Saved narration requires PostgreSQL');
   const store = options.store || createAudioStore(process.env, { pool: storage.pool, readPool: storage.readPool || storage.pool });
+  await requireStorageCheck(store);
   const synthesize = options.synthesize || (await import('./chirp-audio.mjs')).configureChirpAudio(
     { ...process.env, GOOGLE_TTS_DAILY_CHARACTER_LIMIT: String(Math.max(3000, limit)) },
     { waveNet: true },
@@ -232,6 +260,9 @@ export async function runWaveNetBatch(storage, eligible, cap, trial, options = {
     const { rows } = await client.query('SELECT characters FROM wavenet_usage WHERE month = $1', [month]);
     let used = rows[0]?.characters ?? 0;
     let halt = false;
+    // One closing line per course. Only 'published' is finished, so an exit status of 0 means every
+    // course in this run has its narration attached (for the demo: stored).
+    const outcomes = new Map(courses.map(course => [course, 'notReached']));
     // Each attempt is reserved before Google is called, including a retry, the same way a
     // single request is reserved. A timeout can still consume allowance. If a track fails
     // before its file is stored, those attempts stay on the ledger; a later run synthesizes
@@ -270,9 +301,19 @@ export async function runWaveNetBatch(storage, eligible, cap, trial, options = {
     }
     try {
       courseLoop: for (const course of courses) {
+        outcomes.set(course, 'stopped');
         const tracks = course.lessons.map(waveNetTrack);
-        if (!tracks.length || tracks.some(item => !item.text)) continue;
-        const missing = await missingTracks(store, tracks);
+        if (!tracks.length || tracks.some(item => !item.text)) {
+          outcomes.set(course, 'lessonWithoutText');
+          continue;
+        }
+        let missing;
+        try { missing = await missingTracks(store, tracks); }
+        catch {
+          outcomes.set(course, 'storageCheckFailed');
+          halt = true;
+          break;
+        }
         const characters = missing.reduce((sum, item) => sum + Buffer.byteLength(item.text), 0);
         if (used + characters > limit && missing.length) {
           log(JSON.stringify({ deferred: course.title, characters, batchUsage: used }));
@@ -290,6 +331,11 @@ export async function runWaveNetBatch(storage, eligible, cap, trial, options = {
               halt = true;
               break courseLoop;
             }
+            if (!outcome.audio?.length) {
+              outcomes.set(course, 'emptyAudio');
+              halt = true;
+              break courseLoop;
+            }
             chunks.push(outcome.audio);
           }
           try {
@@ -300,17 +346,23 @@ export async function runWaveNetBatch(storage, eligible, cap, trial, options = {
             break;
           }
         }
-        if (failed) continue;
+        if (failed) {
+          outcomes.set(course, 'putFailed');
+          continue;
+        }
         if (trial) {
+          outcomes.set(course, 'published');
           log(JSON.stringify({ published: trial.title, characters, batchUsage: used }));
           break;
         }
         const published = await retryCourseWrite(() => storage.attachGoogleNarration(course, tracks.map(item => item.file)));
+        outcomes.set(course, published ? 'published' : 'changedDuringGeneration');
         log(JSON.stringify(published
           ? { published: course.title, characters, batchUsage: used }
           : { changedDuringGeneration: course.title, batchUsage: used }));
       }
     } finally {
+      for (const [course, outcome] of outcomes) log(JSON.stringify({ outcome, id: course.id, title: course.title }));
       // Same rows as wavenet-status. The in-memory counter only saw this process.
       const stored = await monthLedger(client, month);
       const ledger = { month, characters: stored.characters, reasons: stored.reasons, ceiling: WAVENET_MONTHLY_CEILING };
@@ -319,7 +371,7 @@ export async function runWaveNetBatch(storage, eligible, cap, trial, options = {
         await store.writeLedger(ledger).catch(() => log(JSON.stringify({ ledgerWriteFailed: true })));
       }
     }
-    if (halt) return { ok: false };
+    if (halt || [...outcomes.values()].some(outcome => outcome !== 'published')) return { ok: false };
   } finally {
     await client.query('SELECT pg_advisory_unlock(721514)').catch(() => {});
     client.release();
@@ -416,15 +468,27 @@ async function warnIfPublic(store, log) {
   return false;
 }
 
+// The database adapter confirms connectivity only. Its deployment and access controls
+// still require independent operator verification. Never infer privacy from a missing object.
+async function requireStorageCheck(store) {
+  const refused = () => new Error('Narration storage check inconclusive. Stop and verify access.');
+  if (!['spaces', 'db'].includes(store?.kind) || typeof store.probePrivacy !== 'function') throw refused();
+  let result;
+  try { result = await store.probePrivacy(); } catch { throw refused(); }
+  if (result?.anonymousDenied !== true) throw refused();
+  if (store.kind === 'spaces' && result.probeExists !== true) throw refused();
+  return store.kind === 'spaces' ? 'existingProbeDeniedAnonymous' : 'databaseConnectivityOnly';
+}
+
 export async function runWaveNetStatus(storage, store, options = {}) {
   const log = options.log || (line => console.log(line));
-  const pool = storage.readPool || storage.pool;
+  const pool = storage.pool || storage.readPool;
   if (!pool) throw new Error('WaveNet status requires PostgreSQL');
   const month = (options.now || (() => new Date()))().toISOString().slice(0, 7);
+  const storageCheck = await requireStorageCheck(store);
   const ledger = await monthLedger(pool, month);
   const stored = await store.stats();
-  await warnIfPublic(store, log);
-  log(JSON.stringify({ month, characters: ledger.characters, reasons: ledger.reasons, files: stored.files, bytes: stored.bytes }));
+  log(JSON.stringify({ storageCheck, month, characters: ledger.characters, reasons: ledger.reasons, files: stored.files, bytes: stored.bytes }));
 }
 
 async function copySpacesToDb(write, read, store, log, dryRun) {
