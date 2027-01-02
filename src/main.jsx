@@ -12,6 +12,7 @@ import { zelleLocale } from './zelle-copy.mjs';
 import { customHourDraft } from './hour-copy.mjs';
 import { clarifyRefundError } from './refund-evidence.mjs';
 import Policies from './Policies.jsx';
+import { takesPlainClick } from './plain-click.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import planned from './catalog.json';
@@ -166,15 +167,15 @@ function Header({ locale, setLocale, enHref, esHref, query, onSearch, me, google
       {search}
       <div className="header-actions">
         <div className="lang-toggle" aria-label={t('Language')} role="group">
-          <a href={enHref || '/'} className={'lang-btn' + (locale === 'en' ? ' active' : '')} hrefLang="en" lang="en" aria-current={locale === 'en' ? 'page' : undefined} onClick={event => { event.preventDefault(); setLocale('en'); }}>English</a>
-          <a href={esHref || '/es/'} className={'lang-btn' + (locale === 'es' ? ' active' : '')} hrefLang="es" lang="es" aria-current={locale === 'es' ? 'page' : undefined} onClick={event => { event.preventDefault(); setLocale('es'); }}>Español</a>
+          <a href={enHref || '/'} className={'lang-btn' + (locale === 'en' ? ' active' : '')} hrefLang="en" lang="en" aria-current={locale === 'en' ? 'page' : undefined} onClick={event => { if (takesPlainClick(event)) setLocale('en'); }}>English</a>
+          <a href={esHref || '/es/'} className={'lang-btn' + (locale === 'es' ? ' active' : '')} hrefLang="es" lang="es" aria-current={locale === 'es' ? 'page' : undefined} onClick={event => { if (takesPlainClick(event)) setLocale('es'); }}>Español</a>
         </div>
         {me ? <><button className="link-action" onClick={() => openPortal('classes')}>{t('Library')}</button><button className="link-action" onClick={() => openPortal('certificates')}>{t('Certificates')}</button>{me.admin && <button className="link-action" onClick={openAdmin}>{t("Admin")}</button>}<AccountMenu me={me} googleEnabled={googleEnabled} locale={locale} openPortal={openPortal} onSignOut={onSignOut} /></> :
           <button className="btn-signin" onClick={onSignIn}>{t('Sign in')}</button>}
       </div>
     </div>
     <div className="container mobile-search-row">{search}</div>
-    <div className="container verify-link"><a className="link-action" href={siblingUrl('/verify/', '', '', locale)} onClick={event => { event.preventDefault(); onVerify(); }}>{t('Verify')}</a></div>
+    <div className="container verify-link"><a className="link-action" href={siblingUrl('/verify/', '', '', locale)} onClick={event => { if (takesPlainClick(event)) onVerify(); }}>{t('Verify')}</a></div>
   </header>;
 }
 
@@ -1387,7 +1388,7 @@ function App() {
     </main> : order.completed ? <main id="main-content" tabIndex={-1} className="container design-form"><h1>{t("Course completed")}</h1><p>{t("Your progress is recorded. No certificate was issued for this enrollment.")}</p>
       {!order.course.demo && <CourseFeedback key={order.id} orderId={order.id} locale={locale} />}
     </main> : <Lesson locale={locale} key={order.id + ':' + order.index} order={order} busy={busy} onSubmit={answer} recordedPlayback={recordedPlayback} />)}
-    {(page === 'privacy' || page === 'terms' || page === 'accessibility') && <Policies page={page} locale={locale} onNavigate={(event, href) => { event.preventDefault(); openPublic(href); }} />}
+    {(page === 'privacy' || page === 'terms' || page === 'accessibility') && <Policies page={page} locale={locale} onNavigate={(event, href) => { if (takesPlainClick(event)) openPublic(href); }} />}
     {page === 'forgot-password' && <main id="main-content" tabIndex={-1} className="container design-form"><h1>{t('Reset your password')}</h1>
       <p>{t('Enter the email on your CourtOrdered.me account. If email delivery is available, we will send a one-hour reset link.')}</p>
       <form className="card" onSubmit={event => {
@@ -1453,15 +1454,15 @@ function App() {
         {page !== 'admin' && <>
           <span>{t('Independent education provider · Court acceptance varies · Contact your supervising authority before enrolling.')}</span>
           <nav className="footer-links" aria-label={locale === 'es' ? 'Páginas' : 'Pages'}>
-            <a href={locale === 'es' ? '/es/cursos/' : '/courses/'} onClick={event => { event.preventDefault(); openCourses(); }}>{locale === 'es' ? 'Cursos' : 'Courses'}</a>
-            <a href={locale === 'es' ? '/es/guias/' : '/guides/'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/guias/' : '/guides/'); }}>{locale === 'es' ? 'Guías' : 'Guides'}</a>
-            <a href={locale === 'es' ? '/es/preguntas-frecuentes/' : '/faq/'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/preguntas-frecuentes/' : '/faq/'); }}>{locale === 'es' ? 'Preguntas frecuentes' : 'FAQ'}</a>
-            <a href={locale === 'es' ? '/es/acerca-de/' : '/about/'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/acerca-de/' : '/about/'); }}>{locale === 'es' ? 'Acerca de' : 'About'}</a>
-            <a href={locale === 'es' ? '/es/aliados/' : '/partners/'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/aliados/' : '/partners/'); }}>{locale === 'es' ? 'Para oficinas y programas' : 'For offices and programs'}</a>
-            <a href={locale === 'es' ? '/es/reembolsos/' : '/refunds/'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/reembolsos/' : '/refunds/'); }}>{locale === 'es' ? 'Reembolsos' : 'Refunds'}</a>
-            <a href={locale === 'es' ? '/es/privacidad/' : '/privacy'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/privacidad/' : '/privacy'); }}>{locale === 'es' ? 'Privacidad' : 'Privacy'}</a>
-            <a href={locale === 'es' ? '/es/terminos/' : '/terms'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/terminos/' : '/terms'); }}>{locale === 'es' ? 'Términos' : 'Terms'}</a>
-            <a href={locale === 'es' ? '/es/accesibilidad/' : '/accessibility'} onClick={event => { event.preventDefault(); openPublic(locale === 'es' ? '/es/accesibilidad/' : '/accessibility'); }}>{locale === 'es' ? 'Accesibilidad' : 'Accessibility'}</a>
+            <a href={locale === 'es' ? '/es/cursos/' : '/courses/'} onClick={event => { if (takesPlainClick(event)) openCourses(); }}>{locale === 'es' ? 'Cursos' : 'Courses'}</a>
+            <a href={locale === 'es' ? '/es/guias/' : '/guides/'} onClick={event => { if (takesPlainClick(event)) openPublic(locale === 'es' ? '/es/guias/' : '/guides/'); }}>{locale === 'es' ? 'Guías' : 'Guides'}</a>
+            <a href={locale === 'es' ? '/es/preguntas-frecuentes/' : '/faq/'} onClick={event => { if (takesPlainClick(event)) openPublic(locale === 'es' ? '/es/preguntas-frecuentes/' : '/faq/'); }}>{locale === 'es' ? 'Preguntas frecuentes' : 'FAQ'}</a>
+            <a href={locale === 'es' ? '/es/acerca-de/' : '/about/'} onClick={event => { if (takesPlainClick(event)) openPublic(locale === 'es' ? '/es/acerca-de/' : '/about/'); }}>{locale === 'es' ? 'Acerca de' : 'About'}</a>
+            <a href={locale === 'es' ? '/es/aliados/' : '/partners/'} onClick={event => { if (takesPlainClick(event)) openPublic(locale === 'es' ? '/es/aliados/' : '/partners/'); }}>{locale === 'es' ? 'Para oficinas y programas' : 'For offices and programs'}</a>
+            <a href={locale === 'es' ? '/es/reembolsos/' : '/refunds/'} onClick={event => { if (takesPlainClick(event)) openPublic(locale === 'es' ? '/es/reembolsos/' : '/refunds/'); }}>{locale === 'es' ? 'Reembolsos' : 'Refunds'}</a>
+            <a href={locale === 'es' ? '/es/privacidad/' : '/privacy'} onClick={event => { if (takesPlainClick(event)) openPublic(locale === 'es' ? '/es/privacidad/' : '/privacy'); }}>{locale === 'es' ? 'Privacidad' : 'Privacy'}</a>
+            <a href={locale === 'es' ? '/es/terminos/' : '/terms'} onClick={event => { if (takesPlainClick(event)) openPublic(locale === 'es' ? '/es/terminos/' : '/terms'); }}>{locale === 'es' ? 'Términos' : 'Terms'}</a>
+            <a href={locale === 'es' ? '/es/accesibilidad/' : '/accessibility'} onClick={event => { if (takesPlainClick(event)) openPublic(locale === 'es' ? '/es/accesibilidad/' : '/accessibility'); }}>{locale === 'es' ? 'Accesibilidad' : 'Accessibility'}</a>
           </nav>
           <a href="mailto:support@courtordered.me">support@courtordered.me</a>
         </>}

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { coursePaths, guideCards, guideCopy, guideCtas, guidesIndexCopy } from './guide-copy.mjs';
 import { openedInsideSite } from './inside-visit.mjs';
+import { takesPlainClick } from './plain-click.mjs';
 
 function useHeadingFocus(pageId) {
   const heading = useRef(null);
@@ -12,10 +13,7 @@ function useHeadingFocus(pageId) {
 
 function GuideLink({ href, children, onNavigate }) {
   return <a href={href} onClick={event => {
-    // Ctrl, Cmd, Shift and Alt clicks keep the browser's own behavior, such as opening a new tab.
-    if (!onNavigate || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    onNavigate(href);
+    if (onNavigate && takesPlainClick(event)) onNavigate(href);
   }}>{children}</a>;
 }
 

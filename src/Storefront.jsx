@@ -15,6 +15,7 @@ import { storeText } from './store-language.js';
 import StorefrontSections from './design/storefront/StorefrontSections.jsx';
 import { isWithdrawnCourse } from './unsellable-courses.mjs';
 import { slugify } from './site-routes.mjs';
+import { takesPlainClick } from './plain-click.mjs';
 import { hourMatchPrompt, topicOverview } from './topic-overviews.mjs';
 import { courseFaqHeading, courseFaqPairs } from './course-faq.mjs';
 import { openedInsideSite } from './inside-visit.mjs';
@@ -63,9 +64,7 @@ function topicHref(topic, locale) {
 }
 
 function followTopicLink(event, open, name) {
-  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-  event.preventDefault();
-  open(name);
+  if (takesPlainClick(event)) open(name);
 }
 
 function TopicTile({ topic, open, locale, notice }) {
@@ -152,9 +151,7 @@ function ScrollButtons({ canLeft, canRight, scrollByPage, leftLabel, rightLabel 
 function UnavailableTopic({ topic, locale, coursesPath, onBrowseTopics }) {
   const t = label => storeText(locale, label);
   const browse = event => {
-    if (!onBrowseTopics) return;
-    event.preventDefault();
-    onBrowseTopics();
+    if (onBrowseTopics && takesPlainClick(event)) onBrowseTopics();
   };
   return <div>
     <section className="cat-hero"><div className="cat-hero-inner"><div>
@@ -199,7 +196,7 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
       <ScrollButtons canLeft={durationScroll.canLeft} canRight={durationScroll.canRight} scrollByPage={durationScroll.scrollByPage} leftLabel={t('Scroll course lengths left')} rightLabel={t('Scroll course lengths right')} />
     </div>
     <p className="hour-match-prompt" id="hour-match-prompt">{matchHours}</p>
-    {guidePathForTopic(topic.name, locale) && <p className="course-guide-link"><a href={guidePathForTopic(topic.name, locale)} onClick={event => { event.preventDefault(); onOpenPolicy(guidePathForTopic(topic.name, locale)); }}>{guideLinkLabel(locale)}</a></p>}
+    {guidePathForTopic(topic.name, locale) && <p className="course-guide-link"><a href={guidePathForTopic(topic.name, locale)} onClick={event => { if (takesPlainClick(event)) onOpenPolicy(guidePathForTopic(topic.name, locale)); }}>{guideLinkLabel(locale)}</a></p>}
     <div className="duration-track" id="duration-options" role="group" aria-labelledby="duration-label" aria-describedby="hour-match-prompt" ref={durationScroll.track}>
       {choices.map(course => {
         const hoursName = course.demo ? t("Demo") : course.hours ? `${course.hours} ${locale === 'es' ? (course.hours === 1 ? 'hora' : 'horas') : (course.hours === 1 ? 'hour' : 'hours')}` : t("Hours pending");
@@ -236,7 +233,7 @@ function DurationPicker({ topic, checkout, locale, onRequestCustomHours, onOpenP
         {selected.paypalEnabled && <button className="payment-method payment-method-paypal" onClick={() => checkout(selected, 'paypal')} aria-label={t('Pay with PayPal')}><PaymentMark method="paypal" /><span>PayPal</span></button>}
       </div>}
       {!selected.demo && <p className="payment-assurance">{locale === 'es' ? refundSummaryEs : refundSummaryEn}{' '}
-        <a href={refundPath(locale)} onClick={event => { event.preventDefault(); onOpenPolicy(refundPath(locale)); }}>{locale === 'es' ? 'Términos de reembolso' : 'Refund terms'}</a>
+        <a href={refundPath(locale)} onClick={event => { if (takesPlainClick(event)) onOpenPolicy(refundPath(locale)); }}>{locale === 'es' ? 'Términos de reembolso' : 'Refund terms'}</a>
       </p>}
     </div>}</div>
     <section className="duration-details store-course-details" aria-label={t('Course details')}>
@@ -325,7 +322,7 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
     else location.hash = new URLSearchParams({ topic: name }).toString();
   };
   if (current) return <div className="container catalog-topic">
-    <div className="breadcrumb"><a href={coursesPath} onClick={event => { if (!onBrowseTopics) return; event.preventDefault(); onBrowseTopics(); }}>{t("← All course topics")}</a></div>
+    <div className="breadcrumb"><a href={coursesPath} onClick={event => { if (onBrowseTopics && takesPlainClick(event)) onBrowseTopics(); }}>{t("← All course topics")}</a></div>
     {topicIsOffered(current)
       ? <DurationPicker key={current.name} topic={current} checkout={checkout} locale={locale} onRequestCustomHours={onRequestCustomHours} onOpenPolicy={onOpenPolicy} blockedCourseIds={blockedCourseIds} courtOrderState={courtOrderState} />
       : <UnavailableTopic key={current.name} topic={current} locale={locale} coursesPath={coursesPath} onBrowseTopics={onBrowseTopics} />}
@@ -348,8 +345,8 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
       <div>
         <span className="hero-eyebrow">{locale === 'es' ? 'Educación en línea' : 'Online education'}</span>
         <h1 className="hero-title">{locale === 'es' ? 'Completa tus cursos ordenados por el tribunal donde quieras y cuando quieras — por $1 por hora.' : 'Complete your court-ordered courses anywhere, anytime — for $1 per hour.'}</h1>
-        <p className="hero-copy">{locale === 'es' ? `A tu ritmo. Lee o escucha en cualquier dispositivo. ${heroRefundSummaryEs}` : `Self-paced. Read or listen on any device. ${heroRefundSummaryEn}`}{' '}<a href={refundPath(locale)} onClick={event => { event.preventDefault(); onOpenPolicy(refundPath(locale)); }}>{locale === 'es' ? 'Ver política completa.' : 'Read the full refund policy.'}</a></p>
-        <div className="hero-ctas"><a className="btn-primary" href={coursesPath} onClick={event => { if (!onBrowseTopics) return; event.preventDefault(); onBrowseTopics(); }}>{t("Browse courses")}</a>{previewLesson && <button className="btn-secondary" onClick={previewLesson}>{locale === 'es' ? 'Curso de prueba gratuito · sin cuenta' : 'Free Trial Course · No Account Needed'}</button>}</div>
+        <p className="hero-copy">{locale === 'es' ? `A tu ritmo. Lee o escucha en cualquier dispositivo. ${heroRefundSummaryEs}` : `Self-paced. Read or listen on any device. ${heroRefundSummaryEn}`}{' '}<a href={refundPath(locale)} onClick={event => { if (takesPlainClick(event)) onOpenPolicy(refundPath(locale)); }}>{locale === 'es' ? 'Ver política completa.' : 'Read the full refund policy.'}</a></p>
+        <div className="hero-ctas"><a className="btn-primary" href={coursesPath} onClick={event => { if (onBrowseTopics && takesPlainClick(event)) onBrowseTopics(); }}>{t("Browse courses")}</a>{previewLesson && <button className="btn-secondary" onClick={previewLesson}>{locale === 'es' ? 'Curso de prueba gratuito · sin cuenta' : 'Free Trial Course · No Account Needed'}</button>}</div>
       </div>
       <div className="hero-art-card">
         {resumeOrder ? <>
@@ -374,13 +371,13 @@ export default function Storefront({ catalog, checkout, categoryFor, query, clea
       </ul>
       <p className="trust-refund">{locale === 'es'
         ? 'Si la autoridad que ordenó el curso rechaza tu certificado después de completarlo, sube la carta de rechazo en tu portal de cliente dentro de 30 días de recibir el rechazo. El equipo revisa la solicitud y reembolsa el monto total pagado si se aprueba.'
-        : 'If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request and refund approved requests in full.'}{' '}<a href={refundPath(locale)} onClick={event => { event.preventDefault(); onOpenPolicy(refundPath(locale)); }}>{locale === 'es' ? 'Ver política completa.' : 'Read the full refund policy.'}</a></p>
+        : 'If the authority that ordered the course rejects your certificate after you complete the course, upload the rejection letter in your client portal within 30 days of receiving the rejection. Staff review the request and refund approved requests in full.'}{' '}<a href={refundPath(locale)} onClick={event => { if (takesPlainClick(event)) onOpenPolicy(refundPath(locale)); }}>{locale === 'es' ? 'Ver política completa.' : 'Read the full refund policy.'}</a></p>
     </div></section>}
     {!term && !indexPage && recommendations.length > 0 && <section className="section-block"><div className="container">
       <div className="section-header"><div><h2 className="section-title">{locale === 'es' ? t("Recommended classes") : 'Recommended Classes'}</h2><p className="section-subtitle">{locale === 'es' ? 'Explora los temas destacados' : 'Browse featured course topics'}</p></div>
         <div className="shelf-header-actions">
           <ScrollButtons canLeft={shelfScroll.canLeft} canRight={shelfScroll.canRight} scrollByPage={shelfScroll.scrollByPage} leftLabel={locale === 'es' ? 'Desplazar los cursos recomendados a la izquierda' : 'Scroll recommended classes left'} rightLabel={locale === 'es' ? 'Desplazar los cursos recomendados a la derecha' : 'Scroll recommended classes right'} />
-          <a className="link-action" href={coursesPath} onClick={event => { if (!onBrowseTopics) return; event.preventDefault(); onBrowseTopics(); }}>
+          <a className="link-action" href={coursesPath} onClick={event => { if (onBrowseTopics && takesPlainClick(event)) onBrowseTopics(); }}>
             {locale === 'es' ? 'Ver todos los cursos' : 'Browse all courses'}
           </a>
         </div>
