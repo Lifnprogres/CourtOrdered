@@ -1939,6 +1939,49 @@ test('guides move focus to the heading when opened inside the site, and Ctrl+cli
   }
 });
 
+test('Ctrl+click on the header, store, refund and footer links opens a new tab and keeps the page', async ({ page, context }) => {
+  for (const [home, course] of [['/', '/courses/anger-management/'], ['/es/', '/es/cursos/manejo-de-la-ira/']]) {
+    const spots = [
+      [home, '.lang-toggle a:not([aria-current])'],
+      [home, '.verify-link a'],
+      [home, '.hero-copy a'],
+      [home, '.hero-ctas a'],
+      [home, '.trust-refund a'],
+      [home, '.shelf-header-actions a'],
+      [home, '.footer-links a'],
+      [course, '.breadcrumb a'],
+      [course, '.course-guide-link a'],
+      [course, '.payment-assurance a'],
+      [home === '/' ? '/terms/' : '/es/terminos/', 'main a[href^="/"]'],
+    ];
+    for (const [start, selector] of spots) {
+      await page.goto(start);
+      const links = page.locator(selector);
+      await expect(links.first()).toBeVisible();
+      for (let index = 0; index < await links.count(); index += 1) {
+        const link = links.nth(index);
+        const href = await link.getAttribute('href');
+        const opened = context.waitForEvent('page');
+        await link.click({ modifiers: ['ControlOrMeta'] });
+        const tab = await opened;
+        // The server adds the closing slash that some of these addresses leave out.
+        const full = value => { const url = new URL(value, page.url()); return url.pathname.replace(/\/?$/, '/') + url.hash; };
+        await expect.poll(() => full(tab.url())).toBe(full(href));
+        await tab.close();
+        await expect(page).toHaveURL(start);
+      }
+    }
+    // A plain click still opens the page inside the site, without a reload.
+    await page.goto(home);
+    await page.evaluate(() => { window.samePage = true; });
+    await page.locator('.footer-links a').nth(2).click();
+    await expect(page).toHaveURL(home === '/' ? '/faq/' : '/es/preguntas-frecuentes/');
+    await page.locator('.verify-link a').click();
+    await expect(page).toHaveURL(home === '/' ? '/verify/' : '/es/verificar/');
+    expect(await page.evaluate(() => window.samePage)).toBe(true);
+  }
+});
+
 test('opening the trial, sign-in, library, billing or a lesson moves focus to the heading', async ({ page }) => {
   const heading = page.locator('#main-content h1').first();
   for (const [home, signInLabel, libraryLabel] of [
